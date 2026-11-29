@@ -277,7 +277,7 @@ export default async function LandingPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/screens/doc-voucher.jpg" width={1131} height={1600} alt="TourFlow voucher nümunəsi" loading="lazy"
                 className="absolute right-0 top-0 w-[58%] rounded-lg shadow-2xl rotate-3 ring-1 ring-black/10" />
-              <div className="absolute left-1/2 -translate-x-1/2 bottom-0 bg-white text-ink rounded-xl px-4 py-3 shadow-2xl flex items-center gap-3">
+              <div className="absolute left-1/2 -translate-x-1/2 bottom-0 bg-white text-ink rounded-xl px-4 py-3 shadow-2xl flex items-center gap-3 whitespace-nowrap">
                 <span className="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center"><Icon name="file" className="w-4 h-4" /></span>
                 <div>
                   <p className="text-sm font-semibold">Müqavilə hazırdır</p>
