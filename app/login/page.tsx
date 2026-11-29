@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import LoadingOverlay from '@/app/_components/LoadingOverlay';
+import PasswordInput from '@/app/components/PasswordInput';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -93,6 +94,7 @@ export default function LoginPage() {
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder="agentlik@gmail.com"
+              autoComplete="email"
               className={inputCls}
             />
           </div>
@@ -100,13 +102,11 @@ export default function LoginPage() {
             <label className="label">
               Şifrə
             </label>
-            <input
-              type="password"
-              required
+            <PasswordInput
               value={password}
-              onChange={e => setPassword(e.target.value)}
+              onChange={setPassword}
               placeholder="••••••••"
-              className={inputCls}
+              autoComplete="current-password"
             />
           </div>
 

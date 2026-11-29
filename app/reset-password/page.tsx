@@ -1,5 +1,6 @@
 'use client';
 
+import PasswordInput from '@/app/components/PasswordInput';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -96,26 +97,20 @@ function ResetPasswordForm() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="label">Yeni şifrə</label>
-                <input
-                  type="password"
+                <PasswordInput
                   value={password}
-                  onChange={e => setPassword(e.target.value)}
+                  onChange={setPassword}
                   placeholder="Ən azı 6 simvol"
                   autoComplete="new-password"
-                  required
-                  className="input h-11"
                 />
               </div>
               <div>
                 <label className="label">Təkrar</label>
-                <input
-                  type="password"
+                <PasswordInput
                   value={password2}
-                  onChange={e => setPassword2(e.target.value)}
+                  onChange={setPassword2}
                   placeholder="Şifrəni yenidən daxil edin"
                   autoComplete="new-password"
-                  required
-                  className="input h-11"
                 />
               </div>
 

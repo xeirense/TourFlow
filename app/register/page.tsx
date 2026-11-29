@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Icon from '@/app/components/Icon';
+import PasswordInput from '@/app/components/PasswordInput';
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import LoadingOverlay from '@/app/_components/LoadingOverlay';
 import { PLANS, type PlanTier } from '@/lib/planConfig';
@@ -40,6 +41,7 @@ function RegisterForm() {
 
   const [email,      setEmail]      = useState('');
   const [password,   setPassword]   = useState('');
+  const [password2,  setPassword2]  = useState('');
   const [agencyName, setAgencyName] = useState('');
   const [whatsapp,   setWhatsapp]   = useState('');
   const [error,      setError]      = useState('');
@@ -81,6 +83,11 @@ function RegisterForm() {
     }
     if (password.length < 6) {
       setError('Şifrə ən azı 6 simvol olmalıdır');
+      setLoading(false);
+      return;
+    }
+    if (password !== password2) {
+      setError('Şifrələr eyni deyil. Yenidən yazın.');
       setLoading(false);
       return;
     }
@@ -216,14 +223,26 @@ function RegisterForm() {
               <label className="label">
                 Şifrə
               </label>
-              <input
-                type="password"
-                required
+              <PasswordInput
                 value={password}
-                onChange={e => setPassword(e.target.value)}
+                onChange={setPassword}
                 placeholder="Ən azı 6 simvol"
-                className={inputCls}
+                autoComplete="new-password"
               />
+            </div>
+            <div>
+              <label className="label">
+                Şifrəni təkrarlayın
+              </label>
+              <PasswordInput
+                value={password2}
+                onChange={setPassword2}
+                placeholder="Eyni şifrəni yazın"
+                autoComplete="new-password"
+              />
+              {password2 && password !== password2 && (
+                <p className="text-xs text-red-600 mt-1">Şifrələr eyni deyil</p>
+              )}
             </div>
           </div>
 
