@@ -67,10 +67,11 @@ export interface LossBreakdown { key: string; label: string; hint: string; count
 /** Why offers did not turn into a sale (each unsold offer counted once, most specific reason first). */
 export function losses(rows: AOffer[], now = Date.now()): LossBreakdown[] {
   const unsold = rows.filter(o => !isSold(o));
-  const bucket = { never: 0, silent: 0, price: 0, no: 0 };
+  const bucket = { never: 0, silent: 0, warm: 0, price: 0, no: 0 };
   for (const o of unsold) {
     if (o.customer_response === 'price_high') bucket.price++;
     else if (o.customer_response === 'not_interested') bucket.no++;
+    else if (o.customer_response === 'interested') bucket.warm++;
     else if ((o.views_count ?? 0) === 0) bucket.never++;
     else bucket.silent++;
   }
@@ -78,6 +79,7 @@ export function losses(rows: AOffer[], now = Date.now()): LossBreakdown[] {
   return [
     { key: 'never',  label: 'Heç açılmayıb',              hint: 'Link çatmayıb və ya müştəri soyuyub — xatırlatma mesajı göndərin', count: bucket.never },
     { key: 'silent', label: 'Baxıb, cavab verməyib',       hint: 'Maraq var — zəng etmək üçün ən yaxşı an',                          count: bucket.silent },
+    { key: 'warm',   label: 'Maraqlanır, hələ seçməyib',  hint: 'Ən isti müştəri — seçimi tamamlamaq üçün zəng edin',              count: bucket.warm },
     { key: 'price',  label: '“Qiymət yüksəkdir”',          hint: 'Ucuz alternativ təklif göndərin',                                   count: bucket.price },
     { key: 'no',     label: '“Maraqlanmıram”',             hint: 'Səbəbi soruşun — istiqamət və ya tarix uyğun olmaya bilər',        count: bucket.no },
   ];
