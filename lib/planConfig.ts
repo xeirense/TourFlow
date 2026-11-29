@@ -93,7 +93,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
     highlights: [
       'Komanda: rəhbər + 4 menecer',
       'Limitsiz təklif linki',
-      'Tam analitika: satış hunisi, müştəri rəyləri, seçilmiş təkliflərin dəyəri',
+      'Tam analitika: satış hunisi, itki səbəbləri, kanallar, istiqamət və qiymət analizi, avtomatik nəticələr',
       'Bir kliklə ucuz alternativ təklif',
       'Hazır və öz tur şablonlarınız',
       'Müştəri otelləri bəyənir və menecerə qeyd yazır',
