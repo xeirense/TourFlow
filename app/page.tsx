@@ -36,7 +36,7 @@ const STEPS: { n: string; icon: IconName; title: string; desc: string }[] = [
 
 const ROLES: { icon: IconName; who: string; points: string[] }[] = [
   { icon: 'user',      who: 'Menecer üçün', points: ['Təklif 2 dəqiqəyə hazır', 'Kim baxdı, kim maraqlandı — bir ekranda', 'Müqavilə, qəbz, voucher — bir kliklə PDF', 'Xatırlatmalar və müştəri qeydləri'] },
-  { icon: 'briefcase', who: 'Rəhbər üçün',  points: ['Menecerlərin nəticələrini müqayisə', 'Diqqət tələb edən təkliflər siyahısı', 'Satış hunisi və populyar istiqamətlər', 'PIN ilə qorunan rəhbər paneli'] },
+  { icon: 'briefcase', who: 'Rəhbər üçün',  points: ['Menecerlərin nəticələrini müqayisə', 'Satış harada itir — səbəblərlə', 'Kanal, istiqamət və qiymət analizi', 'PIN ilə qorunan rəhbər paneli'] },
   { icon: 'heart',     who: 'Müştəri üçün', points: ['Proqram yükləmədən, telefonda açılır', 'Otelləri rahat müqayisə edir', 'Bəyəndiyini işarələyir, qeyd yazır', 'Bir kliklə cavab verir'] },
 ];
 
@@ -72,6 +72,7 @@ export default async function LandingPage() {
           <div className="flex items-center gap-1 sm:gap-2">
             <a href="#nece-isleyir" className="hidden md:inline-flex btn btn-md btn-ghost">Necə işləyir</a>
             <a href="#senedler" className="hidden lg:inline-flex btn btn-md btn-ghost">Sənədlər</a>
+            <a href="#analitika" className="hidden xl:inline-flex btn btn-md btn-ghost">Analitika</a>
             <a href="#qiymetler" className="hidden sm:inline-flex btn btn-md btn-ghost">Qiymətlər</a>
             <Link href="/login" className="btn btn-md btn-ghost">Daxil ol</Link>
             <a href={trialWa} {...ext} className="btn btn-md btn-dark">Pulsuz başla</a>
@@ -314,6 +315,56 @@ export default async function LandingPage() {
           <p className="mt-4 text-center text-xs text-slate-400">
             Starter planında voucher, Growth və yuxarı planlarda 4 sənədin hamısı · Müqavilə mətnini agentlik özü redaktə edir
           </p>
+        </div>
+      </section>
+
+      {/* ── Analytics ─────────────────────────────────────────────────────── */}
+      <section id="analitika" className="py-20 sm:py-24 px-5">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-10 lg:gap-14 items-start">
+            <div className="lg:sticky lg:top-24">
+              <p className="section-title">Analitika</p>
+              <h2 className="mt-3 text-3xl sm:text-4xl font-semibold tracking-tight leading-[1.1]">
+                Hisslə yox,<br /><span className="text-brand-700">rəqəmlərlə satın.</span>
+              </h2>
+              <p className="mt-5 text-slate-600 leading-relaxed">
+                TourFlow hər təklifdən öyrənir və sizə aydın cavablar verir: hansı kanal satır,
+                hansı istiqamət asan gedir, müştəri harada itir və bu gün kimə zəng etmək lazımdır.
+              </p>
+              <ul className="mt-7 space-y-3">
+                {[
+                  ['Satış harada itir?',        'Açılmayıb, cavabsız, “bahadır” — hər səbəb üçün nə etmək lazımdır'],
+                  ['Hansı kanal satır?',         'Instagram, WhatsApp, tövsiyə — reklam büdcəsini düzgün bölün'],
+                  ['Hansı qiymət satılır?',      'Qiymət aralığına və istiqamətə görə dönüşüm'],
+                  ['Nə vaxt göndərmək lazımdır?', 'Müştərilərin təklifi ən çox açdığı saat və gün'],
+                  ['Avtomatik nəticələr',        'Rəqəmlərdən çıxan qısa, aydın tövsiyələr — hər gün'],
+                ].map(([t, d]) => (
+                  <li key={t} className="flex gap-3">
+                    <Icon name="check" className="w-4 h-4 mt-1 flex-shrink-0 text-brand-600" strokeWidth={2.25} />
+                    <div>
+                      <p className="font-medium text-ink">{t}</p>
+                      <p className="text-sm text-slate-500">{d}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-6 text-xs text-slate-500">Tam analitika Growth planından · Rəhbər bütün komandanı, menecer öz nəticələrini görür</p>
+            </div>
+
+            <div className="space-y-4">
+              {[
+                { src: 'analytics-top',      w: 1420, h: 415, alt: 'TourFlow analitikası: əsas göstəricilər və avtomatik nəticələr' },
+                { src: 'analytics-losses',   w: 1420, h: 545, alt: 'Satış hunisi və satışın itdiyi yerlər' },
+                { src: 'analytics-channels', w: 1420, h: 405, alt: 'Müraciət kanalları üzrə dönüşüm' },
+              ].map(img => (
+                <div key={img.src} className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-[0_20px_50px_-28px_rgba(11,15,23,0.35)]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/screens/${img.src}.jpg`} width={img.w} height={img.h} alt={img.alt} loading="lazy" className="w-full h-auto block" />
+                </div>
+              ))}
+              <p className="text-center text-xs text-slate-500">Nümunə data ilə real panel görüntüsü</p>
+            </div>
+          </div>
         </div>
       </section>
 
