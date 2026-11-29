@@ -20,6 +20,7 @@ export interface PlanFeatures {
   customDomain:      boolean;  // özəl domen dəstəyi
   clientReminders:   boolean;  // avtomatik xatırlatmalar (cron)
   clientExport:      boolean;  // müştəri CSV ixracı
+  documents:         boolean;  // bütün sənədlər (müqavilə, qəbz, viza); Starter: yalnız voucher
 }
 
 export interface PlanInfo {
@@ -54,6 +55,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       customDomain:      false,
       clientReminders:   false,
       clientExport:      false,
+      documents:         false,
     },
     highlights: [
       'Komanda: rəhbər + 1 menecer',
@@ -62,6 +64,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       'Baxış və otel seçimi izləmə',
       'Agentlik loqosu və brendinqi',
       'Hazır WhatsApp mesajı',
+      'Otel voucher-i (PDF)',
     ],
     highlighted: false,
   },
@@ -85,6 +88,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       customDomain:      false,
       clientReminders:   true,
       clientExport:      true,
+      documents:         true,
     },
     highlights: [
       'Komanda: rəhbər + 4 menecer',
@@ -94,6 +98,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       'Hazır və öz tur şablonlarınız',
       'Müştəri otelləri bəyənir və menecerə qeyd yazır',
       'Avtomatik xatırlatmalar və CSV ixracı',
+      'Sənədlər bir kliklə: müqavilə, ödəniş qəbzi, voucher, viza siyahısı (PDF)',
     ],
     highlighted: true,
   },
@@ -117,6 +122,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       customDomain:      true,
       clientReminders:   true,
       clientExport:      true,
+      documents:         true,
     },
     highlights: [
       'Komanda: rəhbər + 11 menecer (əlavə menecer +20 ₼/ay)',
@@ -148,11 +154,13 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       customDomain:      true,
       clientReminders:   true,
       clientExport:      true,
+      documents:         true,
     },
     highlights: [
       'Limitsiz menecer və filial strukturu',
       'Fərdi inteqrasiyalar və xüsusi hesabatlar',
       'Xüsusi server və təhlükəsizlik tələbləri',
+      'Şəbəkənizə uyğun sənəd şablonları',
       'Xüsusi qiymət razılaşması',
     ],
     highlighted: false,

@@ -104,7 +104,7 @@ export type OfferInput = Omit<Offer, 'id' | 'createdAt' | 'viewsCount' | 'select
 // ─── CRM types ────────────────────────────────────────────────────────────────
 
 export type ClientSource = 'whatsapp' | 'instagram' | 'referral' | 'walk-in' | 'other';
-export type ActivityType = 'offer_sent' | 'viewed' | 'responded' | 'selected' | 'note' | 'call' | 'paid' | 'trip_done';
+export type ActivityType = 'offer_sent' | 'viewed' | 'responded' | 'selected' | 'note' | 'call' | 'paid' | 'trip_done' | 'document';
 
 export const SOURCE_LABELS: Record<ClientSource, string> = {
   whatsapp:  'WhatsApp',
@@ -123,6 +123,7 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   call:       'Zəng',
   paid:       'Ödədi',
   trip_done:  'Səfər tamamlandı',
+  document:   'Sənəd hazırlandı',
 };
 
 export interface TFClient {

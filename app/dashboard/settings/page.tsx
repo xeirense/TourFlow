@@ -274,6 +274,9 @@ export default function SettingsPage() {
           <NotificationSettingsSection remindersAvailable={planInfo.features.clientReminders} />
         </SettingsRow>
 
+        {/* ── Legal details for documents ─────────────────────────────────── */}
+        <LegalDocsRow />
+
         {/* ── Owner panel PIN (Pro owners only) ────────────────────────────── */}
         <OwnerPinRow />
 
@@ -664,5 +667,123 @@ function OwnerPinRow() {
       )}
       {msg && <p className={`text-sm mt-3 ${msg.ok ? 'text-brand-700' : 'text-red-600'}`}>{msg.text}</p>}
     </SettingsRow>
+  );
+}
+
+// ─── Legal details for documents ──────────────────────────────────────────────
+const LEGAL_FIELDS: { key: string; label: string; ph: string; wide?: boolean }[] = [
+  { key: 'legal_name',    label: 'Hüquqi ad',            ph: '“Atlas Travel” MMC' },
+  { key: 'voen',          label: 'VÖEN',                  ph: '1234567891' },
+  { key: 'director_name', label: 'Direktor',              ph: 'Ad Soyad' },
+  { key: 'license_no',    label: 'Lisenziya nömrəsi',     ph: 'İstəyə görə' },
+  { key: 'phone',         label: 'Ofis telefonu',         ph: '+994 12 555 00 00' },
+  { key: 'email',         label: 'Email',                 ph: 'info@agentlik.az' },
+  { key: 'address',       label: 'Ünvan',                 ph: 'Bakı şəhəri, ...', wide: true },
+  { key: 'bank_details',  label: 'Bank rekvizitləri',     ph: 'Bank, IBAN, SWIFT', wide: true },
+];
+
+function LegalDocsRow() {
+  const [legal, setLegal]   = useState<Record<string, string>>({});
+  const [isOwner, setIsOwner] = useState(false);
+  const [defTpl, setDefTpl] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [msg, setMsg]       = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    fetch('/api/agency/legal').then(r => r.json()).then(j => {
+      const l: Record<string, string> = {};
+      for (const [k, v] of Object.entries(j.legal ?? {})) l[k] = (v as string) ?? '';
+      if (!l.contract_template) l.contract_template = j.defaultTemplate ?? '';
+      setLegal(l); setIsOwner(!!j.isOwner); setDefTpl(j.defaultTemplate ?? ''); setLoaded(true);
+    }).catch(() => setLoaded(true));
+  }, []);
+
+  async function save() {
+    setSaving(true); setMsg(null);
+    const r = await fetch('/api/agency/legal', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(legal) });
+    const j = await r.json().catch(() => ({}));
+    setSaving(false);
+    setMsg(r.ok ? { ok: true, text: 'Yadda saxlandı' } : { ok: false, text: j.error ?? 'Saxlanmadı' });
+  }
+
+  async function uploadStamp(file: File) {
+    setUploading(true); setMsg(null);
+    const fd = new FormData(); fd.append('file', file);
+    const r = await fetch('/api/upload', { method: 'POST', body: fd });
+    const j = await r.json().catch(() => ({}));
+    setUploading(false);
+    if (r.ok && j.url) setLegal(l => ({ ...l, stamp_url: j.url }));
+    else setMsg({ ok: false, text: j.error ?? 'Şəkil yüklənmədi' });
+  }
+
+  if (!loaded) return null;
+
+  return (
+    <div id="senedler" className="scroll-mt-24">
+      <SettingsRow
+        title="Sənəd məlumatları"
+        description="Müqavilə, qəbz və voucher-də görünən rekvizitlər, möhür və müqavilə mətni."
+      >
+        {!isOwner ? (
+          <p className="text-sm text-slate-600">Bu məlumatları agentlik rəhbəri doldurur və dəyişir.</p>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid sm:grid-cols-2 gap-3">
+              {LEGAL_FIELDS.map(f => (
+                <div key={f.key} className={f.wide ? 'sm:col-span-2' : ''}>
+                  <label className="label" htmlFor={`legal-${f.key}`}>{f.label}</label>
+                  <input
+                    id={`legal-${f.key}`} className="input" placeholder={f.ph}
+                    value={legal[f.key] ?? ''} onChange={e => setLegal(l => ({ ...l, [f.key]: e.target.value }))}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <p className="label">Möhür / imza şəkli (PNG və ya JPG)</p>
+              <div className="flex items-center gap-3">
+                {legal.stamp_url
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={legal.stamp_url} alt="Möhür" className="w-16 h-16 object-contain rounded-lg border border-slate-200 bg-white" />
+                  : <span className="w-16 h-16 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-slate-400"><Icon name="image" className="w-5 h-5" /></span>}
+                <label className="btn btn-sm btn-secondary cursor-pointer">
+                  <Icon name="upload" className="w-3.5 h-3.5" />
+                  {uploading ? 'Yüklənir…' : legal.stamp_url ? 'Dəyiş' : 'Yüklə'}
+                  <input type="file" accept="image/png,image/jpeg" className="sr-only" onChange={e => { const f = e.target.files?.[0]; if (f) uploadStamp(f); }} />
+                </label>
+                {legal.stamp_url && (
+                  <button type="button" onClick={() => setLegal(l => ({ ...l, stamp_url: '' }))} className="btn btn-sm btn-ghost">Sil</button>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <label className="label" htmlFor="legal-template">Müqavilə mətni</label>
+                <button type="button" onClick={() => setLegal(l => ({ ...l, contract_template: defTpl }))} className="text-xs text-slate-500 hover:text-ink">Nümunəyə qaytar</button>
+              </div>
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2">
+                Bu mətn nümunədir — istifadədən əvvəl hüquqşünasla yoxlayın.
+              </p>
+              <textarea
+                id="legal-template" rows={12} className="input h-auto py-2.5 font-mono text-xs leading-relaxed"
+                value={legal.contract_template ?? ''} onChange={e => setLegal(l => ({ ...l, contract_template: e.target.value }))}
+              />
+              <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+                Avtomatik dolan sahələr: {'{{client_name}}'}, {'{{passport_no}}'}, {'{{destination}}'}, {'{{dates}}'}, {'{{nights}}'}, {'{{hotel}}'}, {'{{meal}}'}, {'{{travelers}}'}, {'{{includes}}'}, {'{{total}}'}, {'{{deposit}}'}, {'{{remaining}}'}, {'{{remaining_due}}'}, {'{{agency_legal_name}}'}, {'{{agency_voen}}'}, {'{{director_name}}'}, {'{{date}}'}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button type="button" onClick={save} disabled={saving} className="btn btn-md btn-primary">{saving ? 'Saxlanılır…' : 'Yadda saxla'}</button>
+              {msg && <span className={`text-sm ${msg.ok ? 'text-brand-700' : 'text-red-600'}`}>{msg.text}</span>}
+            </div>
+          </div>
+        )}
+      </SettingsRow>
+    </div>
   );
 }

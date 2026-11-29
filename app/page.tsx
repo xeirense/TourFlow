@@ -25,6 +25,7 @@ const COMPARE: { before: string; after: string }[] = [
   { before: '“Qiymət bahadır” deyib susur',                          after: 'Bir kliklə cavab verir, siz dərhal ucuz variant göndərirsiniz' },
   { before: 'Müştəri tarixçəsi menecerin telefonunda qalır',         after: 'Bütün tarixçə, qeydlər və təkliflər agentliyin bazasında' },
   { before: 'Kimə nə vaxt zəng ediləcəyi yaddan çıxır',              after: 'Sistem özü xatırladır: cavab yoxdursa, təklif bitirsə' },
+  { before: 'Müqavilə və voucher Word-də əl ilə yazılır',            after: 'Müqavilə, qəbz, voucher, viza siyahısı — bir kliklə PDF' },
 ];
 
 const STEPS: { n: string; icon: IconName; title: string; desc: string }[] = [
@@ -34,7 +35,7 @@ const STEPS: { n: string; icon: IconName; title: string; desc: string }[] = [
 ];
 
 const ROLES: { icon: IconName; who: string; points: string[] }[] = [
-  { icon: 'user',      who: 'Menecer üçün', points: ['Təklif 2 dəqiqəyə hazır', 'Kim baxdı, kim maraqlandı — bir ekranda', 'Xatırlatmalar və müştəri qeydləri', 'Hazır tur şablonları'] },
+  { icon: 'user',      who: 'Menecer üçün', points: ['Təklif 2 dəqiqəyə hazır', 'Kim baxdı, kim maraqlandı — bir ekranda', 'Müqavilə, qəbz, voucher — bir kliklə PDF', 'Xatırlatmalar və müştəri qeydləri'] },
   { icon: 'briefcase', who: 'Rəhbər üçün',  points: ['Menecerlərin nəticələrini müqayisə', 'Diqqət tələb edən təkliflər siyahısı', 'Satış hunisi və populyar istiqamətlər', 'PIN ilə qorunan rəhbər paneli'] },
   { icon: 'heart',     who: 'Müştəri üçün', points: ['Proqram yükləmədən, telefonda açılır', 'Otelləri rahat müqayisə edir', 'Bəyəndiyini işarələyir, qeyd yazır', 'Bir kliklə cavab verir'] },
 ];

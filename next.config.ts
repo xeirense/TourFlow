@@ -8,6 +8,12 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // PDF documents: react-pdf runs on the server and reads the bundled fonts
+  serverExternalPackages: ['@react-pdf/renderer'],
+  outputFileTracingIncludes: {
+    '/api/documents/**': ['./assets/fonts/**'],
+    '/d/**':             ['./assets/fonts/**'],
+  },
   images: {
     // Hotel images pasted as URLs can come from any https host
     remotePatterns: [{ protocol: 'https', hostname: '**' }],

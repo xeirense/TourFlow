@@ -518,6 +518,9 @@ export default function ClientProfilePage() {
                               </p>
                             )}
                             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                              <Link href={`/dashboard/offers/${item.data.id}/documents`} className="pill pill-neutral hover:text-ink">
+                                <Icon name="file" className="w-3 h-3" /> Sənədlər
+                              </Link>
                               {item.data.views_count > 0 && (
                                 <span className="pill pill-neutral">{item.data.views_count} baxış</span>
                               )}

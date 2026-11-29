@@ -49,6 +49,10 @@ export default function OfferMenu({
             <Icon name="eye" className="w-4 h-4 text-slate-400" />
             Müştəri kimi bax
           </a>
+          <Link href={`/dashboard/offers/${offerId}/documents`} className={item}>
+            <Icon name="file" className="w-4 h-4 text-slate-400" />
+            Sənədlər
+          </Link>
           <Link href={`/create?from=${offerId}`} className={item}>
             <Icon name="copy" className="w-4 h-4 text-slate-400" />
             Dublikat yarat
