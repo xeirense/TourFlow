@@ -62,19 +62,11 @@ export default async function DashboardPage() {
   // ── Auto-link (if this user was invited to a team) runs in parallel with
   //    the profile/team queries instead of blocking them.
   const autoLink = (async () => {
+    // Joins the team that invited this e-mail (no-op when there is no invite).
+    // Runs in the database so an owner can't attach someone else's account.
     if (!user.email) return;
-    const { data: pendingMembership } = await supabase
-      .from('agency_members')
-      .select('id')
-      .eq('invited_email', user.email)
-      .is('member_user_id', null)
-      .maybeSingle();
-    if (pendingMembership) {
-      await supabase
-        .from('agency_members')
-        .update({ member_user_id: user.id, status: 'active' })
-        .eq('id', pendingMembership.id);
-    }
+    const { error } = await supabase.rpc('accept_team_invite');
+    if (error) console.error('[dashboard] accept_team_invite', error.message);
   })();
 
   const [profileResult, teamResult, , membershipResult] = await Promise.all([

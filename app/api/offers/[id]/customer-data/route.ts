@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { supabase as adminClient } from '@/lib/supabase';
 import { agencyHasFeature } from '@/lib/plan-server';
 
@@ -23,7 +22,8 @@ export async function POST(
       return NextResponse.json({ error: 'Bu funksiya aktiv deyil' }, { status: 403 });
     }
 
-    const supabase = await createSupabaseServerClient();
+    // Customers are anonymous: the functions run with the service key on the server
+    const supabase = adminClient;
 
     // Save favorites via SECURITY DEFINER function (bypasses RLS)
     if (Array.isArray(favorites)) {
