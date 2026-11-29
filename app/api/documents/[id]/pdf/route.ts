@@ -16,7 +16,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     buf = await renderStoredDocument(doc);
   } catch (err) {
     console.error('[documents/pdf]', err);
-    return NextResponse.json({ error: 'PDF hazırlanmadı', detail: String((err as Error)?.stack ?? err).slice(0, 800) }, { status: 500 });
+    return NextResponse.json({ error: 'PDF hazırlanmadı' }, { status: 500 });
   }
   if (!buf) return NextResponse.json({ error: 'PDF hazırlanmadı' }, { status: 500 });
   return pdfResponse(buf, pdfFilename(doc, ctx.offer.client_name), request.nextUrl.searchParams.get('download') === '1');

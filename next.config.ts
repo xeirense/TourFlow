@@ -9,10 +9,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   // PDF documents: react-pdf runs on the server and reads the bundled fonts
-  serverExternalPackages: ['@react-pdf/renderer'],
+  // (pdfkit loads its built-in font data with a dynamic require the tracer can't see)
+  serverExternalPackages: ['@react-pdf/renderer', 'pdfkit'],
   outputFileTracingIncludes: {
-    '/api/documents/**': ['./assets/fonts/**'],
-    '/d/**':             ['./assets/fonts/**'],
+    '/api/documents/**': ['./assets/fonts/**', './node_modules/pdfkit/js/standard-fonts/**', './node_modules/pdfkit/js/data/**'],
+    '/d/**':             ['./assets/fonts/**', './node_modules/pdfkit/js/standard-fonts/**', './node_modules/pdfkit/js/data/**'],
   },
   images: {
     // Hotel images pasted as URLs can come from any https host
