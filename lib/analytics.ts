@@ -192,6 +192,11 @@ export function insights(input: {
 }): string[] {
   const out: string[] = [];
   const MIN = 3;
+  // most actionable first: people who looked but did not answer
+  const silent = input.losses.find(l => l.key === 'silent');
+  if (silent && silent.count >= 2) {
+    out.push(`${silent.count} müştəri təklifə baxıb, amma cavab verməyib — bu gün zəng etsəniz satış şansı ən yüksəkdir.`);
+  }
   const src = input.sources.filter(s => s.sent >= MIN && s.key !== 'unknown').sort((a, b) => b.conversion - a.conversion);
   if (src.length >= 2 && src[0].conversion > src[src.length - 1].conversion) {
     out.push(`Ən yaxşı satan kanal: ${src[0].label} — ${src[0].conversion}% dönüşüm (${src[src.length - 1].label}: ${src[src.length - 1].conversion}%). Reklam büdcəsini buna görə bölün.`);
@@ -204,14 +209,12 @@ export function insights(input: {
   if (ph && ph.priceHigh > 0) {
     out.push(`“Qiymət yüksəkdir” cavabı ən çox ${ph.label} aralığındadır (${pct(ph.priceHigh, ph.sent)}%). Bu aralıqda daha ucuz alternativ hazır saxlayın.`);
   }
-  const t = [...input.timing.parts].sort((a, b) => b.count - a.count)[0];
+  const sortedT = [...input.timing.parts].sort((a, b) => b.count - a.count);
   const tTotal = input.timing.parts.reduce((s, p) => s + p.count, 0);
-  if (tTotal >= MIN && t.count > 0) {
-    out.push(`Müştərilər təklifləri ən çox ${t.label.toLowerCase()} saatlarında (${t.range}) açır — mesajı bundan bir az əvvəl göndərin.`);
-  }
-  const silent = input.losses.find(l => l.key === 'silent');
-  if (silent && silent.count >= 2) {
-    out.push(`${silent.count} müştəri təklifə baxıb, amma cavab verməyib — bu gün zəng etsəniz satış şansı ən yüksəkdir.`);
+  if (tTotal >= MIN && sortedT[0].count > 0) {
+    const tops = sortedT.filter(p => p.count === sortedT[0].count);
+    const when = tops.map(p => `${p.label.toLowerCase()} (${p.range})`).join(' və ');
+    out.push(`Müştərilər təklifləri ən çox ${when} saatlarında açır — mesajı bundan bir az əvvəl göndərin.`);
   }
   return out.slice(0, 4);
 }
