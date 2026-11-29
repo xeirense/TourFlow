@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase as adminClient } from '@/lib/supabase';
 import { DOC_LABELS, DOC_TYPES, canUseDocType, loadOfferForUser, type DocType } from '@/lib/documents';
+import { agencyHasFeature } from '@/lib/plan-server';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -9,14 +10,17 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const { id } = await params;
   const ctx = await loadOfferForUser(id);
   if (!ctx) return NextResponse.json({ error: 'Təklif tapılmadı' }, { status: 404 });
-  const { data } = await adminClient
-    .from('documents')
-    .select('id, type, version, fields, created_at')
-    .eq('offer_id', id)
-    .order('created_at', { ascending: false })
-    .limit(50);
+  const [{ data }, all] = await Promise.all([
+    adminClient
+      .from('documents')
+      .select('id, type, version, fields, created_at')
+      .eq('offer_id', id)
+      .order('created_at', { ascending: false })
+      .limit(50),
+    agencyHasFeature(ctx.ownerId, 'documents'),
+  ]);
   const allowed: Record<string, boolean> = {};
-  for (const t of DOC_TYPES) allowed[t] = await canUseDocType(ctx.ownerId, t);
+  for (const t of DOC_TYPES) allowed[t] = t === 'voucher' || all;
   return NextResponse.json({ offer: ctx.offer, documents: data ?? [], allowed });
 }
 

@@ -92,8 +92,7 @@ export async function loadOfferForUser(offerId: string): Promise<{ offer: OfferR
   if (!user) return null;
   const { data: offer } = await adminClient.from('offers').select('*').eq('id', offerId).maybeSingle<OfferRow>();
   if (!offer?.agency_id) return null;
-  const ownerId = await agencyOwnerOf(offer.agency_id);
-  const myOwner = await agencyOwnerOf(user.id);
+  const [ownerId, myOwner] = await Promise.all([agencyOwnerOf(offer.agency_id), agencyOwnerOf(user.id)]);
   if (myOwner !== ownerId) return null;
   return { offer, ownerId, userId: user.id };
 }

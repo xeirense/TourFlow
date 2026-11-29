@@ -55,11 +55,13 @@ export default function DocumentsPage() {
   const [msg, setMsg]           = useState('');
 
   const load = useCallback(async () => {
-    const r = await fetch(`/api/offers/${id}/documents`);
+    const [r, lr] = await Promise.all([
+      fetch(`/api/offers/${id}/documents`),
+      fetch('/api/agency/legal').then(x => x.json()).catch(() => null),
+    ]);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setError(j.error ?? 'Yüklənmədi'); return; }
     setOffer(j.offer); setDocs(j.documents); setAllowed(j.allowed);
-    const lr = await fetch('/api/agency/legal').then(x => x.json()).catch(() => null);
     if (lr) { setIsOwner(!!lr.isOwner); setLegalReady(!!(lr.legal?.legal_name && lr.legal?.voen)); }
   }, [id]);
 
