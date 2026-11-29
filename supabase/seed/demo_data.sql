@@ -205,7 +205,7 @@ BEGIN
   -- Pro: team invites (example.com — no e-mails are sent)
   IF p_plan = 'pro' THEN
     INSERT INTO public.agency_members (owner_id, invited_email, display_name, role, status) VALUES
-      (v_owner, 'nigar.quliyeva@example.com', 'Nigar Quliyeva', 'agent', 'invited'),
+      (v_owner, 'lale.mammadova@example.com', 'Lalə Məmmədova', 'agent', 'invited'),
       (v_owner, 'ramin.aliyev@example.com',   'Ramin Əliyev',   'agent', 'invited'),
       (v_owner, 'sevinc.hasanli@example.com', 'Sevinc Həsənli', 'agent', 'invited');
   END IF;
