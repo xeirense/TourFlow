@@ -10,66 +10,34 @@ import {
 import UpgradeSection from '@/app/components/UpgradeSection';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
-import type { Hotel } from '@/lib/types';
-
-// ─── Meal / currency label maps ───────────────────────────────────────────────
-const MEAL_LABELS: Record<string, string> = {
-  RO:  'Yalnız otaq (RO)',
-  BB:  'Səhər yeməyi (BB)',
-  HB:  'Yarım pansion (HB)',
-  FB:  'Tam pansion (FB)',
-  AI:  'Hər şey daxil (AI)',
-  UAI: 'Ultra hər şey daxil (UAI)',
-};
-
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  AZN: '₼',
-  USD: '$',
-  EUR: '€',
-};
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-interface OfferRow {
-  id: string;
-  client_name: string | null;
-  destination: string;
-  views_count: number | null;
-  status: string | null;
-  customer_response: string | null;
-  created_at: string;
-  last_viewed_at: string | null;
-  hotels: Hotel[] | null;
-  selected_hotel: string | null;
-  expires_at: string | null;
-  parent_offer_id?: string | null;
-}
+import {
+  type AOffer, kpis as calcKpis, losses as calcLosses, byDestination, bySource, byPriceBand,
+  topHotels, viewTiming, repeatClients, insights as calcInsights, delta,
+} from '@/lib/analytics';
 
 // ─── Period helpers ───────────────────────────────────────────────────────────
 const PERIODS = [
-  { key: '7',   label: 'Son 7 gün' },
-  { key: '30',  label: 'Son 30 gün' },
-  { key: '365', label: 'Son 1 il' },
+  { key: '7',   label: '7 gün' },
+  { key: '30',  label: '30 gün' },
+  { key: '90',  label: '90 gün' },
+  { key: '365', label: '1 il' },
   { key: 'all', label: 'Hamısı' },
 ] as const;
 
 type PeriodKey = typeof PERIODS[number]['key'];
-
-function getSince(period: PeriodKey): Date | null {
-  if (period === 'all') return null;
-  return new Date(Date.now() - parseInt(period) * 86_400_000);
-}
+const DAY = 86_400_000;
 
 // ─── Shared Bar ───────────────────────────────────────────────────────────────
 function Bar({ pct, color }: { pct: number; color: string }) {
   return (
     <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-      <div
-        className={`h-full rounded-full ${color}`}
-        style={{ width: `${Math.max(pct, 2)}%` }}
-      />
+      <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.max(pct, 2)}%` }} />
     </div>
   );
 }
+
+const money = (n: number | null) => (n == null ? '—' : `${n.toLocaleString('az-AZ')} ₼`);
+const pctOf = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default async function AnalyticsPage({
@@ -81,64 +49,86 @@ export default async function AnalyticsPage({
   if (!user) redirect('/login');
 
   const { period: rawPeriod } = await searchParams;
-  const period: PeriodKey =
-    rawPeriod === '7' || rawPeriod === '30' || rawPeriod === '365' || rawPeriod === 'all'
-      ? rawPeriod : '30';
+  const period: PeriodKey = (PERIODS.find(p => p.key === rawPeriod)?.key ?? '30') as PeriodKey;
+  const days = period === 'all' ? null : parseInt(period);
 
-  // ── Plan check ─────────────────────────────────────────────────────────────
-  const { data: profileData } = await supabase
-    .from('agency_profiles')
-    .select('plan_tier, subscription_status, trial_ends_at, monthly_offers_used, monthly_reset_at')
-    .eq('id', user.id)
-    .maybeSingle<ProfilePlanData>();
+  // ── Plan + team ────────────────────────────────────────────────────────────
+  const [{ data: profileData }, { data: members }, { data: membership }] = await Promise.all([
+    supabase
+      .from('agency_profiles')
+      .select('plan_tier, subscription_status, trial_ends_at, monthly_offers_used, monthly_reset_at')
+      .eq('id', user.id)
+      .maybeSingle<ProfilePlanData>(),
+    supabase.from('agency_members').select('member_user_id').eq('owner_id', user.id).eq('status', 'active'),
+    supabase.from('agency_members').select('id').eq('member_user_id', user.id).eq('status', 'active').maybeSingle(),
+  ]);
 
-  const effectiveTier  = getEffectivePlan(profileData ?? DEFAULT_PLAN_DATA);
-  const planFeatures   = PLANS[effectiveTier].features;
-  const hasFullAnalytics = planFeatures.fullAnalytics;
+  const effectiveTier    = getEffectivePlan(profileData ?? DEFAULT_PLAN_DATA);
+  const hasFullAnalytics = PLANS[effectiveTier].features.fullAnalytics;
+  // The owner sees the whole agency; a manager sees their own offers.
+  const ids = membership
+    ? [user.id]
+    : [user.id, ...((members ?? []).map(m => m.member_user_id).filter(Boolean) as string[])];
 
-  // ── Fetch ──────────────────────────────────────────────────────────────────
+  // ── Fetch: this period + the one before it (for the comparison) ───────────
+  const now = Date.now();
+  const curStart  = days ? now - days * DAY : null;
+  const prevStart = days ? now - 2 * days * DAY : null;
   let query = supabase
     .from('offers')
-    .select('id, client_name, destination, views_count, status, customer_response, created_at, last_viewed_at, hotels, selected_hotel, expires_at, parent_offer_id')
-    .eq('agency_id', user.id)
-    .order('created_at', { ascending: false });
+    .select('id, agency_id, client_id, client_name, destination, views_count, status, customer_response, created_at, last_viewed_at, hotels, selected_hotel, expires_at, parent_offer_id')
+    .in('agency_id', ids)
+    .order('created_at', { ascending: false })
+    .limit(5000);
+  if (prevStart) query = query.gte('created_at', new Date(prevStart).toISOString());
+  const { data: offersData } = await query;
+  const all  = (offersData ?? []) as AOffer[];
+  const rows = curStart ? all.filter(o => new Date(o.created_at).getTime() >= curStart) : all;
+  const prev = curStart && prevStart ? all.filter(o => { const t = new Date(o.created_at).getTime(); return t >= prevStart && t < curStart; }) : [];
 
-  const since = getSince(period);
-  if (since) query = query.gte('created_at', since.toISOString());
-
-  const { data: offers } = await query;
-  const rows: OfferRow[] = (offers ?? []) as OfferRow[];
-
-  // ── KPIs ──────────────────────────────────────────────────────────────────
-  const totalOffers   = rows.length;
-  const totalViews    = rows.reduce((s, o) => s + (o.views_count ?? 0), 0);
-  const totalSelected = rows.filter(o => o.status === 'selected').length;
-  const convRate      = totalViews > 0 ? Math.round((totalSelected / totalViews) * 100) : 0;
-
-  // ── Conversion Funnel ─────────────────────────────────────────────────────
-  const viewed    = rows.filter(o => (o.views_count ?? 0) > 0).length;
-  const responded = rows.filter(o => o.customer_response != null).length;
-
-  // ── Customer responses ────────────────────────────────────────────────────
-  const interested    = rows.filter(o => o.customer_response === 'interested').length;
-  const priceHigh     = rows.filter(o => o.customer_response === 'price_high').length;
-  const notInterested = rows.filter(o => o.customer_response === 'not_interested').length;
-  const noResponse    = totalOffers - responded;
-
-  function pct(n: number, total: number) {
-    return total > 0 ? Math.round((n / total) * 100) : 0;
+  // client sources for the channel breakdown
+  const clientIds = [...new Set(rows.map(o => o.client_id).filter(Boolean) as string[])];
+  const sourceMap = new Map<string, string>();
+  if (hasFullAnalytics && clientIds.length) {
+    const { data: cl } = await supabase.from('clients').select('id, source').in('id', clientIds.slice(0, 1000));
+    for (const c of cl ?? []) sourceMap.set(c.id as string, (c.source as string) ?? 'unknown');
   }
 
+  // ── Numbers ────────────────────────────────────────────────────────────────
+  const k      = calcKpis(rows);
+  const kPrev  = calcKpis(prev);
+  const showDelta = !!days && prev.length > 0;
+  const lossList  = calcLosses(rows);
+  const unsold    = rows.length - k.sold;
+  const dests     = byDestination(rows);
+  const sources   = bySource(rows, id => (id ? sourceMap.get(id) ?? 'unknown' : 'unknown'));
+  const bands     = byPriceBand(rows);
+  const hotels    = topHotels(rows);
+  const timing    = viewTiming(rows);
+  const repeat    = repeatClients(rows);
+  const tips      = calcInsights({ sources, dests, bands, timing, losses: lossList, k });
+  const timingMax = Math.max(1, ...timing.parts.map(p => p.count));
+  const dayMax    = Math.max(1, ...timing.days.map(d => d.count));
+
+  // pipeline: value of sold offers by currency
+  const pipeline: Record<string, number> = {};
+  for (const o of rows) {
+    if (o.status !== 'selected' || !o.selected_hotel) continue;
+    const h = (o.hotels ?? []).find(x => x.name === o.selected_hotel);
+    if (h?.price) pipeline[h.currency ?? 'AZN'] = (pipeline[h.currency ?? 'AZN'] ?? 0) + h.price;
+  }
+  const SYM: Record<string, string> = { AZN: '₼', USD: '$', EUR: '€' };
+
   // ── Attention Required / Hot Leads ────────────────────────────────────────
-  const now = new Date();
+  const nowDate = new Date();
 
   // Viewed 3+ times, no response, not closed
   // Each offer appears once, under its most urgent reason (expiring → hot → price → unseen)
   const DAY_MS     = 86_400_000;
-  const isOpen     = (o: OfferRow) => o.status !== 'selected' && o.customer_response !== 'not_interested';
-  const expiresIn  = (o: OfferRow) => (o.expires_at ? new Date(o.expires_at).getTime() - now.getTime() : Infinity);
+  const isOpen     = (o: AOffer) => o.status !== 'selected' && o.customer_response !== 'not_interested';
+  const expiresIn  = (o: AOffer) => (o.expires_at ? new Date(o.expires_at).getTime() - nowDate.getTime() : Infinity);
   const shown      = new Set<string>();
-  const take       = (list: OfferRow[]) => list.filter(o => (shown.has(o.id) ? false : (shown.add(o.id), true)));
+  const take       = (list: AOffer[]) => list.filter(o => (shown.has(o.id) ? false : (shown.add(o.id), true)));
   const hasAlt     = new Set(rows.map(o => o.parent_offer_id).filter(Boolean) as string[]);
 
   // Viewed, no decision, expires within 24h
@@ -157,66 +147,12 @@ export default async function AnalyticsPage({
   const attentionCount =
     hotLeads.length + priceHighOffers.length + expiringOffers.length + neverViewedExpiring.length;
 
-  // ── Hotel Preferences ─────────────────────────────────────────────────────
-  const allHotels: Hotel[] = rows.flatMap(o => o.hotels ?? []);
-  const starCounts: Record<number, number> = { 3: 0, 4: 0, 5: 0 };
-  const mealCounts: Record<string, number> = {};
-
-  for (const h of allHotels) {
-    if (h.stars) starCounts[h.stars] = (starCounts[h.stars] ?? 0) + 1;
-    if (h.mealType) mealCounts[h.mealType] = (mealCounts[h.mealType] ?? 0) + 1;
-  }
-  const totalHotels = allHotels.length;
-  const topMeals    = Object.entries(mealCounts).sort((a, b) => b[1] - a[1]);
-
-  // ── Revenue Pipeline (selected offers only) ───────────────────────────────
-  const pipeline: Record<string, number> = { AZN: 0, USD: 0, EUR: 0 };
-  let pipelineCount = 0;
-
-  for (const o of rows) {
-    if (o.status === 'selected' && o.selected_hotel && o.hotels) {
-      const hotel = o.hotels.find(h => h.name === o.selected_hotel);
-      if (hotel?.price && hotel?.currency) {
-        pipeline[hotel.currency] = (pipeline[hotel.currency] ?? 0) + hotel.price;
-        pipelineCount++;
-      }
-    }
-  }
-
-  // ── Avg time to first view ────────────────────────────────────────────────
-  const viewedWithTime = rows.filter(
-    o => o.last_viewed_at && (o.views_count ?? 0) > 0,
-  );
-  const avgHoursToView =
-    viewedWithTime.length > 0
-      ? Math.round(
-          viewedWithTime.reduce((sum, o) => {
-            const created = new Date(o.created_at).getTime();
-            const firstView = new Date(o.last_viewed_at!).getTime();
-            return sum + (firstView - created) / 3_600_000;
-          }, 0) / viewedWithTime.length,
-        )
-      : null;
-
-  // ── Top destinations ──────────────────────────────────────────────────────
-  const destMap = new Map<string, { views: number; count: number }>();
-  for (const o of rows) {
-    const dest = o.destination?.trim() || 'Digər';
-    const cur  = destMap.get(dest) ?? { views: 0, count: 0 };
-    destMap.set(dest, { views: cur.views + (o.views_count ?? 0), count: cur.count + 1 });
-  }
-  const topDests = Array.from(destMap.entries())
-    .map(([name, d]) => ({ name, ...d }))
-    .sort((a, b) => b.views - a.views)
-    .slice(0, 10);
-  const maxDestViews = topDests[0]?.views ?? 1;
-
   // ─────────────────────────────────────────────────────────────────────────
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <PageTitle
         title="Analitika"
-        subtitle="Müştəri davranışı və satış nəticələri"
+        subtitle={membership ? 'Sizin təklifləriniz üzrə satış nəticələri' : `Agentlik üzrə satış nəticələri${ids.length > 1 ? ` · ${ids.length} nəfərlik komanda` : ''}`}
         actions={
           <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
             {PERIODS.map(p => (
@@ -236,11 +172,28 @@ export default async function AnalyticsPage({
 
       {/* ── KPI cards ─────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard label="Göndərilən təklif" value={totalOffers}    sub="ədəd" />
-        <KpiCard label="Ümumi baxış"       value={totalViews}     sub="dəfə" />
-        <KpiCard label="Otel seçimi"       value={totalSelected}  sub="müştəri" />
-        <KpiCard label="Dönüşüm"           value={`${convRate}%`} sub="baxışdan seçimə" accent />
+        <KpiCard label="Göndərilən təklif" value={k.sent} sub={showDelta ? `əvvəlki dövr: ${kPrev.sent}` : 'ədəd'} d={showDelta ? delta(k.sent, kPrev.sent) : undefined} />
+        <KpiCard label="Baxılıb" value={`${k.viewedPct}%`} sub={`${k.viewed} təklif açılıb`} d={showDelta ? delta(k.viewedPct, kPrev.viewedPct) : undefined} />
+        <KpiCard label="Satış (otel seçilib)" value={k.sold} sub={`dönüşüm ${k.conversion}%`} d={showDelta ? delta(k.sold, kPrev.sold) : undefined} accent />
+        <KpiCard label="Orta satış dəyəri" value={money(k.avgDeal)} sub="nəfər başına, AZN" d={showDelta && k.avgDeal != null && kPrev.avgDeal != null ? delta(k.avgDeal, kPrev.avgDeal) : undefined} />
       </div>
+
+      {/* ── Findings ──────────────────────────────────────────────────── */}
+      {hasFullAnalytics && tips.length > 0 && (
+        <section className="card p-5 border-brand-200 bg-brand-50/40">
+          <div className="flex items-center gap-2 mb-3">
+            <Icon name="zap" className="w-4 h-4 text-brand-700" />
+            <h2 className="text-sm font-semibold text-ink">Bu dövr üçün nəticələr</h2>
+          </div>
+          <ul className="space-y-2">
+            {tips.map(t => (
+              <li key={t} className="flex gap-2.5 text-sm text-slate-700 leading-relaxed">
+                <span className="w-1.5 h-1.5 rounded-full bg-brand-600 mt-2 flex-shrink-0" />{t}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* ── Attention Required ────────────────────────────────────────── */}
       {attentionCount > 0 && (
@@ -277,176 +230,181 @@ export default async function AnalyticsPage({
       )}
 
       {hasFullAnalytics && (
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* ── Conversion Funnel ─────────────────────────────────────────── */}
-        {hasFullAnalytics ? (
-          <Card title="Satış hunisi" subtitle="Hər mərhələdə neçə müştəri qaldı">
-            {totalOffers === 0 ? (
-              <Empty />
-            ) : (
-              <div className="space-y-4">
-                <FunnelStep step={1} label="Göndərilib"      count={totalOffers}   total={totalOffers} />
-                <FunnelStep step={2} label="Baxılıb"         count={viewed}        total={totalOffers} />
-                <FunnelStep step={3} label="Rəy bildirib"    count={responded}     total={totalOffers} />
-                <FunnelStep step={4} label="Otel seçib"      count={totalSelected} total={totalOffers} strong />
-                {avgHoursToView !== null && (
-                  <p className="text-xs text-slate-500 pt-3 border-t border-slate-100 flex items-center gap-1.5">
-                    <Icon name="clock" className="w-3.5 h-3.5 text-slate-400" />
-                    İlk baxışa qədər orta vaxt:
-                    <span className="font-medium text-ink">{avgHoursToView} saat</span>
-                  </p>
-                )}
-              </div>
-            )}
-          </Card>
-        ) : null}
+        <>
+          <div className="grid lg:grid-cols-2 gap-6">
+            {/* ── Funnel ───────────────────────────────────────────────── */}
+            <Card title="Satış hunisi" subtitle="Təklifdən satışa — hər mərhələdə neçə müştəri qaldı">
+              {k.sent === 0 ? <Empty /> : (
+                <div className="space-y-4">
+                  <FunnelStep step={1} label="Göndərilib"            count={k.sent}      total={k.sent} />
+                  <FunnelStep step={2} label="Baxılıb"               count={k.viewed}    total={k.sent} />
+                  <FunnelStep step={3} label="Cavab verib"           count={k.responded} total={k.sent} />
+                  <FunnelStep step={4} label="Otel seçib (satış)"    count={k.sold}      total={k.sent} strong />
+                  {k.medianHoursToView != null && (
+                    <p className="text-xs text-slate-500 pt-1">
+                      Müştəri təklifə orta hesabla <span className="font-medium text-ink">{k.medianHoursToView < 1 ? '1 saatdan tez' : `${k.medianHoursToView} saata`}</span> baxır.
+                    </p>
+                  )}
+                </div>
+              )}
+            </Card>
 
-        {/* ── Customer Response Breakdown ───────────────────────────────── */}
-        {hasFullAnalytics ? (
-          <Card title="Müştəri rəyləri" subtitle="Təklifə verilən cavablar">
-            {(interested + priceHigh + notInterested) === 0 ? (
-              <Empty text="Bu dövrdə müştərilər hələ rəy bildirməyib." />
-            ) : (
-              <div className="space-y-4">
-                <ResponseRow label="Maraqlanır"        count={interested}    total={totalOffers} color="bg-brand-600" />
-                <ResponseRow label="Qiymət yüksəkdir"  count={priceHigh}     total={totalOffers} color="bg-slate-500" />
-                <ResponseRow label="Maraqlanmır"       count={notInterested} total={totalOffers} color="bg-slate-300" />
-                <ResponseRow label="Cavab verməyib"    count={noResponse}    total={totalOffers} color="bg-slate-200" />
-              </div>
+            {/* ── Where sales are lost ─────────────────────────────────── */}
+            <Card title="Satış harada itir?" subtitle={`Satılmayan ${unsold} təklifin səbəbi`}>
+              {unsold === 0 ? <Empty text="Bu dövrdə itirilmiş təklif yoxdur." /> : (
+                <div className="space-y-4">
+                  {lossList.map(l => (
+                    <div key={l.key}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-sm text-slate-700">{l.label}</span>
+                        <span className="text-sm font-medium text-ink">{l.count} <span className="text-xs text-slate-400 font-normal">· {pctOf(l.count, unsold)}%</span></span>
+                      </div>
+                      <Bar pct={pctOf(l.count, unsold)} color={l.key === 'silent' ? 'bg-brand-600' : 'bg-slate-400'} />
+                      {l.count > 0 && <p className="text-xs text-slate-500 mt-1">{l.hint}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+
+          {/* ── Channels ─────────────────────────────────────────────────── */}
+          <Card title="Müraciət kanalları" subtitle="Hansı kanaldan gələn müştəri daha çox alır — reklam büdcəsi üçün" flush>
+            {sources.length === 0 ? <div className="p-5"><Empty /></div> : (
+              <GroupTable rows={sources} firstCol="Kanal" />
+            )}
+            {sources.some(s => s.key === 'unknown') && (
+              <p className="px-5 py-3 text-xs text-slate-500 border-t border-slate-100">
+                “Qeyd olunmayıb” — müştəri kartında kanal seçilməyib. Kanalı seçdikcə bu cədvəl dəqiqləşir.
+              </p>
             )}
           </Card>
-        ) : null}
-      </div>
+
+          {/* ── Destinations ─────────────────────────────────────────────── */}
+          <Card title="İstiqamətlər" subtitle="Hansı istiqamət asan satılır, hansında müştəri itir" flush>
+            {dests.length === 0 ? <div className="p-5"><Empty /></div> : <GroupTable rows={dests.slice(0, 10)} firstCol="İstiqamət" showPrice />}
+          </Card>
+
+          <div className="grid lg:grid-cols-2 gap-6">
+            {/* ── Price bands ──────────────────────────────────────────── */}
+            <Card title="Qiymət aralıqları" subtitle="Nəfər başına qiymətə görə satış və “bahadır” cavabı (AZN)">
+              {bands.every(b => b.sent === 0) ? <Empty /> : (
+                <div className="space-y-4">
+                  {bands.map(b => (
+                    <div key={b.key}>
+                      <div className="flex items-center justify-between mb-1 gap-3">
+                        <span className="text-sm text-slate-700">{b.label}</span>
+                        <span className="text-xs text-slate-500 whitespace-nowrap">
+                          {b.sent} təklif · <span className="font-medium text-ink">{b.conversion}% satış</span>
+                          {b.priceHigh > 0 && <> · {pctOf(b.priceHigh, b.sent)}% “bahadır”</>}
+                        </span>
+                      </div>
+                      <Bar pct={b.conversion} color="bg-brand-600" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {/* ── When clients look ────────────────────────────────────── */}
+            <Card title="Müştərilər nə vaxt baxır?" subtitle="Təklifin açıldığı vaxt (Bakı vaxtı) — mesajı doğru saatda göndərin">
+              {timing.parts.every(p => p.count === 0) ? <Empty /> : (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-4 gap-2">
+                    {timing.parts.map(p => (
+                      <div key={p.key} className="text-center">
+                        <div className="h-24 flex items-end justify-center">
+                          <div className={`w-9 rounded-t-md ${p.count === timingMax ? 'bg-brand-600' : 'bg-slate-300'}`} style={{ height: `${Math.max(6, (p.count / timingMax) * 100)}%` }} />
+                        </div>
+                        <p className="text-xs font-medium text-ink mt-2">{p.label}</p>
+                        <p className="text-[11px] text-slate-500">{p.range} · {p.count}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-end gap-1.5">
+                    {timing.days.map(d => (
+                      <div key={d.label} className="flex-1 text-center">
+                        <div className="h-10 flex items-end"><div className={`w-full rounded-sm ${d.count === dayMax ? 'bg-brand-600' : 'bg-slate-200'}`} style={{ height: `${Math.max(8, (d.count / dayMax) * 100)}%` }} /></div>
+                        <p className="text-[11px] text-slate-500 mt-1">{d.label}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </Card>
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-6">
+            {/* ── Hotels ───────────────────────────────────────────────── */}
+            <Card title="Otellər" subtitle="Ən çox seçilən otellər və seçilmə faizi" flush>
+              {hotels.length === 0 ? <div className="p-5"><Empty /></div> : (
+                <ul className="divide-y divide-slate-100">
+                  {hotels.map(h => (
+                    <li key={h.name} className="px-5 py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm text-ink truncate">{h.name}</p>
+                        <p className="text-xs text-slate-500">{h.offered} dəfə təklif olunub</p>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <p className="text-sm font-semibold text-ink">{h.chosen} seçim</p>
+                        <p className="text-xs text-slate-500">{h.rate}%</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            {/* ── Value + loyalty ──────────────────────────────────────── */}
+            <Card title="Satışın dəyəri və sadiq müştərilər" subtitle="Seçilmiş otellərin məbləği (nəfər başına qiymətlə)">
+              <div className="space-y-5">
+                <div className="grid grid-cols-2 gap-3">
+                  {Object.keys(pipeline).length === 0 ? (
+                    <p className="col-span-2 text-sm text-slate-500">Bu dövrdə seçilmiş otel yoxdur.</p>
+                  ) : Object.entries(pipeline).map(([cur, total]) => (
+                    <div key={cur} className="rounded-lg border border-slate-200 px-4 py-3">
+                      <p className="section-title">{cur}</p>
+                      <p className="text-xl font-semibold text-ink mt-1 tracking-tight">{total.toLocaleString('az-AZ')} {SYM[cur] ?? cur}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3">
+                  <p className="text-sm text-ink"><span className="font-semibold">{repeat.repeat}</span> müştəriyə bu dövrdə 2+ təklif göndərilib</p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {repeat.repeat > 0 ? `${repeat.repeatSold} nəfəri ən azı bir dəfə alıb — təkrar müştəriləri ayrıca izləyin.` : 'Təkrar müştərilər burada görünəcək.'}
+                  </p>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </>
       )}
 
-      {/* ── Revenue Pipeline ──────────────────────────────────────────── */}
-      {hasFullAnalytics ? (
-        pipelineCount > 0 ? (
-          <Card title="Seçilmiş təkliflərin dəyəri" subtitle={`${pipelineCount} seçilmiş təklif üzrə`}>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {Object.entries(pipeline).map(([currency, total]) =>
-                total > 0 ? (
-                  <div key={currency} className="rounded-lg border border-slate-200 px-4 py-3">
-                    <p className="section-title">{currency}</p>
-                    <p className="text-xl font-semibold text-ink mt-1 tracking-tight">
-                      {CURRENCY_SYMBOLS[currency]}{total.toLocaleString('az-AZ')}
-                    </p>
-                  </div>
-                ) : null,
-              )}
-            </div>
-          </Card>
-        ) : null
-      ) : null}
-
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* ── Top Destinations ──────────────────────────────────────────── */}
-        <Card title="Populyar istiqamətlər" subtitle="Baxış sayına görə">
-          {topDests.length === 0 ? (
-            <Empty />
-          ) : (
-            <div className="space-y-4">
-              {topDests.map(d => (
-                <div key={d.name}>
-                  <div className="flex items-center justify-between mb-1.5 gap-3">
-                    <span className="text-sm text-ink truncate">{d.name}</span>
-                    <span className="text-xs text-slate-500 flex-shrink-0">
-                      {d.count} təklif · <span className="text-ink font-medium">{d.views} baxış</span>
-                    </span>
-                  </div>
-                  <Bar pct={pct(d.views, maxDestViews)} color="bg-brand-600" />
-                </div>
+      {/* ── Destinations (basic, every plan) ────────────────────────────── */}
+      {!hasFullAnalytics && (
+        <Card title="Populyar istiqamətlər" subtitle="Göndərilən təklif sayına görə">
+          {dests.length === 0 ? <Empty /> : (
+            <ul className="space-y-3">
+              {dests.slice(0, 8).map(d => (
+                <li key={d.key}>
+                  <div className="flex items-center justify-between mb-1"><span className="text-sm text-slate-700">{d.label}</span><span className="text-sm font-medium text-ink">{d.sent}</span></div>
+                  <Bar pct={pctOf(d.sent, dests[0].sent)} color="bg-slate-400" />
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </Card>
-
-        {/* ── Hotel Preferences ─────────────────────────────────────────── */}
-        {totalHotels > 0 ? (
-          <Card title="Otel üstünlükləri" subtitle={`${totalHotels} otel variantı üzrə`}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div>
-                <p className="section-title mb-3">Ulduz</p>
-                <div className="space-y-3">
-                  {([5, 4, 3] as const).map(s => (
-                    <div key={s}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm text-slate-700">{s} ulduz</span>
-                        <span className="text-xs text-slate-500">
-                          {starCounts[s] ?? 0} · {pct(starCounts[s] ?? 0, totalHotels)}%
-                        </span>
-                      </div>
-                      <Bar pct={pct(starCounts[s] ?? 0, totalHotels)} color="bg-ink" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="section-title mb-3">Qidalanma</p>
-                <div className="space-y-3">
-                  {topMeals.map(([meal, count]) => (
-                    <div key={meal}>
-                      <div className="flex items-center justify-between mb-1 gap-2">
-                        <span className="text-sm text-slate-700 truncate">{MEAL_LABELS[meal] ?? meal}</span>
-                        <span className="text-xs text-slate-500 flex-shrink-0">
-                          {count} · {pct(count, totalHotels)}%
-                        </span>
-                      </div>
-                      <Bar pct={pct(count, totalHotels)} color="bg-ink" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </Card>
-        ) : (
-          <Card title="Otel üstünlükləri"><Empty /></Card>
-        )}
-      </div>
-
-      {/* ── Offer activity list ───────────────────────────────────────── */}
-      {rows.length > 0 && (
-        <Card title="Təkliflər üzrə fəaliyyət" badge={rows.length} flush>
-          <ul className="divide-y divide-slate-100">
-            {rows.slice(0, 20).map(o => (
-              <li key={o.id} className="px-5 py-3 flex items-center gap-3">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-ink truncate">
-                    {o.destination}
-                    {o.client_name ? <span className="text-slate-500"> — {o.client_name}</span> : ''}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {new Date(o.created_at).toLocaleDateString('az-AZ')}
-                    {o.last_viewed_at && <> · son baxış {new Date(o.last_viewed_at).toLocaleDateString('az-AZ')}</>}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 text-xs flex-shrink-0">
-                  <span className="inline-flex items-center gap-1 text-slate-500">
-                    <Icon name="eye" className="w-3.5 h-3.5" />
-                    {o.views_count ?? 0}
-                  </span>
-                  {o.status === 'selected' ? (
-                    <span className="pill pill-strong">Seçildi</span>
-                  ) : o.customer_response === 'interested' ? (
-                    <span className="pill pill-brand">Maraqlanır</span>
-                  ) : o.customer_response === 'price_high' ? (
-                    <span className="pill pill-neutral">Qiymət yüksəkdir</span>
-                  ) : o.customer_response === 'not_interested' ? (
-                    <span className="pill pill-neutral text-slate-400">Maraqlanmır</span>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
         </Card>
       )}
 
       {!hasFullAnalytics && (
         <UpgradeSection
           items={[
-            { icon: 'chart', title: 'Satış hunisi',               desc: 'Göndərilən → baxılan → seçilən: hər mərhələdə neçə müştəri qaldı' },
-            { icon: 'message', title: 'Müştəri rəyləri',          desc: 'Maraqlanır, qiymət yüksəkdir, maraqlanmır — cavabların bölgüsü' },
-            { icon: 'tag',   title: 'Seçilmiş təkliflərin dəyəri', desc: 'Müştərilərin seçdiyi otellərin ümumi məbləği, valyuta üzrə' },
+            { icon: 'chart',   title: 'Satış hunisi və itki səbəbləri', desc: 'Təklif harada itir: açılmayıb, cavabsız, “bahadır”' },
+            { icon: 'users',   title: 'Kanallar üzrə dönüşüm',          desc: 'Instagram, WhatsApp, tövsiyə — hansı daha çox satır' },
+            { icon: 'tag',     title: 'Qiymət və istiqamət analizi',     desc: 'Hansı qiymət aralığı və istiqamət asan satılır' },
+            { icon: 'clock',   title: 'Müştəri nə vaxt baxır',          desc: 'Mesajı göndərmək üçün ən doğru saat və gün' },
+            { icon: 'bed',     title: 'Ən çox seçilən otellər',         desc: 'Hansı otel təklif edildikdə satılır' },
+            { icon: 'zap',     title: 'Avtomatik nəticələr',            desc: 'Rəqəmlərdən çıxan qısa, aydın tövsiyələr' },
           ]}
         />
       )}
@@ -492,17 +450,56 @@ function KpiCard({
   value,
   sub,
   accent,
+  d,
 }: {
   label: string;
   value: number | string;
   sub: string;
   accent?: boolean;
+  d?: number | null;
 }) {
   return (
     <div className="card px-4 py-4">
-      <p className="section-title">{label}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="section-title">{label}</p>
+        {d !== undefined && d !== null && d !== 0 && (
+          <span className={`text-xs font-medium ${d > 0 ? 'text-brand-700' : 'text-slate-500'}`}>{d > 0 ? '+' : ''}{d}%</span>
+        )}
+      </div>
       <p className={`text-2xl font-semibold tracking-tight mt-2 ${accent ? 'text-brand-700' : 'text-ink'}`}>{value}</p>
       <p className="text-xs text-slate-500 mt-0.5">{sub}</p>
+    </div>
+  );
+}
+
+function GroupTable({ rows, firstCol, showPrice }: { rows: import('@/lib/analytics').GroupRow[]; firstCol: string; showPrice?: boolean }) {
+  const best = Math.max(...rows.filter(r => r.sent >= 3).map(r => r.conversion), -1);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm min-w-[520px]">
+        <thead>
+          <tr className="text-xs text-slate-500 border-b border-slate-100">
+            <th className="text-left font-medium px-5 py-2.5">{firstCol}</th>
+            <th className="text-right font-medium px-3 py-2.5">Təklif</th>
+            <th className="text-right font-medium px-3 py-2.5">Baxılıb</th>
+            <th className="text-right font-medium px-3 py-2.5">Satış</th>
+            <th className="text-right font-medium px-3 py-2.5">Dönüşüm</th>
+            {showPrice && <th className="text-right font-medium px-5 py-2.5">Orta qiymət</th>}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map(r => (
+            <tr key={r.key}>
+              <td className="px-5 py-2.5 text-ink">{r.label}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{r.sent}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{r.sent ? Math.round((r.viewed / r.sent) * 100) : 0}%</td>
+              <td className="px-3 py-2.5 text-right tabular-nums font-medium text-ink">{r.sold}</td>
+              <td className={`px-3 py-2.5 text-right tabular-nums font-semibold ${r.conversion === best && best > 0 ? 'text-brand-700' : 'text-ink'}`}>{r.conversion}%</td>
+              {showPrice && <td className="px-5 py-2.5 text-right tabular-nums text-slate-600">{r.avgPrice != null ? `${r.avgPrice.toLocaleString('az-AZ')} ₼` : '—'}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
