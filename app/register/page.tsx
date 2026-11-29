@@ -100,7 +100,12 @@ function RegisterForm() {
         options: {
           // Kept on the user so /auth/confirm can fill the profile when
           // "Confirm email" is on and there is no session yet.
-          data: { agency_name: agencyName.trim(), whatsapp: normalizeWa(whatsapp) },
+          data: {
+            agency_name: agencyName.trim(),
+            whatsapp:    normalizeWa(whatsapp),
+            // Read by the handle_new_user trigger (v16): the trial starts on this plan.
+            plan_tier:   planInfo ? planFromUrl : 'growth',
+          },
         },
       });
       if (authError) {
