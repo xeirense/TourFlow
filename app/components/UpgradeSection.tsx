@@ -26,7 +26,7 @@ export default function UpgradeSection(
           Planı yüksəlt
         </Link>
       </div>
-      <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-px bg-slate-100">
+      <ul className="grid sm:grid-cols-3 gap-px bg-slate-100">
         {items.map(it => (
           <li key={it.title} className="bg-white px-5 py-4 flex items-start gap-3">
             <span className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-500 flex items-center justify-center flex-shrink-0">
