@@ -13,8 +13,8 @@ import UpgradeSection from '@/app/components/UpgradeSection';
 import Icon, { INCLUDE_ICON, type IconName } from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 import { WaIcon } from '@/app/dashboard/WhatsAppMsgButton';
+import { SUPPORT_WA } from '@/lib/contact';
 
-const SUPPORT_WA = process.env.NEXT_PUBLIC_SUPPORT_WA ?? '';
 
 // ─── Built-in seed templates (Growth+, non-deletable) ────────────────────────
 const SEED_TEMPLATES = [

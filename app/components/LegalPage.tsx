@@ -1,7 +1,6 @@
 import Link from 'next/link';
+import { SUPPORT_WA, CONTACT_EMAIL } from '@/lib/contact';
 
-const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? '';
-const SUPPORT_WA    = process.env.NEXT_PUBLIC_SUPPORT_WA ?? '';
 
 /** Shared layout for /privacy and /terms. */
 export default function LegalPage({

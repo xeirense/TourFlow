@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 import type { PlanTier } from '@/lib/planConfig';
+import { SUPPORT_WA } from '@/lib/contact';
 
 interface TeamMember {
   id: string;
@@ -96,7 +97,7 @@ export default function TeamPage() {
   const memberLimit     = planStatus?.memberLimit ?? null;
   const atLimit         = memberLimit !== null && totalWithOwner >= memberLimit;
 
-  const waSupport = process.env.NEXT_PUBLIC_SUPPORT_WA;
+  const waSupport = SUPPORT_WA;
 
   return (
     <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">

@@ -3,6 +3,7 @@
 import Icon from './Icon';
 import { useState } from 'react';
 import type { PlanTier } from '@/lib/planConfig';
+import { SUPPORT_WA } from '@/lib/contact';
 
 const PLAN_LABELS: Record<PlanTier, string> = {
   starter:    'Starter',
@@ -11,7 +12,7 @@ const PLAN_LABELS: Record<PlanTier, string> = {
   enterprise: 'Enterprise',
 };
 
-const WA_NUMBER = process.env.NEXT_PUBLIC_SUPPORT_WA ?? '';
+const WA_NUMBER = SUPPORT_WA;
 
 interface UpgradeModalProps {
   requiredPlan: PlanTier;

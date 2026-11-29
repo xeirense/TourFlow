@@ -4,6 +4,7 @@ import { getAuth } from '@/lib/auth';
 import { getEffectivePlan, getTrialDaysLeft, DEFAULT_PLAN_DATA, type ProfilePlanData } from '@/lib/planConfig';
 import { PageTitle } from '@/app/components/AppHeader';
 import PlanPicker from './PlanPicker';
+import { SUPPORT_WA } from '@/lib/contact';
 
 export const metadata: Metadata = { title: 'Plan' };
 
@@ -41,7 +42,7 @@ export default async function PlanPage() {
         trialing={trialing}
         trialDaysLeft={daysLeft}
         canChange={!membership}
-        supportWa={process.env.NEXT_PUBLIC_SUPPORT_WA ?? ''}
+        supportWa={SUPPORT_WA}
       />
     </main>
   );
