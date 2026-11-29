@@ -409,6 +409,9 @@ export default async function LandingPage() {
             <Link href="/login" className="hover:text-ink transition-colors">Daxil ol</Link>
           </div>
         </div>
+        <p className="max-w-6xl mx-auto mt-6 pt-6 border-t border-slate-100 text-xs text-slate-400 text-center sm:text-left">
+          © {new Date().getFullYear()} TourFlow. Bütün hüquqlar qorunur.
+        </p>
       </footer>
     </div>
   );

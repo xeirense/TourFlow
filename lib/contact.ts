@@ -4,7 +4,7 @@
  * here. Env vars override the defaults.
  */
 export const SUPPORT_WA    = process.env.NEXT_PUBLIC_SUPPORT_WA    || '+994517774545';
-export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'huseynlixeyrense@gmail.com';
+export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'kheyransahuseynli@gmail.com';
 
 /** Shown to people: +994 51 777 45 45 */
 export function formatWa(n: string = SUPPORT_WA): string {
