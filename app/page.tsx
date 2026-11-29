@@ -71,6 +71,7 @@ export default async function LandingPage() {
           </Link>
           <div className="flex items-center gap-1 sm:gap-2">
             <a href="#nece-isleyir" className="hidden md:inline-flex btn btn-md btn-ghost">Necə işləyir</a>
+            <a href="#senedler" className="hidden lg:inline-flex btn btn-md btn-ghost">Sənədlər</a>
             <a href="#qiymetler" className="hidden sm:inline-flex btn btn-md btn-ghost">Qiymətlər</a>
             <Link href="/login" className="btn btn-md btn-ghost">Daxil ol</Link>
             <a href={trialWa} {...ext} className="btn btn-md btn-dark">Pulsuz başla</a>
@@ -219,6 +220,100 @@ export default async function LandingPage() {
             </div>
             <p className="mt-3 text-center text-xs text-slate-500">Müştərinin telefonunda belə görünür</p>
           </div>
+        </div>
+      </section>
+
+      {/* ── Documents: TourFlow's difference ─────────────────────────────── */}
+      <section id="senedler" className="py-20 sm:py-24 px-5 bg-ink text-white overflow-hidden">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid lg:grid-cols-[1fr_1fr] gap-12 lg:gap-16 items-center">
+            <div>
+              <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#9DB2F7] border border-white/15 rounded-full px-3 py-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#9DB2F7]" />
+                TOURFLOW-UN FƏRQİ
+              </p>
+              <h2 className="mt-5 text-3xl sm:text-4xl font-semibold tracking-tight leading-[1.1]">
+                Satış bağlandı?<br />
+                <span className="text-[#9DB2F7]">Sənədlər artıq hazırdır.</span>
+              </h2>
+              <p className="mt-5 text-slate-300 leading-relaxed max-w-lg">
+                Müqaviləni, ödəniş qəbzini və voucher-i Word-də yenidən yazmağa ehtiyac yoxdur.
+                Müştəri, tarix, otel və qiymət təklifdə artıq var — sənədlərə özü keçir.
+              </p>
+
+              <ol className="mt-8 space-y-5">
+                {[
+                  { n: '1', t: 'Təklifin yanında “Sənədlər”i açın', d: 'Müqavilə, qəbz, voucher və ya viza siyahısını seçin.' },
+                  { n: '2', t: 'Yalnız çatışmayanı yazın',          d: 'Pasport nömrəsi və avans — qalanı təklifdən dolur.' },
+                  { n: '3', t: 'PDF hazırdır — WhatsApp-a göndərin', d: 'Loqonuz, rekvizitləriniz və möhürünüzlə. Link 7 gün etibarlıdır.' },
+                ].map(st => (
+                  <li key={st.n} className="flex gap-4">
+                    <span className="w-9 h-9 rounded-lg bg-white text-ink flex items-center justify-center text-sm font-bold flex-shrink-0">{st.n}</span>
+                    <div>
+                      <p className="font-semibold">{st.t}</p>
+                      <p className="text-sm text-slate-400 mt-1">{st.d}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="mt-8 grid grid-cols-2 gap-3 max-w-md">
+                <div className="rounded-xl border border-white/10 px-4 py-3">
+                  <p className="text-xs text-slate-400">Word-də əl ilə</p>
+                  <p className="text-lg font-semibold text-slate-300 line-through decoration-slate-500">20–30 dəqiqə</p>
+                </div>
+                <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3">
+                  <p className="text-xs text-[#9DB2F7]">TourFlow ilə</p>
+                  <p className="text-lg font-semibold">1–2 dəqiqə</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Real generated documents */}
+            <div className="relative h-[440px] sm:h-[520px]" aria-label="TourFlow ilə hazırlanmış sənəd nümunələri">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/screens/doc-contract.jpg" width={1131} height={1600} alt="TourFlow müqavilə nümunəsi" loading="lazy"
+                className="absolute left-0 top-6 w-[58%] rounded-lg shadow-2xl -rotate-6 ring-1 ring-black/10" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/screens/doc-voucher.jpg" width={1131} height={1600} alt="TourFlow voucher nümunəsi" loading="lazy"
+                className="absolute right-0 top-0 w-[58%] rounded-lg shadow-2xl rotate-3 ring-1 ring-black/10" />
+              <div className="absolute left-1/2 -translate-x-1/2 bottom-0 bg-white text-ink rounded-xl px-4 py-3 shadow-2xl flex items-center gap-3">
+                <span className="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center"><Icon name="file" className="w-4 h-4" /></span>
+                <div>
+                  <p className="text-sm font-semibold">Müqavilə hazırdır</p>
+                  <p className="text-xs text-slate-500">PDF · loqo və möhürlə</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-16 grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { img: 'doc-contract', t: 'Müqavilə',               d: 'Rekvizitlər, qiymət, avans, ləğvetmə şərtləri' },
+              { img: 'doc-receipt',  t: 'Ödəniş qəbzi',           d: 'Nağd, kart və ya köçürmə' },
+              { img: 'doc-voucher',  t: 'Voucher',                d: 'Otel, tarixlər, otaq, qonaqlar' },
+              { img: 'doc-visa',     t: 'Viza sənədləri siyahısı', d: 'Ölkəyə görə yoxlama siyahısı' },
+            ].map(d => (
+              <div key={d.t} className="rounded-xl bg-white/5 border border-white/10 overflow-hidden">
+                <div className="h-40 sm:h-48 overflow-hidden bg-white">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/screens/${d.img}.jpg`} width={1131} height={1600} alt={`${d.t} nümunəsi`} loading="lazy" className="w-full h-auto block" />
+                </div>
+                <div className="px-4 py-3">
+                  <p className="font-semibold text-sm">{d.t}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{d.d}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-12 rounded-xl overflow-hidden border border-white/10 bg-white">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/screens/documents-page.jpg" width={1210} height={830} alt="TourFlow-da sənədlər səhifəsi" loading="lazy" className="w-full h-auto block" />
+          </div>
+          <p className="mt-4 text-center text-xs text-slate-400">
+            Starter planında voucher, Growth və yuxarı planlarda 4 sənədin hamısı · Müqavilə mətnini agentlik özü redaktə edir
+          </p>
         </div>
       </section>
 
