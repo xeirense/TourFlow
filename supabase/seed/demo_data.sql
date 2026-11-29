@@ -226,3 +226,10 @@ UNION ALL
 SELECT public.tf_seed_demo('elnure.huseynova28@gmail.com', 'Atlas Travel Group', 'Nigar Quliyeva',  '+994705550033', 'pro',     10, 16);
 
 DROP FUNCTION public.tf_seed_demo(text, text, text, text, text, int, int);
+
+-- Manager notes show their author: sign the demo notes with the assigned manager
+UPDATE public.client_activities a
+   SET payload = a.payload || jsonb_build_object('author_id', p.id, 'author_name', p.manager_name)
+  FROM public.clients c
+  JOIN public.agency_profiles p ON p.id = coalesce(c.assigned_manager_id, c.agency_owner_id)
+ WHERE a.client_id = c.id AND a.type IN ('note', 'call') AND NOT (a.payload ? 'author_name');

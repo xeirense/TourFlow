@@ -949,3 +949,4 @@ CREATE TABLE IF NOT EXISTS public.owner_pins (
 
 ALTER TABLE public.owner_pins ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.owner_pins FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.owner_pins TO service_role;

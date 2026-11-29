@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     if (row) return NextResponse.json({ error: 'PIN artıq təyin olunub' }, { status: 409 });
     if (!isValidPin(pin)) return NextResponse.json({ error: 'PIN 4 rəqəm olmalıdır' }, { status: 400 });
     const { error } = await adminClient.from('owner_pins').insert({ owner_id: owner.id, pin_hash: hashPin(pin) });
-    if (error) return NextResponse.json({ error: 'PIN saxlanmadı' }, { status: 500 });
+    if (error) { console.error('[owner-pin set]', error.message); return NextResponse.json({ error: 'PIN saxlanmadı' }, { status: 500 }); }
     const c = makeUnlockCookie(owner.id, 1);
     const res = NextResponse.json({ ok: true });
     res.cookies.set(c.name, c.value, c.options);
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
     const { error } = await adminClient.from('owner_pins')
       .update({ pin_hash: hashPin(newPin), version, failed: 0, locked_until: null, updated_at: new Date().toISOString() })
       .eq('owner_id', owner.id);
-    if (error) return NextResponse.json({ error: 'PIN dəyişmədi' }, { status: 500 });
+    if (error) { console.error('[owner-pin change]', error.message); return NextResponse.json({ error: 'PIN dəyişmədi' }, { status: 500 }); }
     const c = makeUnlockCookie(owner.id, version);
     const res = NextResponse.json({ ok: true });
     res.cookies.set(c.name, c.value, c.options);

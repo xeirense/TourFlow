@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ACTIVITY_LABELS, SOURCE_LABELS, type TFClient, type ClientActivity, type Reminder } from '@/lib/types';
@@ -50,12 +51,15 @@ export default function ClientProfilePage() {
   const [savingReminder, setSavingReminder] = useState(false);
 
   // Note modal
-  const [showNote,  setShowNote]  = useState(false);
   const [noteText,  setNoteText]  = useState('');
   const [savingNote, setSavingNote] = useState(false);
 
   // Do-not-contact toggle
   const [doNotContact, setDoNotContact] = useState(false);
+  const [meId,    setMeId]    = useState<string | null>(null);
+  const [ownerId, setOwnerId] = useState<string | null>(null);
+  const [noteErr, setNoteErr] = useState('');
+  const noteRef = useRef<HTMLTextAreaElement | null>(null);
   async function toggleDoNotContact(val: boolean) {
     setDoNotContact(val);
     await fetch(`/api/clients/${id}`, {
@@ -105,6 +109,7 @@ export default function ClientProfilePage() {
         createdAt:            c.created_at,
       };
       setClient(mapped);
+      setOwnerId(c.agency_owner_id ?? null);
       setDoNotContact(c.do_not_contact ?? false);
       setOffers(data.offers ?? []);
       setReminders((data.reminders ?? []).map((r: Record<string, unknown>) => ({
@@ -142,6 +147,9 @@ export default function ClientProfilePage() {
   }, [id, router]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    createSupabaseBrowserClient().auth.getUser().then(({ data }) => setMeId(data.user?.id ?? null));
+  }, []);
 
   async function addReminder() {
     if (!reminderText.trim() || !reminderDate) return;
@@ -166,15 +174,35 @@ export default function ClientProfilePage() {
   async function addNote() {
     if (!noteText.trim()) return;
     setSavingNote(true);
-    await fetch(`/api/clients/${id}/activities`, {
+    setNoteErr('');
+    const r = await fetch(`/api/clients/${id}/activities`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify({ type: 'note', payload: { text: noteText } }),
     });
     setSavingNote(false);
-    setShowNote(false);
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      setNoteErr(j.error ?? 'Qeyd saxlanmadı');
+      return;
+    }
     setNoteText('');
     load();
+  }
+
+  async function deleteNote(activityId: string) {
+    if (!confirm('Bu qeyd silinsin?')) return;
+    const r = await fetch(`/api/clients/${id}/activities?activityId=${encodeURIComponent(activityId)}`, { method: 'DELETE' });
+    if (r.ok) setActivities(prev => prev.filter(a => a.id !== activityId));
+    else {
+      const j = await r.json().catch(() => ({}));
+      setNoteErr(j.error ?? 'Silinmədi');
+    }
+  }
+
+  function focusNotes() {
+    noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => noteRef.current?.focus(), 300);
   }
 
   async function savePrefs() {
@@ -225,9 +253,20 @@ export default function ClientProfilePage() {
     | { kind: 'offer';    data: OfferRow;         date: string }
     | { kind: 'activity'; data: ClientActivity;   date: string };
 
+  const offerIds = new Set(offers.map(o => o.id));
+  const notes = activities
+    .filter(a => a.type === 'note' || a.type === 'call')
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
   const timeline: TimelineItem[] = [
     ...offers.map(o => ({ kind: 'offer' as const, data: o, date: o.created_at })),
-    ...activities.map(a => ({ kind: 'activity' as const, data: a, date: a.createdAt })),
+    ...activities
+      .filter(a => {
+        if (a.type === 'note' || a.type === 'call') return false;          // in "Menecer qeydləri"
+        const offerId = (a.payload as { offer_id?: string })?.offer_id;
+        return !(offerId && offerIds.has(offerId));                       // the offer row already shows it
+      })
+      .map(a => ({ kind: 'activity' as const, data: a, date: a.createdAt })),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const newOfferHref = `/create?clientName=${encodeURIComponent(client.fullName)}&clientPhone=${encodeURIComponent(client.phone)}&adults=${travelers.adults}&children=${travelers.children}`;
@@ -245,7 +284,7 @@ export default function ClientProfilePage() {
                 <Icon name="bell" className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Xatırlatma</span>
               </button>
-              <button onClick={() => setShowNote(true)} className="btn btn-sm btn-secondary">
+              <button onClick={focusNotes} className="btn btn-sm btn-secondary">
                 <Icon name="note" className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Qeyd</span>
               </button>
@@ -319,7 +358,10 @@ export default function ClientProfilePage() {
               )}
 
               {client.notes && (
-                <p className="text-xs text-slate-600 mt-4 pt-4 border-t border-slate-100 leading-relaxed">{client.notes}</p>
+                <div className="mt-4 pt-4 border-t border-slate-100">
+                  <p className="text-xs text-slate-500">Qısa məlumat</p>
+                  <p className="text-xs text-slate-700 mt-0.5 leading-relaxed">{client.notes}</p>
+                </div>
               )}
 
               {/* Do-not-contact toggle */}
@@ -342,6 +384,59 @@ export default function ClientProfilePage() {
                   }`} />
                 </button>
               </div>
+            </section>
+
+            {/* Manager notes */}
+            <section className="card">
+              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center gap-2">
+                <Icon name="note" className="w-4 h-4 text-slate-400" />
+                <h2 className="text-sm font-semibold text-ink">Menecer qeydləri</h2>
+                {notes.length > 0 && <span className="text-xs text-slate-400">{notes.length}</span>}
+              </div>
+              <div className="p-4 space-y-2">
+                <textarea
+                  ref={noteRef}
+                  value={noteText}
+                  onChange={e => { setNoteText(e.target.value); setNoteErr(''); }}
+                  placeholder="Müştəri haqqında qeyd: istəkləri, zəngin nəticəsi, razılaşma…"
+                  rows={3}
+                  maxLength={2000}
+                  className="input h-auto py-2.5 resize-none text-sm"
+                />
+                {noteErr && <p className="text-xs text-red-600">{noteErr}</p>}
+                <div className="flex justify-end">
+                  <button onClick={addNote} disabled={savingNote || !noteText.trim()} className="btn btn-sm btn-dark">
+                    {savingNote ? 'Saxlanılır…' : 'Qeyd əlavə et'}
+                  </button>
+                </div>
+              </div>
+              {notes.length > 0 && (
+                <ul className="divide-y divide-slate-100 border-t border-slate-100">
+                  {notes.map(n => {
+                    const p = n.payload as { text?: string; author_id?: string; author_name?: string };
+                    const canDelete = !!meId && (p.author_id === meId || ownerId === meId);
+                    return (
+                      <li key={n.id} className="px-5 py-3 group">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm text-ink whitespace-pre-line break-words min-w-0">{p.text}</p>
+                          {canDelete && (
+                            <button
+                              onClick={() => deleteNote(n.id)}
+                              className="text-slate-300 hover:text-red-600 flex-shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                              title="Sil" aria-label="Qeydi sil"
+                            >
+                              <Icon name="trash" className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-400 mt-1">
+                          {n.type === 'call' ? 'Zəng · ' : ''}{p.author_name ?? 'Menecer'} · {timeAgo(n.createdAt)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </section>
 
             {/* Reminders */}
@@ -495,35 +590,6 @@ export default function ClientProfilePage() {
                 className="btn btn-md btn-primary flex-1"
               >
                 {savingReminder ? '...' : 'Saxla'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Note modal */}
-      {showNote && (
-        <div className="fixed inset-0 bg-ink/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm p-6 space-y-4 border border-slate-200 shadow-2xl">
-            <h2 className="font-semibold text-ink">Qeyd yaz</h2>
-            <textarea
-              value={noteText}
-              onChange={e => setNoteText(e.target.value)}
-              placeholder="Müştəri haqqında qeyd..."
-              rows={4}
-              className={`${inputCls} h-auto py-2.5 resize-none`}
-              autoFocus
-            />
-            <div className="flex gap-2">
-              <button onClick={() => setShowNote(false)} className="btn btn-md btn-secondary flex-1">
-                Ləğv et
-              </button>
-              <button
-                onClick={addNote}
-                disabled={savingNote || !noteText}
-                className="btn btn-md btn-primary flex-1"
-              >
-                {savingNote ? '...' : 'Qeyd et'}
               </button>
             </div>
           </div>
