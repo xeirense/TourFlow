@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="600" viewBox="0 0 1600 600">
+  <rect width="1600" height="600" fill="#0B0F17"/>
+  <g transform="translate(110,100)">
+    <rect x="0" y="0" width="400" height="400" rx="90" fill="#FFFFFF"/>
+    <text x="200" y="185" dy="0.35em" text-anchor="middle" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="158" letter-spacing="10" fill="#0B0F17">TF</text>
+    <rect x="125" y="310" width="150" height="12" rx="6" fill="#2F54D1"/>
+    <text x="470" y="200" dy="0.35em" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="196" letter-spacing="-5" fill="#FFFFFF">TourFlow</text>
+  </g>
+</svg>

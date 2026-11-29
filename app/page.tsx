@@ -47,20 +47,6 @@ const FAQ: { q: string; a: string }[] = [
   { q: 'Mövcud müştəri bazamızı köçürmək olar?',  a: 'Bəli. Müştəriləri bir-bir və ya təklif göndərdikcə avtomatik əlavə edirsiniz. Böyük baza üçün bizimlə əlaqə saxlayın — köçürməyə kömək edirik.' },
 ];
 
-const OFFERS_PREVIEW: { client: string; dest: string; status: string; tone: 'brand' | 'strong' | 'neutral' | 'warn'; meta: string }[] = [
-  { client: 'Leyla Həsənova',  dest: 'Antalya · 7 gecə',  status: 'Baxır',              tone: 'brand',   meta: '3 baxış · indi' },
-  { client: 'Orxan Quliyev',   dest: 'İstanbul · 4 gecə', status: 'Otel seçdi',         tone: 'strong',  meta: 'Raffles Istanbul' },
-  { client: 'Günel Rzayeva',   dest: 'Dubay · 5 gecə',    status: 'Qiymət yüksəkdir',   tone: 'neutral', meta: 'Alternativ göndərin' },
-  { client: 'Səbinə Kərimova', dest: 'Hurqada · 7 gecə',  status: 'Baxılmayıb',         tone: 'warn',    meta: '14 saata bitir' },
-];
-
-const TONE: Record<string, string> = {
-  brand:   'pill pill-brand',
-  strong:  'pill pill-strong',
-  neutral: 'pill pill-neutral',
-  warn:    'pill pill-danger',
-};
-
 export default async function LandingPage() {
   const { user } = await getAuth();
   if (user) redirect('/dashboard');
@@ -118,7 +104,7 @@ export default async function LandingPage() {
               </a>
             </div>
             <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
-              {['Kart tələb olunmur', 'Hesabı həmin gün açırıq', 'Müştəri proqram yükləmir'].map(t => (
+              {['14 gün pulsuz', 'Hesabı həmin gün açırıq', 'Müştəri proqram yükləmir'].map(t => (
                 <li key={t} className="flex items-center gap-1.5">
                   <Icon name="check" className="w-3.5 h-3.5 text-brand-600" strokeWidth={2.25} />{t}
                 </li>
@@ -126,44 +112,25 @@ export default async function LandingPage() {
             </ul>
           </div>
 
-          {/* Product preview: the agency dashboard with live reactions */}
+          {/* Product preview: a real screenshot of the agency dashboard */}
           <div className="relative">
-            <div className="absolute -top-4 -right-2 sm:right-4 z-10 card px-3.5 py-2.5 flex items-center gap-2.5 shadow-[0_12px_30px_-12px_rgba(11,15,23,0.35)]">
+            <div className="absolute -top-5 -left-3 sm:-left-6 z-10 card px-3.5 py-2.5 flex items-center gap-2.5 shadow-[0_12px_30px_-12px_rgba(11,15,23,0.35)]">
               <span className="w-7 h-7 rounded-full bg-brand-600 text-white flex items-center justify-center">
                 <Icon name="bell" className="w-3.5 h-3.5" />
               </span>
               <div>
-                <p className="text-xs font-semibold">Leyla Həsənova təklifə baxır</p>
-                <p className="text-[11px] text-slate-500">Antalya · indi</p>
+                <p className="text-xs font-semibold">Zaur Məmmədov təklifə baxır</p>
+                <p className="text-[11px] text-slate-500">Maldiv adaları · indi</p>
               </div>
             </div>
-            <div className="card overflow-hidden shadow-[0_24px_60px_-20px_rgba(11,15,23,0.25)]">
-              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-7 h-7 rounded-lg bg-ink text-white text-[10px] font-bold flex items-center justify-center">AT</span>
-                  <p className="text-sm font-medium">Atlas Travel · Təkliflər</p>
-                </div>
-                <span className="text-[11px] text-slate-500">Bu həftə</span>
+            <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-[0_24px_60px_-20px_rgba(11,15,23,0.3)]">
+              <div className="h-8 bg-slate-100 border-b border-slate-200 flex items-center gap-1.5 px-3" aria-hidden="true">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
               </div>
-              <div className="grid grid-cols-3 divide-x divide-slate-100 border-b border-slate-100">
-                {[['Göndərilib', '17'], ['Baxılıb', '88%'], ['Otel seçib', '6']].map(([l, v]) => (
-                  <div key={l} className="px-4 py-3">
-                    <p className="text-[10px] uppercase tracking-wide text-slate-500">{l}</p>
-                    <p className="text-lg font-semibold tracking-tight">{v}</p>
-                  </div>
-                ))}
-              </div>
-              <ul className="divide-y divide-slate-100">
-                {OFFERS_PREVIEW.map(o => (
-                  <li key={o.client} className="px-5 py-3 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{o.client}</p>
-                      <p className="text-xs text-slate-500 truncate">{o.dest} · {o.meta}</p>
-                    </div>
-                    <span className={`${TONE[o.tone]} flex-shrink-0`}>{o.status}</span>
-                  </li>
-                ))}
-              </ul>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/screens/dashboard.jpg" width={1600} height={1000} alt="TourFlow paneli: təkliflər, baxışlar və müştəri reaksiyaları" className="w-full h-auto block" />
             </div>
           </div>
         </div>
@@ -243,40 +210,11 @@ export default async function LandingPage() {
             </ol>
           </div>
 
-          {/* What the customer sees */}
-          <div className="mx-auto w-full max-w-[320px]">
-            <div className="rounded-[2rem] border-[6px] border-ink bg-white overflow-hidden shadow-[0_24px_60px_-20px_rgba(11,15,23,0.35)]">
-              <div className="px-4 pt-5 pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-lg bg-ink text-white text-[10px] font-bold flex items-center justify-center">AT</span>
-                  <p className="text-xs font-medium">Atlas Travel</p>
-                </div>
-                <p className="mt-3 text-[11px] text-slate-500">Leyla xanım, sizin üçün hazırladıq</p>
-                <p className="text-base font-semibold tracking-tight">Antalya · 7 gecə</p>
-                <p className="text-[11px] text-slate-500">14–21 iyun · 2 böyük, 2 uşaq</p>
-              </div>
-              <div className="p-3 space-y-2">
-                {[
-                  { n: 'Titanic Mardan Palace', m: '5★ · Ultra hər şey daxil', p: '1 890' },
-                  { n: 'Concorde De Luxe',      m: '5★ · Ultra hər şey daxil', p: '1 640' },
-                ].map((h, i) => (
-                  <div key={h.n} className={`rounded-lg border p-2.5 ${i === 0 ? 'border-ink' : 'border-slate-200'}`}>
-                    <div className="h-14 rounded-md bg-gradient-to-br from-slate-200 to-slate-100 mb-2" />
-                    <div className="flex items-end justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold truncate">{h.n}</p>
-                        <p className="text-[10px] text-slate-500">{h.m}</p>
-                      </div>
-                      <p className="text-xs font-semibold whitespace-nowrap">{h.p} ₼</p>
-                    </div>
-                  </div>
-                ))}
-                <div className="grid grid-cols-2 gap-1.5 pt-1">
-                  <span className="rounded-md bg-brand-600 text-white text-[10px] font-medium text-center py-2">Maraqlanıram</span>
-                  <span className="rounded-md border border-slate-200 text-[10px] font-medium text-center py-2">Qiymət yüksəkdir</span>
-                </div>
-                <span className="block rounded-md bg-[#25D366] text-white text-[10px] font-medium text-center py-2">WhatsApp ilə oteli seç</span>
-              </div>
+          {/* What the customer sees — real screenshot */}
+          <div className="mx-auto w-full max-w-[300px]">
+            <div className="rounded-[2.2rem] border-[7px] border-ink bg-ink overflow-hidden shadow-[0_24px_60px_-20px_rgba(11,15,23,0.35)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/screens/phone-offer.jpg" width={750} height={1624} alt="Müştərinin telefonunda açılan TourFlow təklifi" className="w-full h-auto block rounded-[1.7rem]" />
             </div>
             <p className="mt-3 text-center text-xs text-slate-500">Müştərinin telefonunda belə görünür</p>
           </div>
@@ -307,6 +245,12 @@ export default async function LandingPage() {
               </div>
             ))}
           </div>
+
+          <div className="mt-12 rounded-xl border border-slate-200 bg-white overflow-hidden shadow-[0_24px_60px_-24px_rgba(11,15,23,0.25)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/screens/owner-panel.jpg" width={1600} height={790} alt="Rəhbər paneli: menecerlərin nəticələrinin müqayisəsi" className="w-full h-auto block" loading="lazy" />
+          </div>
+          <p className="mt-3 text-center text-xs text-slate-500">Rəhbər paneli — menecerlərin nəticələri bir ekranda (Pro Agency)</p>
         </div>
       </section>
 
@@ -410,7 +354,7 @@ export default async function LandingPage() {
               Növbəti müştərini itirməyin.
             </h2>
             <p className="mt-3 text-slate-400 leading-relaxed">
-              İlk təklifinizi bu gün göndərin — müştəri linkə baxan kimi xəbəriniz olacaq. 14 gün pulsuz, kart tələb olunmur.
+              İlk təklifinizi bu gün göndərin — müştəri linkə baxan kimi xəbəriniz olacaq. 14 gün pulsuz.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 flex-shrink-0">

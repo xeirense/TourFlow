@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" rx="224" fill="#0B0F17"/>
+  <text x="512" y="512" dy="0.35em" text-anchor="middle" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="400" letter-spacing="24" fill="#FFFFFF">TF</text>
+  <rect x="312" y="748" width="400" height="28" rx="14" fill="#2F54D1"/>
+</svg>
