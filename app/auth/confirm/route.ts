@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+  const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
 
   if (error) {
     console.error('[auth/confirm]', error.message);
@@ -41,6 +41,25 @@ export async function GET(request: NextRequest) {
       maxAge:   15 * 60, // 15 minutes to choose a new password
     });
     return res;
+  }
+
+  // Sign-up confirmation: the profile could not be filled at sign-up (no
+  // session yet), so copy the agency name and WhatsApp saved on the user.
+  const user = data.user;
+  if (user && (type === 'signup' || type === 'email')) {
+    const meta = (user.user_metadata ?? {}) as { agency_name?: string; whatsapp?: string };
+    const { data: profile } = await supabase
+      .from('agency_profiles')
+      .select('agency_name, whatsapp')
+      .eq('id', user.id)
+      .maybeSingle();
+    const patch: Record<string, string> = {};
+    if (!profile?.agency_name && meta.agency_name) patch.agency_name = meta.agency_name;
+    if (!profile?.whatsapp    && meta.whatsapp)    patch.whatsapp    = meta.whatsapp;
+    if (Object.keys(patch).length) {
+      const { error: upErr } = await supabase.from('agency_profiles').update(patch).eq('id', user.id);
+      if (upErr) console.error('[auth/confirm] profile', upErr.message);
+    }
   }
 
   return NextResponse.redirect(`${origin}/dashboard`);

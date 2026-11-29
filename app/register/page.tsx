@@ -45,6 +45,7 @@ function RegisterForm() {
   const [error,      setError]      = useState('');
   const [loading,    setLoading]    = useState(false);
   const [success,    setSuccess]    = useState(false);
+  const [checkEmail, setCheckEmail] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -72,9 +73,29 @@ function RegisterForm() {
       const { data, error: authError } = await supabase.auth.signUp({
         email:    email.trim().toLowerCase(),
         password,
+        options: {
+          // Kept on the user so /auth/confirm can fill the profile when
+          // "Confirm email" is on and there is no session yet.
+          data: { agency_name: agencyName.trim(), whatsapp: normalizeWa(whatsapp) },
+        },
       });
       if (authError) {
-        setError(authError.message);
+        const m = authError.message;
+        if (/already registered|already exists/i.test(m)) setError('Bu email artıq qeydiyyatdadır. Daxil olun və ya şifrəni bərpa edin.');
+        else if (/rate limit|seconds/i.test(m))          setError('Çox cəhd edildi. Bir neçə dəqiqə gözləyin.');
+        else if (/invalid/i.test(m) && /email/i.test(m))  setError('Email ünvanı düzgün deyil.');
+        else if (/password/i.test(m))                     setError('Şifrə tələblərə uyğun deyil (ən azı 6 simvol).');
+        else                                              setError('Qeydiyyat alınmadı. Yenidən cəhd edin.');
+        return;
+      }
+      // Supabase returns a user with no identities for an e-mail that is already taken.
+      if (data.user && data.user.identities?.length === 0) {
+        setError('Bu email artıq qeydiyyatdadır. Daxil olun və ya şifrəni bərpa edin.');
+        return;
+      }
+      // "Confirm email" is on: no session until the link is clicked.
+      if (data.user && !data.session) {
+        setCheckEmail(true);
         return;
       }
       if (data.user) {
@@ -96,6 +117,24 @@ function RegisterForm() {
 
   if (success) {
     return <LoadingOverlay message="Hesabınız hazırlanır..." />;
+  }
+
+  if (checkEmail) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="card p-8 w-full max-w-md text-center">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-ink">
+            <span className="text-base font-bold text-white tracking-wide">TF</span>
+          </div>
+          <h1 className="text-xl font-semibold text-ink mt-4">Emailinizi təsdiqləyin</h1>
+          <p className="text-slate-500 text-sm mt-2">
+            <span className="font-medium text-ink">{email.trim().toLowerCase()}</span> ünvanına təsdiq linki göndərdik.
+            Linkə klikləyin — hesabınız açılacaq. Spam qovluğunu da yoxlayın.
+          </p>
+          <Link href="/login" className="btn btn-md btn-secondary mt-6">Girişə qayıt</Link>
+        </div>
+      </div>
+    );
   }
 
   const inputCls = 'input h-11';

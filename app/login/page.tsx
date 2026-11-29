@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
@@ -13,11 +13,29 @@ export default function LoginPage() {
   const [error,    setError]    = useState('');
   const [loading,  setLoading]  = useState(false);
   const [success,  setSuccess]  = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [info,     setInfo]     = useState('');
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('error') === 'link_expired') setError('Təsdiq linkinin müddəti bitib. Daxil olmağa cəhd edin — yeni link göndərə bilərsiniz.');
+    if (q.get('confirmed') === '1') setInfo('Email təsdiqləndi. İndi daxil ola bilərsiniz.');
+  }, []);
+
+  async function resendConfirm() {
+    setInfo(''); setError('');
+    const supabase = createSupabaseBrowserClient();
+    const { error: e } = await supabase.auth.resend({ type: 'signup', email: email.trim().toLowerCase() });
+    if (e) setError(/rate|seconds/i.test(e.message) ? 'Bir az gözləyin və yenidən cəhd edin.' : 'Link göndərilmədi. Yenidən cəhd edin.');
+    else { setUnconfirmed(false); setInfo('Təsdiq linki emailinizə göndərildi. Spam qovluğunu da yoxlayın.'); }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setInfo('');
+    setUnconfirmed(false);
     try {
       const supabase = createSupabaseBrowserClient();
       const { error: authError } = await supabase.auth.signInWithPassword({
@@ -25,7 +43,14 @@ export default function LoginPage() {
         password,
       });
       if (authError) {
-        setError('Email və ya şifrə yanlışdır');
+        if (/not confirmed/i.test(authError.message)) {
+          setUnconfirmed(true);
+          setError('Email hələ təsdiqlənməyib. Emailinizdəki linkə klikləyin.');
+        } else if (/rate|too many/i.test(authError.message)) {
+          setError('Çox cəhd edildi. Bir neçə dəqiqə gözləyin.');
+        } else {
+          setError('Email və ya şifrə yanlışdır');
+        }
         return;
       }
       setSuccess(true);
@@ -88,6 +113,16 @@ export default function LoginPage() {
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
               {error}
+              {unconfirmed && (
+                <button type="button" onClick={resendConfirm} className="block mt-2 font-medium text-brand-700 hover:underline">
+                  Təsdiq linkini yenidən göndər
+                </button>
+              )}
+            </div>
+          )}
+          {info && (
+            <div className="bg-brand-50 border border-brand-200 text-brand-800 rounded-xl px-4 py-3 text-sm">
+              {info}
             </div>
           )}
 
