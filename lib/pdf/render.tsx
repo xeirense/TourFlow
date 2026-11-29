@@ -88,7 +88,7 @@ function Header({ inp }: { inp: RenderInput }) {
       <View style={s.brandRow}>
         {logo
           ? <Image style={s.logo} src={{ data: logo.data, format: logo.format }} />
-          : <Text style={s.logoBox}>{name.charAt(0).toUpperCase()}</Text>}
+          : <Text style={s.logoBox}>{(name.replace(/[^\p{L}]/gu, '').charAt(0) || 'A').toUpperCase()}</Text>}
         <View>
           <Text style={s.agency}>{name}</Text>
           {legal.legal_name && legal.legal_name !== name && <Text style={s.small}>{legal.legal_name}</Text>}

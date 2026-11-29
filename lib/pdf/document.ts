@@ -16,6 +16,12 @@ export async function renderStoredDocument(doc: DocumentRow): Promise<Buffer | n
   const { data: offer } = await adminClient.from('offers').select('*').eq('id', doc.offer_id).maybeSingle<OfferRow>();
   if (!offer) return null;
   const legal = await loadLegal(doc.agency_id);
+  // offers made before the agency set its name/logo fall back to the current profile
+  if (!offer.agency_name || !offer.agency_logo) {
+    const { data: prof } = await adminClient.from('agency_profiles').select('agency_name, agency_logo').eq('id', doc.agency_id).maybeSingle();
+    offer.agency_name = offer.agency_name || prof?.agency_name || null;
+    offer.agency_logo = offer.agency_logo || prof?.agency_logo || null;
+  }
   const [logo, stamp] = await Promise.all([fetchImage(offer.agency_logo), fetchImage(legal.stamp_url)]);
   return renderDocumentPdf({
     type: doc.type, docId: doc.id, version: doc.version, offer, legal,
