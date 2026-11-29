@@ -181,18 +181,46 @@ test('no insights from tiny samples', () => {
   assert.equal(tips.length, 0);
 });
 
-test('insights name the best channel, put the call list first, max four', () => {
+function scenario(perGroup: number, soldRef: number, soldInsta: number) {
   const src: Record<string, string> = {};
   const rows: AOffer[] = [];
-  for (let i = 0; i < 4; i++) { src[`r${i}`] = 'referral'; rows.push(sold({ client_id: `r${i}`, destination: 'Tbilisi' })); }
-  for (let i = 0; i < 4; i++) { src[`i${i}`] = 'instagram'; rows.push(offer({ client_id: `i${i}`, views_count: 2, destination: 'Dubay', last_viewed_at: '2026-11-30T16:00:00Z' })); }
-  const tips = insights({
+  for (let i = 0; i < perGroup; i++) {
+    src[`r${i}`] = 'referral';
+    rows.push(i < soldRef ? sold({ client_id: `r${i}`, destination: 'Tbilisi' }) : offer({ client_id: `r${i}`, views_count: 1, destination: 'Tbilisi' }));
+    src[`i${i}`] = 'instagram';
+    rows.push(i < soldInsta ? sold({ client_id: `i${i}`, destination: 'Dubay' }) : offer({ client_id: `i${i}`, views_count: 2, destination: 'Dubay', last_viewed_at: '2026-11-30T16:00:00Z' }));
+  }
+  return insights({
     sources: bySource(rows, id => (id ? src[id] : 'unknown')), dests: byDestination(rows), bands: byPriceBand(rows),
     timing: viewTiming(rows), losses: losses(rows), k: kpis(rows),
   });
-  assert.ok(tips.length <= 4);
-  assert.match(tips[0], /baxıb, amma cavab verməyib/);
-  assert.ok(tips.some(t => /Tövsiyə — 100% dönüşüm/.test(t)), 'best channel named with its rate');
+}
+
+test('insights: 4 vs 4 offers is only an early sign, never a firm claim', () => {
+  const tips = scenario(4, 4, 0);
+  assert.match(tips[0], /baxıb, amma cavab verməyib/, 'the call list comes first');
+  assert.ok(!tips.some(t => /etibarlıdır/.test(t)), 'no "reliable" claim from 8 offers');
+  assert.ok(tips.some(t => /Tövsiyə kanalı öndə görünür.*data hələ azdır/.test(t)), 'stated as an early sign');
+  assert.ok(tips.length <= 5);
+});
+
+test('insights: a large, clear gap is stated as reliable', () => {
+  const tips = scenario(40, 24, 6); // 60% vs 15%
+  assert.ok(tips.some(t => /Ən yaxşı satan kanal: Tövsiyə — 60% \(digər kanallar: 15%\)\. Fərq etibarlıdır/.test(t)), tips.join(' | '));
+  assert.ok(tips.some(t => /Tbilisi.*etibarlıdır/.test(t) || /ən çətini Dubay/.test(t)));
+});
+
+test('insights: similar channels with plenty of data → "no reliable difference"', () => {
+  const tips = scenario(25, 8, 7); // 32% vs 28%
+  assert.ok(tips.some(t => /etibarlı fərq yoxdur/.test(t)), tips.join(' | '));
+  assert.ok(!tips.some(t => /Ən yaxşı satan kanal/.test(t)));
+});
+
+test('timing: an even spread produces no "best time" claim', () => {
+  const rows = ['T21:00:00Z', 'T03:00:00Z', 'T10:00:00Z', 'T16:00:00Z'].flatMap(h =>
+    [1, 2, 3].map(d => offer({ views_count: 1, last_viewed_at: `2026-11-0${d}${h}` })));
+  const tips = insights({ sources: [], dests: [], bands: byPriceBand([]), timing: viewTiming(rows), losses: losses([]), k: kpis(rows) });
+  assert.equal(tips.length, 0);
 });
 
 test('delta handles growth, drops and an empty previous period', () => {

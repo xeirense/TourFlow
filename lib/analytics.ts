@@ -1,3 +1,5 @@
+import { RULES, binomUpper, compareRates } from './stats';
+
 /**
  * Sales analytics for a travel agency, computed from its offers.
  * Pure functions — the page fetches rows, this turns them into numbers.
@@ -188,37 +190,94 @@ export function repeatClients(rows: AOffer[]) {
   return { clients: all.length, repeat: repeat.length, repeatSold: repeat.filter(r => r.sold > 0).length };
 }
 
-/** Short plain-language findings; only from groups with enough data to mean something. */
+/**
+ * Short plain-language findings. Every comparison is tested before it is said:
+ * - "reliable": Fisher's exact test, Bonferroni-corrected for the number of
+ *   groups we picked the extreme from, p < 0.05, ≥5 offers on each side;
+ * - "trend": p < 0.20 with ≥3 offers — said only with "data is still thin";
+ * - otherwise nothing is claimed.
+ * Plain counts (who looked but did not answer) are facts and need no test.
+ */
 export function insights(input: {
   sources: GroupRow[]; dests: GroupRow[]; bands: GroupRow[]; timing: ReturnType<typeof viewTiming>; losses: LossBreakdown[]; k: Kpis;
 }): string[] {
   const out: string[] = [];
-  const MIN = 3;
-  // most actionable first: people who looked but did not answer
+
+  // facts first — most actionable
   const silent = input.losses.find(l => l.key === 'silent');
   if (silent && silent.count >= 2) {
     out.push(`${silent.count} müştəri təklifə baxıb, amma cavab verməyib — bu gün zəng etsəniz satış şansı ən yüksəkdir.`);
   }
-  const src = input.sources.filter(s => s.sent >= MIN && s.key !== 'unknown').sort((a, b) => b.conversion - a.conversion);
-  if (src.length >= 2 && src[0].conversion > src[src.length - 1].conversion) {
-    out.push(`Ən yaxşı satan kanal: ${src[0].label} — ${src[0].conversion}% dönüşüm (${src[src.length - 1].label}: ${src[src.length - 1].conversion}%). Reklam büdcəsini buna görə bölün.`);
+  const warm = input.losses.find(l => l.key === 'warm');
+  if (warm && warm.count >= 2) {
+    out.push(`${warm.count} müştəri “maraqlanıram” deyib, amma oteli seçməyib — seçimi tamamlamaq üçün zəng edin.`);
   }
-  const dst = input.dests.filter(d => d.sent >= MIN).sort((a, b) => b.conversion - a.conversion);
-  if (dst.length >= 2) {
-    out.push(`Ən asan satılan istiqamət: ${dst[0].label} (${dst[0].conversion}%). Ən çətini: ${dst[dst.length - 1].label} (${dst[dst.length - 1].conversion}%).`);
+
+  // channels: best vs all other known channels
+  const known = input.sources.filter(s => s.key !== 'unknown');
+  const chEligible = known.filter(s => s.sent >= RULES.minPerGroupTrend);
+  if (chEligible.length >= 2) {
+    const best = [...chEligible].sort((a, b) => b.conversion - a.conversion || b.sent - a.sent)[0];
+    const rest = known.filter(s => s !== best);
+    const rSold = rest.reduce((t, s) => t + s.sold, 0), rSent = rest.reduce((t, s) => t + s.sent, 0);
+    const cmp = compareRates(best.sold, best.sent, rSold, rSent, chEligible.length);
+    const restPct = rSent ? Math.round((rSold / rSent) * 100) : 0;
+    if (cmp.confidence === 'reliable' && best.conversion > restPct) {
+      out.push(`Ən yaxşı satan kanal: ${best.label} — ${best.conversion}% (digər kanallar: ${restPct}%). Fərq etibarlıdır — reklam büdcəsini buna görə bölün.`);
+    } else if (cmp.confidence === 'trend' && best.conversion > restPct) {
+      out.push(`${best.label} kanalı öndə görünür (${best.conversion}%, digərləri ${restPct}%), amma data hələ azdır — qərar üçün daha çox təklif lazımdır.`);
+    } else if (rSent + best.sent >= 30) {
+      out.push('Kanallar arasında etibarlı fərq yoxdur — hazırda hamısı oxşar satır.');
+    }
   }
-  const ph = input.bands.filter(b => b.sent >= MIN).sort((a, b) => pct(b.priceHigh, b.sent) - pct(a.priceHigh, a.sent))[0];
-  if (ph && ph.priceHigh > 0) {
-    out.push(`“Qiymət yüksəkdir” cavabı ən çox ${ph.label} aralığındadır (${pct(ph.priceHigh, ph.sent)}%). Bu aralıqda daha ucuz alternativ hazır saxlayın.`);
+
+  // destinations: easiest and hardest vs the rest
+  const dEligible = input.dests.filter(d => d.sent >= RULES.minPerGroupTrend);
+  if (dEligible.length >= 2) {
+    const total = input.dests.reduce((t, d) => ({ sold: t.sold + d.sold, sent: t.sent + d.sent }), { sold: 0, sent: 0 });
+    const vsRest = (d: GroupRow) => compareRates(d.sold, d.sent, total.sold - d.sold, total.sent - d.sent, dEligible.length);
+    const sorted = [...dEligible].sort((a, b) => b.conversion - a.conversion);
+    const best = sorted[0], worst = sorted[sorted.length - 1];
+    const bc = vsRest(best), wc = vsRest(worst);
+    const parts: string[] = [];
+    if (bc.confidence === 'reliable') parts.push(`ən asan satılan istiqamət ${best.label} (${best.conversion}%)`);
+    if (wc.confidence === 'reliable') parts.push(`ən çətini ${worst.label} (${worst.conversion}%)`);
+    if (parts.length) {
+      out.push(`${parts.join(', ')[0].toUpperCase()}${parts.join(', ').slice(1)} — fərq etibarlıdır.`);
+    } else if (bc.confidence === 'trend' || wc.confidence === 'trend') {
+      out.push(`${best.label} daha asan, ${worst.label} daha çətin satılır kimi görünür, amma data hələ azdır.`);
+    }
   }
-  const sortedT = [...input.timing.parts].sort((a, b) => b.count - a.count);
-  const tTotal = input.timing.parts.reduce((s, p) => s + p.count, 0);
-  if (tTotal >= MIN && sortedT[0].count > 0) {
-    const tops = sortedT.filter(p => p.count === sortedT[0].count);
+
+  // price bands: where "price is high" is most common
+  const bEligible = input.bands.filter(b => b.sent >= RULES.minPerGroupTrend);
+  if (bEligible.length >= 2) {
+    const top = [...bEligible].sort((a, b) => pct(b.priceHigh, b.sent) - pct(a.priceHigh, a.sent))[0];
+    const rest = input.bands.filter(b => b !== top);
+    const rPH = rest.reduce((t, b) => t + b.priceHigh, 0), rSent = rest.reduce((t, b) => t + b.sent, 0);
+    const cmp = compareRates(top.priceHigh, top.sent, rPH, rSent, bEligible.length);
+    if (top.priceHigh > 0 && cmp.confidence === 'reliable') {
+      out.push(`“Qiymət yüksəkdir” cavabı ${top.label} aralığında digərlərindən çoxdur (${pct(top.priceHigh, top.sent)}%) — bu aralıqda daha ucuz alternativ hazır saxlayın.`);
+    } else if (top.priceHigh > 0 && cmp.confidence === 'trend') {
+      out.push(`“Qiymət yüksəkdir” cavabı ${top.label} aralığında daha çox görünür (${pct(top.priceHigh, top.sent)}%), amma data hələ azdır.`);
+    }
+  }
+
+  // timing: is one part of the day really busier than an even spread (¼ each)?
+  const tTotal = input.timing.parts.reduce((t, p) => t + p.count, 0);
+  if (tTotal >= 8) {
+    const max = Math.max(...input.timing.parts.map(p => p.count));
+    const tops = input.timing.parts.filter(p => p.count === max);
+    const pv = binomUpper(max * tops.length, tTotal, tops.length / 4);
     const when = tops.map(p => `${p.label.toLowerCase()} (${p.range})`).join(' və ');
-    out.push(`Müştərilər təklifləri ən çox ${when} saatlarında açır — mesajı bundan bir az əvvəl göndərin.`);
+    if (tops.length < 4 && pv < RULES.alpha / 4) {
+      out.push(`Müştərilər təklifləri ən çox ${when} saatlarında açır — mesajı bundan bir az əvvəl göndərin.`);
+    } else if (tops.length < 4 && pv < RULES.trendAlpha) {
+      out.push(`Təkliflər daha çox ${when} saatlarında açılır kimi görünür, amma data hələ azdır.`);
+    }
   }
-  return out.slice(0, 4);
+
+  return out.slice(0, 5);
 }
 
 export function delta(cur: number, prev: number): number | null {
