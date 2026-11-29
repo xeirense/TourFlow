@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Icon from '@/app/components/Icon';
@@ -46,6 +46,23 @@ function RegisterForm() {
   const [loading,    setLoading]    = useState(false);
   const [success,    setSuccess]    = useState(false);
   const [checkEmail, setCheckEmail] = useState(false);
+  const [resendIn,   setResendIn]   = useState(0);
+  const [resendMsg,  setResendMsg]  = useState('');
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn(s => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  async function resendConfirm() {
+    setResendMsg('');
+    const supabase = createSupabaseBrowserClient();
+    const { error: e } = await supabase.auth.resend({ type: 'signup', email: email.trim().toLowerCase() });
+    if (e) setResendMsg(/rate|seconds/i.test(e.message) ? 'Bir az gözləyin və yenidən cəhd edin.' : 'Link göndərilmədi. Yenidən cəhd edin.');
+    else   setResendMsg('Yeni link göndərildi.');
+    setResendIn(60);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -96,6 +113,7 @@ function RegisterForm() {
       // "Confirm email" is on: no session until the link is clicked.
       if (data.user && !data.session) {
         setCheckEmail(true);
+        setResendIn(60);
         return;
       }
       if (data.user) {
@@ -131,7 +149,18 @@ function RegisterForm() {
             <span className="font-medium text-ink">{email.trim().toLowerCase()}</span> ünvanına təsdiq linki göndərdik.
             Linkə klikləyin — hesabınız açılacaq. Spam qovluğunu da yoxlayın.
           </p>
-          <Link href="/login" className="btn btn-md btn-secondary mt-6">Girişə qayıt</Link>
+          <div className="mt-6 flex flex-col items-center gap-3">
+            <button
+              type="button"
+              onClick={resendConfirm}
+              disabled={resendIn > 0}
+              className="btn btn-md btn-secondary"
+            >
+              {resendIn > 0 ? `Linki yenidən göndər (${resendIn})` : 'Linki yenidən göndər'}
+            </button>
+            {resendMsg && <p className="text-xs text-slate-500">{resendMsg}</p>}
+            <Link href="/login" className="text-sm text-slate-500 hover:text-ink">Girişə qayıt</Link>
+          </div>
         </div>
       </div>
     );
