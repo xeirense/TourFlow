@@ -274,6 +274,9 @@ export default function SettingsPage() {
           <NotificationSettingsSection remindersAvailable={planInfo.features.clientReminders} />
         </SettingsRow>
 
+        {/* ── Owner panel PIN (Pro owners only) ────────────────────────────── */}
+        <OwnerPinRow />
+
         {/* ── Password ─────────────────────────────────────────────────────── */}
         <SettingsRow title="Şifrə və təhlükəsizlik" description="Şifrəni dəyişmək üçün hesabın e-poçtuna təsdiq linki göndərilir.">
           <ChangePasswordSection />
@@ -583,5 +586,83 @@ function ChangePasswordSection() {
         </div>
       )}
     </div>
+  );
+}
+
+// ─── Owner panel PIN ──────────────────────────────────────────────────────────
+function OwnerPinRow() {
+  const [state, setState] = useState<{ available: boolean; hasPin: boolean } | null>(null);
+  const [open, setOpen]   = useState(false);
+  const [cur, setCur]     = useState('');
+  const [next, setNext]   = useState('');
+  const [next2, setNext2] = useState('');
+  const [msg, setMsg]     = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy]   = useState(false);
+
+  useEffect(() => {
+    fetch('/api/owner-pin').then(r => r.json()).then(setState).catch(() => setState(null));
+  }, []);
+
+  if (!state?.available) return null;
+
+  async function change() {
+    setMsg(null);
+    if (!/^\d{4}$/.test(next)) { setMsg({ ok: false, text: 'Yeni PIN 4 rəqəm olmalıdır' }); return; }
+    if (next !== next2)          { setMsg({ ok: false, text: 'Yeni PIN-lər eyni deyil' }); return; }
+    setBusy(true);
+    const r = await fetch('/api/owner-pin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'change', pin: cur, newPin: next }),
+    });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (r.ok) { setMsg({ ok: true, text: 'PIN dəyişdirildi. Digər brauzerlərdə panel yenidən PIN istəyəcək.' }); setOpen(false); setCur(''); setNext(''); setNext2(''); }
+    else setMsg({ ok: false, text: j.error ?? 'PIN dəyişmədi' });
+  }
+
+  const pinInput = (v: string, set: (s: string) => void, label: string) => (
+    <div>
+      <label className="label">{label}</label>
+      <input
+        type="password" inputMode="numeric" maxLength={4} autoComplete="off"
+        value={v} onChange={e => set(e.target.value.replace(/\D/g, '').slice(0, 4))}
+        className="input w-32 tracking-[0.5em] text-center"
+      />
+    </div>
+  );
+
+  return (
+    <SettingsRow
+      title="Rəhbər paneli PIN-i"
+      description="Rəhbər paneli 4 rəqəmli PIN ilə qorunur. Menecerlər bu bölməni görmür və daxil ola bilmir."
+    >
+      {!state.hasPin ? (
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-slate-600">PIN hələ təyin olunmayıb. Paneli ilk dəfə açanda təyin edəcəksiniz.</p>
+          <Link href="/dashboard/rehber" className="btn btn-sm btn-dark flex-shrink-0">Paneli aç</Link>
+        </div>
+      ) : !open ? (
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-slate-600 flex items-center gap-2">
+            <Icon name="shield" className="w-4 h-4 text-slate-500" /> PIN aktivdir
+          </p>
+          <button type="button" onClick={() => { setOpen(true); setMsg(null); }} className="btn btn-sm btn-secondary">PIN-i dəyiş</button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-4">
+            {pinInput(cur, setCur, 'Hazırkı PIN')}
+            {pinInput(next, setNext, 'Yeni PIN')}
+            {pinInput(next2, setNext2, 'Yeni PIN (təkrar)')}
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={change} disabled={busy} className="btn btn-md btn-dark">{busy ? 'Saxlanılır…' : 'PIN-i dəyiş'}</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn btn-md btn-ghost">Ləğv</button>
+          </div>
+          <p className="text-xs text-slate-500">Hazırkı PIN-i unutmusunuzsa, Rəhbər panelində “PIN-i unutmusunuz?” ilə hesab şifrəsi vasitəsilə sıfırlayın.</p>
+        </div>
+      )}
+      {msg && <p className={`text-sm mt-3 ${msg.ok ? 'text-brand-700' : 'text-red-600'}`}>{msg.text}</p>}
+    </SettingsRow>
   );
 }

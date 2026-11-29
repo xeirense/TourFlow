@@ -28,11 +28,11 @@ export default function AppHeader(props: AppHeaderProps) {
   const pathname = usePathname();
   const router   = useRouter();
 
-  // Owner panel: only for agency owners on a plan that includes it (no locked item for others)
-  const withPanel = props.isOwner && props.hasOwnerPanel
-    ? [...NAV.slice(0, 3), { href: '/dashboard/rehber', label: 'Rəhbər paneli', icon: 'briefcase' as IconName }, ...NAV.slice(3)]
-    : NAV;
-  const base = props.isOwner ? withPanel : withPanel.filter(n => n.href !== '/dashboard/team');
+  // Owner panel: its own button (not a module tab), only for agency owners on a
+  // plan that includes it — managers and other plans never see it.
+  const showPanel = props.isOwner && props.hasOwnerPanel;
+  const panelActive = pathname.startsWith('/dashboard/rehber');
+  const base = props.isOwner ? NAV : NAV.filter(n => n.href !== '/dashboard/team');
   const nav = props.isAdmin
     ? [...base, { href: '/admin/hotels', label: 'Admin', icon: 'tool' as IconName }]
     : base;
@@ -88,6 +88,21 @@ export default function AppHeader(props: AppHeaderProps) {
           </nav>
 
           <div className="flex-1" />
+
+          {showPanel && (
+            <Link
+              href="/dashboard/rehber"
+              title="Rəhbər paneli — PIN ilə qorunur"
+              className={`inline-flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-lg border transition-colors whitespace-nowrap ${
+                panelActive
+                  ? 'bg-ink border-ink text-white'
+                  : 'bg-white border-slate-300 text-ink hover:bg-slate-50'
+              }`}
+            >
+              <Icon name="shield" className="w-4 h-4" />
+              <span className="hidden md:inline">Rəhbər paneli</span>
+            </Link>
+          )}
 
           {/* Plan pill */}
           <Link

@@ -4,6 +4,9 @@ import { getAuth } from '@/lib/auth';
 import { PLANS, getEffectivePlan, DEFAULT_PLAN_DATA, type ProfilePlanData } from '@/lib/planConfig';
 import Icon, { type IconName } from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
+import { getPinRow, isUnlocked } from '@/lib/owner-pin';
+import PinGate from './PinGate';
+import LockButton from './LockButton';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface OfferRow {
@@ -99,6 +102,10 @@ export default async function OwnerPanelPage({
 
   // Plans without the owner panel never see it — not even as a locked page
   if (!hasPanel) redirect('/dashboard');
+
+  // 4-digit owner PIN: nothing below is read until this browser is unlocked
+  const pinRow = await getPinRow(user.id);
+  if (!(await isUnlocked(user.id, pinRow))) return <PinGate hasPin={!!pinRow} />;
 
   // ── People in the agency ─────────────────────────────────────────────────
   const members = ((membersRes.data ?? []) as MemberRow[]).filter(m => m.member_user_id && m.status === 'active');
@@ -207,6 +214,19 @@ export default async function OwnerPanelPage({
 
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="rounded-xl bg-ink text-white px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center flex-shrink-0">
+            <Icon name="shield" className="w-4 h-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">Yalnız rəhbər üçün</p>
+            <p className="text-xs text-white/60 truncate">Bu bölmə PIN ilə qorunur — menecerlər görmür</p>
+          </div>
+        </div>
+        <LockButton />
+      </div>
+
       <PageTitle
         title="Rəhbər paneli"
         subtitle={`Komanda: ${people.length} nəfər · son ${days} gün, əvvəlki ${days} günlə müqayisədə`}
