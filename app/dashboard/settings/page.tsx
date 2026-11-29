@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import { PLANS, getEffectivePlan, getTrialDaysLeft, type ProfilePlanData, type PlanTier } from '@/lib/planConfig';
+import UpgradeSection from '@/app/components/UpgradeSection';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 
@@ -278,6 +279,18 @@ export default function SettingsPage() {
           <ChangePasswordSection />
         </SettingsRow>
       </div>
+
+      {!planInfo.features.clientReminders && (
+        <div className="mt-6">
+          <UpgradeSection
+            items={[
+              { icon: 'bell',     title: 'Avtomatik xatırlatmalar', desc: 'Cavab gəlməyəndə və təklif bitəndə sistem özü xatırladır' },
+              { icon: 'download', title: 'Müştəri bazasını ixrac',  desc: 'Bütün müştəriləri CSV/Excel faylı kimi yükləyin' },
+              { icon: 'users',    title: 'Daha böyük komanda',      desc: 'Rəhbər + 4 menecer, limitsiz təklif' },
+            ]}
+          />
+        </div>
+      )}
     </main>
   );
 }
@@ -451,8 +464,10 @@ function NotificationSettingsSection({ remindersAvailable }: { remindersAvailabl
         {([
           { key: 'highEnabled',   label: 'Vacib hadisələr',   desc: 'İlk baxış, müştərinin cavabı və otel seçimi — dərhal' },
           { key: 'normalEnabled', label: 'Təkrar baxışlar',    desc: 'Eyni təklifə təkrar baxış — 3 saatda bir dəfə' },
-          { key: 'lowEnabled',    label: 'Xatırlatmalar',      desc: remindersAvailable ? 'Sakit saatlarda göndərilmir' : 'Avtomatik xatırlatmalar Growth planından aktivdir' },
-        ] as { key: 'highEnabled' | 'normalEnabled' | 'lowEnabled'; label: string; desc: string }[]).map(({ key, label, desc }) => (
+          { key: 'lowEnabled',    label: 'Xatırlatmalar',      desc: 'Sakit saatlarda göndərilmir' },
+        ] as { key: 'highEnabled' | 'normalEnabled' | 'lowEnabled'; label: string; desc: string }[])
+          .filter(r => r.key !== 'lowEnabled' || remindersAvailable)
+          .map(({ key, label, desc }) => (
           <div key={key} className="flex items-center justify-between gap-4 px-4 py-3">
             <div>
               <p className="text-sm text-ink">{label}</p>

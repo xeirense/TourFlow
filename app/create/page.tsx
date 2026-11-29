@@ -9,6 +9,7 @@ import { INCLUDES_META, MEAL_LABELS, CURRENCY_SYMBOLS } from '@/lib/types';
 import ClientCombobox, { type ClientHit } from '@/app/dashboard/clients/ClientCombobox';
 import HotelCombobox, { type HotelHit } from '@/app/create/HotelCombobox';
 import { normalizePhone } from '@/lib/phone';
+import UpgradeSection from '@/app/components/UpgradeSection';
 import Icon, { INCLUDE_ICON, type IconName } from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 import { WaIcon } from '@/app/dashboard/WhatsAppMsgButton';
@@ -505,6 +506,7 @@ function CreatePageContent() {
           </div>
 
           {/* Save as template */}
+          {planFeatures.templates && (
           <div className="mt-6 pt-6 border-t border-slate-100">
             {!showSaveTemplate ? (
               <button
@@ -534,6 +536,7 @@ function CreatePageContent() {
               </div>
             )}
           </div>
+          )}
 
           <div className="mt-6 flex gap-2">
             <Link href="/dashboard" className="btn btn-md btn-secondary flex-1">Təkliflərə qayıt</Link>
@@ -560,12 +563,7 @@ function CreatePageContent() {
         />
 
         {/* ── 0. Templates ─────────────────────────────────────────────── */}
-        {!planFeatures.templates ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white/60 px-4 py-3 flex items-center gap-3">
-            <Icon name="lock" className="w-4 h-4 text-slate-400" />
-            <p className="text-sm text-slate-500">Hazır tur şablonları Growth planından aktivdir.</p>
-          </div>
-        ) : (
+        {!planFeatures.templates ? null : (
           <div className="card px-4 py-3.5">
             <div className="flex items-center gap-2 mb-2.5">
               <p className="section-title">Şablondan başla</p>
@@ -907,6 +905,18 @@ function CreatePageContent() {
             isAlt ? 'Alternativ təklifi yarat' : 'Təklif linkini yarat'
           )}
         </button>
+
+        {!planFeatures.templates && (
+          <div className="pt-4">
+            <UpgradeSection
+              items={[
+                { icon: 'file',    title: 'Hazır tur şablonları', desc: 'İstiqamət, gecə sayı və xidmətlər bir kliklə dolur' },
+                { icon: 'repeat',  title: 'Alternativ təklif',    desc: '"Qiymət yüksəkdir" deyən müştəriyə 1 kliklə ucuz variant' },
+                { icon: 'heart',   title: 'Müştəri seçimləri',    desc: 'Müştəri bəyəndiyi otelləri işarələyir və qeyd yazır' },
+              ]}
+            />
+          </div>
+        )}
       </form>
 
       {/* Sticky bottom submit bar — hidden when mobile keyboard is open */}

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import { getAuth } from '@/lib/auth';
+import { agencyHasFeature } from '@/lib/plan-server';
 import CopyButton from './CopyButton';
 import WhatsAppMsgButton from './WhatsAppMsgButton';
 import OfferMenu from './OfferMenu';
@@ -89,11 +90,15 @@ export default async function DashboardPage() {
     autoLink,
     supabase
       .from('agency_members')
-      .select('id')
+      .select('id, owner_id')
       .eq('member_user_id', user.id)
       .eq('status', 'active')
       .maybeSingle(),
   ]);
+
+  // Alternative offers are a Growth+ feature of the agency (the owner's plan).
+  const agencyId   = (membershipResult.data as { owner_id?: string } | null)?.owner_id ?? user.id;
+  const canAltOffer = await agencyHasFeature(agencyId, 'alternativeOffer');
 
   const teamMembers: TeamMember[] = (teamResult.data ?? []) as TeamMember[];
   const memberIds = teamMembers
@@ -262,7 +267,7 @@ export default async function DashboardPage() {
                       <OfferMenu
                         offerId={offer.id}
                         previewUrl={`${offerUrl}?preview=1`}
-                        showAlternative={offer.customer_response === 'price_high'}
+                        showAlternative={canAltOffer && offer.customer_response === 'price_high'}
                       />
                     </div>
                   </div>

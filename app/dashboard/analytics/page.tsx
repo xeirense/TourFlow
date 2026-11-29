@@ -7,7 +7,7 @@ import {
   DEFAULT_PLAN_DATA,
   type ProfilePlanData,
 } from '@/lib/planConfig';
-import LockedCard from '@/app/components/LockedCard';
+import UpgradeSection from '@/app/components/UpgradeSection';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 import type { Hotel } from '@/lib/types';
@@ -276,6 +276,7 @@ export default async function AnalyticsPage({
         </Card>
       )}
 
+      {hasFullAnalytics && (
       <div className="grid lg:grid-cols-2 gap-6">
         {/* ── Conversion Funnel ─────────────────────────────────────────── */}
         {hasFullAnalytics ? (
@@ -298,9 +299,7 @@ export default async function AnalyticsPage({
               </div>
             )}
           </Card>
-        ) : (
-          <LockedCard requiredPlan="growth" title="Satış hunisi" heightCls="h-48" />
-        )}
+        ) : null}
 
         {/* ── Customer Response Breakdown ───────────────────────────────── */}
         {hasFullAnalytics ? (
@@ -316,10 +315,9 @@ export default async function AnalyticsPage({
               </div>
             )}
           </Card>
-        ) : (
-          <LockedCard requiredPlan="growth" title="Müştəri rəyləri" heightCls="h-48" />
-        )}
+        ) : null}
       </div>
+      )}
 
       {/* ── Revenue Pipeline ──────────────────────────────────────────── */}
       {hasFullAnalytics ? (
@@ -339,9 +337,7 @@ export default async function AnalyticsPage({
             </div>
           </Card>
         ) : null
-      ) : (
-        <LockedCard requiredPlan="growth" title="Seçilmiş təkliflərin dəyəri" heightCls="h-36" />
-      )}
+      ) : null}
 
       <div className="grid lg:grid-cols-2 gap-6">
         {/* ── Top Destinations ──────────────────────────────────────────── */}
@@ -443,6 +439,16 @@ export default async function AnalyticsPage({
             ))}
           </ul>
         </Card>
+      )}
+
+      {!hasFullAnalytics && (
+        <UpgradeSection
+          items={[
+            { icon: 'chart', title: 'Satış hunisi',               desc: 'Göndərilən → baxılan → seçilən: hər mərhələdə neçə müştəri qaldı' },
+            { icon: 'message', title: 'Müştəri rəyləri',          desc: 'Maraqlanır, qiymət yüksəkdir, maraqlanmır — cavabların bölgüsü' },
+            { icon: 'tag',   title: 'Seçilmiş təkliflərin dəyəri', desc: 'Müştərilərin seçdiyi otellərin ümumi məbləği, valyuta üzrə' },
+          ]}
+        />
       )}
     </main>
   );
