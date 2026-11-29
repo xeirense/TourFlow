@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import Icon, { type IconName } from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
+import UpgradeSection from '@/app/components/UpgradeSection';
 import { VISA_CHECKLISTS, guessChecklist } from '@/lib/visa-checklists';
 import { MEAL_LABELS } from '@/lib/types';
 
@@ -153,9 +154,9 @@ export default function DocumentsPage() {
       {msg && <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">{msg}</div>}
 
       <div className="grid sm:grid-cols-2 gap-4">
-        {ORDER.map(t => {
+        {ORDER.filter(t => allowed[t] !== false).map(t => {
           const last = lastOf[t];
-          const ok = allowed[t] !== false;
+          const ok = true;
           return (
             <section key={t} className="card p-5 flex flex-col gap-4">
               <div className="flex items-start gap-3">
@@ -207,6 +208,12 @@ export default function DocumentsPage() {
       <p className="text-xs text-slate-500">
         “WhatsApp ilə göndər” müştəriyə 7 gün etibarlı PDF linki göndərir. Hər yeniləmə yeni versiya kimi saxlanılır.
       </p>
+
+      {ORDER.some(t => allowed[t] === false) && (
+        <UpgradeSection
+          items={ORDER.filter(t => allowed[t] === false).map(t => ({ icon: META[t].icon, title: META[t].title, desc: META[t].desc }))}
+        />
+      )}
 
       {open && (
         <div className="fixed inset-0 bg-ink/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center z-50 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label={META[open].title}>
