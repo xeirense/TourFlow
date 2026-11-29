@@ -12,35 +12,54 @@ export const metadata = {
 
 const WA_SUPPORT = process.env.NEXT_PUBLIC_SUPPORT_WA ?? '';
 
-const STEPS: { n: string; icon: IconName; title: string; desc: string }[] = [
-  {
-    n: '01',
-    icon: 'bed',
-    title: 'Otelləri əlavə edin',
-    desc: 'Kataloqdan oteli seçin — ulduz, şəhər və qidalanma özü dolur. Qiyməti yazın, 5-ə qədər variant əlavə edin.',
-  },
-  {
-    n: '02',
-    icon: 'link',
-    title: 'Linki göndərin',
-    desc: 'Agentliyinizin loqosu və müştərinin adı ilə səliqəli təklif səhifəsi hazırlanır. Linki WhatsApp-la göndərin.',
-  },
-  {
-    n: '03',
-    icon: 'bell',
-    title: 'Reaksiyanı görün',
-    desc: 'Müştəri linki açanda, cavab verəndə və ya otel seçəndə bildiriş alırsınız. Doğru anda zəng edirsiniz.',
-  },
+const PAINS: { icon: IconName; title: string; desc: string }[] = [
+  { icon: 'message', title: '“Baxaram, sizə yazaram”',          desc: 'Otel şəkillərini, qiymətləri ayrı-ayrı mesajlarla göndərirsiniz. Müştəri “baxaram” deyir və bir daha yazmır.' },
+  { icon: 'eye',     title: 'Baxdı, ya baxmadı — bilinmir',       desc: 'Kimə zəng etmək lazım olduğunu bilmədən hamıya zəng edirsiniz, ya da heç kimə etmirsiniz.' },
+  { icon: 'clock',   title: 'Təklif hazırlamaq vaxt aparır',      desc: 'Hər müştəri üçün eyni mətn, eyni otellər, eyni qiymət hesabı — yenidən və yenidən.' },
+  { icon: 'users',   title: 'Rəhbər komandanı görmür',            desc: 'Hansı menecer satır, hansında müştərilər itir — ay sonuna qədər məlum olmur.' },
 ];
 
-const FEATURES: { icon: IconName; title: string; desc: string }[] = [
-  { icon: 'eye',      title: 'Baxış izləmə',         desc: 'Müştərinin təklifi nə vaxt və neçə dəfə açdığını görün.' },
-  { icon: 'message',  title: 'Bir kliklə cavab',     desc: '“Maraqlanıram”, “Qiymət yüksəkdir” — müştəri zəng etmədən fikrini bildirir.' },
-  { icon: 'building', title: 'Agentliyinizin brendi', desc: 'Hər təklifdə loqonuz, adınız və menecerin əlaqə məlumatları.' },
-  { icon: 'user',     title: 'Müştəri bazası',       desc: 'Hər müştərinin tarixçəsi, üstünlükləri və təklifləri bir kartda.' },
-  { icon: 'clock',    title: 'Avtomatik xatırlatma', desc: 'Cavab gəlməyəndə, təklifin müddəti bitəndə — sistem xatırladır.' },
-  { icon: 'chart',    title: 'Satış analitikası',    desc: 'Satış hunisi, populyar istiqamətlər və dönüşüm nisbəti.' },
+const COMPARE: { before: string; after: string }[] = [
+  { before: 'Şəkillər, qiymətlər, mətn — 6–7 ayrı mesaj',           after: 'Agentliyinizin loqosu ilə tək, səliqəli link' },
+  { before: 'Müştəri linkə baxdımı — bilinmir',                     after: 'Açan kimi bildiriş: “Leyla xanım təklifə baxdı”' },
+  { before: '“Qiymət bahadır” deyib susur',                          after: 'Bir kliklə cavab verir, siz dərhal ucuz variant göndərirsiniz' },
+  { before: 'Müştəri tarixçəsi menecerin telefonunda qalır',         after: 'Bütün tarixçə, qeydlər və təkliflər agentliyin bazasında' },
+  { before: 'Kimə nə vaxt zəng ediləcəyi yaddan çıxır',              after: 'Sistem özü xatırladır: cavab yoxdursa, təklif bitirsə' },
 ];
+
+const STEPS: { n: string; icon: IconName; title: string; desc: string }[] = [
+  { n: '01', icon: 'bed',  title: 'Otelləri seçin',      desc: 'Kataloqdan oteli seçin — ulduz, şəhər və qidalanma özü dolur. Qiyməti yazın, 5-ə qədər variant əlavə edin.' },
+  { n: '02', icon: 'send', title: 'Linki WhatsApp-a atın', desc: 'Loqonuz və müştərinin adı ilə təklif səhifəsi hazırdır. Mesaj mətni də avtomatik yazılır.' },
+  { n: '03', icon: 'bell', title: 'Doğru anda zəng edin', desc: 'Müştəri baxanda, cavab verəndə, otel seçəndə bilirsiniz. Ən isti anda əlaqə saxlayırsınız.' },
+];
+
+const ROLES: { icon: IconName; who: string; points: string[] }[] = [
+  { icon: 'user',      who: 'Menecer üçün', points: ['Təklif 2 dəqiqəyə hazır', 'Kim baxdı, kim maraqlandı — bir ekranda', 'Xatırlatmalar və müştəri qeydləri', 'Hazır tur şablonları'] },
+  { icon: 'briefcase', who: 'Rəhbər üçün',  points: ['Menecerlərin nəticələrini müqayisə', 'Diqqət tələb edən təkliflər siyahısı', 'Satış hunisi və populyar istiqamətlər', 'PIN ilə qorunan rəhbər paneli'] },
+  { icon: 'heart',     who: 'Müştəri üçün', points: ['Proqram yükləmədən, telefonda açılır', 'Otelləri rahat müqayisə edir', 'Bəyəndiyini işarələyir, qeyd yazır', 'Bir kliklə cavab verir'] },
+];
+
+const FAQ: { q: string; a: string }[] = [
+  { q: 'Müştəri nəsə yükləməlidir?',            a: 'Xeyr. Müştəri WhatsApp-da linkə toxunur və təklif telefonunda açılır. Qeydiyyat, proqram, parol yoxdur.' },
+  { q: 'Sınaq üçün kart məlumatı lazımdır?',      a: 'Xeyr. Email ilə qeydiyyatdan keçirsiniz, 14 gün bütün funksiyalar açıqdır. Sınaq bitəndə avtomatik ödəniş olmur.' },
+  { q: 'Menecerlər bir-birinin müştərilərini görür?', a: 'Xeyr. Hər menecer öz müştərilərini görür. Rəhbər isə bütün komandanı və nəticələri görür.' },
+  { q: 'Məlumatlarımız təhlükəsizdir?',           a: 'Hər agentliyin datası ayrıdır və başqa agentlik onu görə bilməz. Şifrələr şifrələnmiş saxlanılır, rəhbər paneli ayrıca PIN ilə qorunur.' },
+  { q: 'Mövcud müştəri bazamızı köçürmək olar?',  a: 'Bəli. Müştəriləri bir-bir və ya təklif göndərdikcə avtomatik əlavə edirsiniz. Böyük baza üçün bizimlə əlaqə saxlayın — köçürməyə kömək edirik.' },
+];
+
+const OFFERS_PREVIEW: { client: string; dest: string; status: string; tone: 'brand' | 'strong' | 'neutral' | 'warn'; meta: string }[] = [
+  { client: 'Leyla Həsənova',  dest: 'Antalya · 7 gecə',  status: 'Baxır',              tone: 'brand',   meta: '3 baxış · indi' },
+  { client: 'Orxan Quliyev',   dest: 'İstanbul · 4 gecə', status: 'Otel seçdi',         tone: 'strong',  meta: 'Raffles Istanbul' },
+  { client: 'Günel Rzayeva',   dest: 'Dubay · 5 gecə',    status: 'Qiymət yüksəkdir',   tone: 'neutral', meta: 'Alternativ göndərin' },
+  { client: 'Səbinə Kərimova', dest: 'Hurqada · 7 gecə',  status: 'Baxılmayıb',         tone: 'warn',    meta: '14 saata bitir' },
+];
+
+const TONE: Record<string, string> = {
+  brand:   'pill pill-brand',
+  strong:  'pill pill-strong',
+  neutral: 'pill pill-neutral',
+  warn:    'pill pill-danger',
+};
 
 export default async function LandingPage() {
   const { user } = await getAuth();
@@ -49,6 +68,9 @@ export default async function LandingPage() {
   const enterpriseWa = WA_SUPPORT
     ? `https://wa.me/${WA_SUPPORT.replace(/\D/g, '')}?text=${encodeURIComponent('Salam! TourFlow Enterprise paketi haqqında məlumat almaq istəyirəm.')}`
     : '/register';
+  const demoWa = WA_SUPPORT
+    ? `https://wa.me/${WA_SUPPORT.replace(/\D/g, '')}?text=${encodeURIComponent('Salam! TourFlow-un 10 dəqiqəlik demosunu görmək istəyirəm.')}`
+    : null;
 
   return (
     <div className="min-h-screen bg-white text-ink">
@@ -61,7 +83,7 @@ export default async function LandingPage() {
             <span className="font-semibold tracking-tight">TourFlow</span>
           </Link>
           <div className="flex items-center gap-1 sm:gap-2">
-            <a href="#imkanlar" className="hidden md:inline-flex btn btn-md btn-ghost">İmkanlar</a>
+            <a href="#nece-isleyir" className="hidden md:inline-flex btn btn-md btn-ghost">Necə işləyir</a>
             <a href="#qiymetler" className="hidden sm:inline-flex btn btn-md btn-ghost">Qiymətlər</a>
             <Link href="/login" className="btn btn-md btn-ghost">Daxil ol</Link>
             <Link href="/register" className="btn btn-md btn-dark">Pulsuz başla</Link>
@@ -72,111 +94,220 @@ export default async function LandingPage() {
       {/* ── Hero ────────────────────────────────────────────────────────── */}
       <section className="relative overflow-hidden border-b border-slate-200">
         <div className="absolute inset-0 bg-[linear-gradient(to_bottom,#F8FAFC,#FFFFFF)]" aria-hidden="true" />
-        <div className="relative max-w-6xl mx-auto px-5 pt-20 pb-16 sm:pt-28 sm:pb-24 grid lg:grid-cols-[1.1fr_1fr] gap-14 items-center">
+        <div className="relative max-w-6xl mx-auto px-5 pt-16 pb-16 sm:pt-24 sm:pb-24 grid lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-14 items-center">
           <div>
             <p className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 border border-slate-200 bg-white rounded-full px-3 py-1">
               <span className="w-1.5 h-1.5 rounded-full bg-brand-600" />
               Azərbaycan tur agentlikləri üçün
             </p>
-            <h1 className="mt-6 text-4xl sm:text-5xl lg:text-[56px] font-semibold tracking-tight leading-[1.08]">
-              Tur təklifini göndərin.<br />
-              <span className="text-slate-400">Müştərinin reaksiyasını görün.</span>
+            <h1 className="mt-6 text-4xl sm:text-5xl lg:text-[54px] font-semibold tracking-tight leading-[1.08]">
+              Göndərdiyiniz təklifə<br className="hidden sm:block" /> baxdılar?{' '}
+              <span className="text-brand-700">İndi biləcəksiniz.</span>
             </h1>
             <p className="mt-6 text-lg text-slate-600 leading-relaxed max-w-xl">
-              TourFlow ilə hər müştəriyə dəqiqələr ərzində agentliyinizin brendi ilə peşəkar təklif hazırlayın.
-              Müştəri linki açan, cavab verən və ya otel seçən kimi bilirsiniz.
+              TourFlow tur təklifini 2 dəqiqəyə hazırlayır və müştərinin baxdığını, maraqlandığını,
+              hansı oteli seçdiyini sizə göstərir. Heç bir müştəri “baxaram” deyib itmir.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3">
               <Link href="/register" className="btn btn-lg btn-primary">
                 14 gün pulsuz sınayın
                 <Icon name="chevron" className="w-4 h-4" strokeWidth={2} />
               </Link>
-              <a href="#qiymetler" className="btn btn-lg btn-secondary">Qiymətlərə bax</a>
+              {demoWa ? (
+                <a href={demoWa} target="_blank" rel="noopener noreferrer" className="btn btn-lg btn-secondary">
+                  10 dəqiqəlik demo istəyin
+                </a>
+              ) : (
+                <a href="#nece-isleyir" className="btn btn-lg btn-secondary">Necə işləyir</a>
+              )}
             </div>
-            <p className="mt-4 text-xs text-slate-500">14 gün pulsuz · İllik öhdəlik yoxdur · İstənilən vaxt dayandırın</p>
+            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
+              {['Kart tələb olunmur', 'Quraşdırma yoxdur', 'Müştəri proqram yükləmir'].map(t => (
+                <li key={t} className="flex items-center gap-1.5">
+                  <Icon name="check" className="w-3.5 h-3.5 text-brand-600" strokeWidth={2.25} />{t}
+                </li>
+              ))}
+            </ul>
           </div>
 
-          {/* Product preview */}
+          {/* Product preview: the agency dashboard with live reactions */}
           <div className="relative">
-            <div className="card p-5 shadow-[0_24px_60px_-20px_rgba(11,15,23,0.25)]">
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-lg bg-ink text-white text-xs font-semibold flex items-center justify-center">S</span>
-                  <div>
-                    <p className="text-sm font-medium">Sunrise Travel</p>
-                    <p className="text-xs text-slate-500">Fərdi tur təklifi</p>
-                  </div>
-                </div>
-                <span className="pill pill-brand">
-                  <Icon name="eye" className="w-3 h-3" />
-                  3 baxış
-                </span>
+            <div className="absolute -top-4 -right-2 sm:right-4 z-10 card px-3.5 py-2.5 flex items-center gap-2.5 shadow-[0_12px_30px_-12px_rgba(11,15,23,0.35)]">
+              <span className="w-7 h-7 rounded-full bg-brand-600 text-white flex items-center justify-center">
+                <Icon name="bell" className="w-3.5 h-3.5" />
+              </span>
+              <div>
+                <p className="text-xs font-semibold">Leyla Həsənova təklifə baxır</p>
+                <p className="text-[11px] text-slate-500">Antalya · indi</p>
               </div>
-              <div className="pt-4 space-y-3">
-                {[
-                  { name: 'Sahil Resort & Spa', meta: '5 ulduz · Ultra hər şey daxil', price: '1 450' },
-                  { name: 'Mavi Laguna Hotel',  meta: '5 ulduz · Hər şey daxil',       price: '1 180' },
-                ].map((h, i) => (
-                  <div key={h.name} className={`rounded-lg border p-3.5 flex items-center justify-between ${i === 0 ? 'border-ink' : 'border-slate-200'}`}>
-                    <div>
-                      <p className="text-sm font-medium">{h.name}</p>
-                      <p className="text-xs text-slate-500 mt-0.5">{h.meta}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-semibold">{h.price} ₼</p>
-                      <p className="text-[11px] text-slate-500">nəfər başına</p>
-                    </div>
+            </div>
+            <div className="card overflow-hidden shadow-[0_24px_60px_-20px_rgba(11,15,23,0.25)]">
+              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-7 h-7 rounded-lg bg-ink text-white text-[10px] font-bold flex items-center justify-center">AT</span>
+                  <p className="text-sm font-medium">Atlas Travel · Təkliflər</p>
+                </div>
+                <span className="text-[11px] text-slate-500">Bu həftə</span>
+              </div>
+              <div className="grid grid-cols-3 divide-x divide-slate-100 border-b border-slate-100">
+                {[['Göndərilib', '17'], ['Baxılıb', '88%'], ['Otel seçib', '6']].map(([l, v]) => (
+                  <div key={l} className="px-4 py-3">
+                    <p className="text-[10px] uppercase tracking-wide text-slate-500">{l}</p>
+                    <p className="text-lg font-semibold tracking-tight">{v}</p>
                   </div>
                 ))}
-                <div className="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5">
-                  <Icon name="check" className="w-4 h-4 text-brand-600" strokeWidth={2.25} />
-                  <p className="text-xs text-slate-700"><span className="font-medium text-ink">Aysel xanım</span> Sahil Resort & Spa otelini seçdi</p>
-                </div>
               </div>
+              <ul className="divide-y divide-slate-100">
+                {OFFERS_PREVIEW.map(o => (
+                  <li key={o.client} className="px-5 py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">{o.client}</p>
+                      <p className="text-xs text-slate-500 truncate">{o.dest} · {o.meta}</p>
+                    </div>
+                    <span className={`${TONE[o.tone]} flex-shrink-0`}>{o.status}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── How it works ────────────────────────────────────────────────── */}
+      {/* ── Pains ───────────────────────────────────────────────────────── */}
       <section className="py-20 sm:py-24 px-5">
         <div className="max-w-6xl mx-auto">
-          <p className="section-title">Necə işləyir</p>
-          <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-xl">
-            Üç addım — Excel, skrinşot və uzun mesajlar olmadan
+          <p className="section-title">Tanış gəlir?</p>
+          <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-2xl">
+            Satışlar zəif təklifdən yox, cavabsız qalan müştəridən itir
           </h2>
-          <div className="mt-12 grid sm:grid-cols-3 gap-px bg-slate-200 rounded-xl overflow-hidden border border-slate-200">
-            {STEPS.map(s => (
-              <div key={s.n} className="bg-white p-6 sm:p-7">
-                <div className="flex items-center justify-between">
-                  <span className="w-10 h-10 rounded-lg bg-slate-100 text-ink flex items-center justify-center">
-                    <Icon name={s.icon} className="w-5 h-5" />
-                  </span>
-                  <span className="text-xs font-medium text-slate-400 tabular-nums">{s.n}</span>
+          <div className="mt-12 grid sm:grid-cols-2 gap-4">
+            {PAINS.map(p => (
+              <div key={p.title} className="rounded-xl border border-slate-200 p-6 flex gap-4">
+                <span className="w-10 h-10 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
+                  <Icon name={p.icon} className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="font-semibold">{p.title}</h3>
+                  <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{p.desc}</p>
                 </div>
-                <h3 className="mt-5 font-semibold">{s.title}</h3>
-                <p className="mt-2 text-sm text-slate-600 leading-relaxed">{s.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── Features ────────────────────────────────────────────────────── */}
+      {/* ── Before / after ──────────────────────────────────────────────── */}
+      <section className="py-20 sm:py-24 px-5 bg-slate-50 border-y border-slate-200">
+        <div className="max-w-6xl mx-auto">
+          <p className="section-title">Fərq</p>
+          <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-2xl">
+            Eyni müştəri, eyni otellər — fərqli nəticə
+          </h2>
+          <div className="mt-12 card overflow-hidden">
+            <div className="grid grid-cols-2 bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wide">
+              <p className="px-5 py-3 text-slate-500">Bu gün</p>
+              <p className="px-5 py-3 text-brand-700 border-l border-slate-200">TourFlow ilə</p>
+            </div>
+            <ul className="divide-y divide-slate-100">
+              {COMPARE.map(c => (
+                <li key={c.before} className="grid grid-cols-2 text-sm">
+                  <p className="px-5 py-4 text-slate-500 flex gap-2.5">
+                    <Icon name="x" className="w-4 h-4 mt-0.5 flex-shrink-0 text-slate-400" />{c.before}
+                  </p>
+                  <p className="px-5 py-4 text-ink border-l border-slate-100 flex gap-2.5">
+                    <Icon name="check" className="w-4 h-4 mt-0.5 flex-shrink-0 text-brand-600" strokeWidth={2.25} />{c.after}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* ── How it works ────────────────────────────────────────────────── */}
+      <section id="nece-isleyir" className="py-20 sm:py-24 px-5">
+        <div className="max-w-6xl mx-auto grid lg:grid-cols-[1fr_340px] gap-12 items-center">
+          <div>
+            <p className="section-title">Necə işləyir</p>
+            <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-xl">
+              Üç addım. Excel, skrinşot və uzun mesajlar olmadan.
+            </h2>
+            <ol className="mt-10 space-y-6">
+              {STEPS.map(s => (
+                <li key={s.n} className="flex gap-4">
+                  <span className="w-10 h-10 rounded-lg bg-ink text-white flex items-center justify-center flex-shrink-0">
+                    <Icon name={s.icon} className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <h3 className="font-semibold"><span className="text-slate-400 tabular-nums mr-2">{s.n}</span>{s.title}</h3>
+                    <p className="mt-1.5 text-sm text-slate-600 leading-relaxed max-w-lg">{s.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          {/* What the customer sees */}
+          <div className="mx-auto w-full max-w-[320px]">
+            <div className="rounded-[2rem] border-[6px] border-ink bg-white overflow-hidden shadow-[0_24px_60px_-20px_rgba(11,15,23,0.35)]">
+              <div className="px-4 pt-5 pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-lg bg-ink text-white text-[10px] font-bold flex items-center justify-center">AT</span>
+                  <p className="text-xs font-medium">Atlas Travel</p>
+                </div>
+                <p className="mt-3 text-[11px] text-slate-500">Leyla xanım, sizin üçün hazırladıq</p>
+                <p className="text-base font-semibold tracking-tight">Antalya · 7 gecə</p>
+                <p className="text-[11px] text-slate-500">14–21 iyun · 2 böyük, 2 uşaq</p>
+              </div>
+              <div className="p-3 space-y-2">
+                {[
+                  { n: 'Titanic Mardan Palace', m: '5★ · Ultra hər şey daxil', p: '1 890' },
+                  { n: 'Concorde De Luxe',      m: '5★ · Ultra hər şey daxil', p: '1 640' },
+                ].map((h, i) => (
+                  <div key={h.n} className={`rounded-lg border p-2.5 ${i === 0 ? 'border-ink' : 'border-slate-200'}`}>
+                    <div className="h-14 rounded-md bg-gradient-to-br from-slate-200 to-slate-100 mb-2" />
+                    <div className="flex items-end justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold truncate">{h.n}</p>
+                        <p className="text-[10px] text-slate-500">{h.m}</p>
+                      </div>
+                      <p className="text-xs font-semibold whitespace-nowrap">{h.p} ₼</p>
+                    </div>
+                  </div>
+                ))}
+                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                  <span className="rounded-md bg-brand-600 text-white text-[10px] font-medium text-center py-2">Maraqlanıram</span>
+                  <span className="rounded-md border border-slate-200 text-[10px] font-medium text-center py-2">Qiymət yüksəkdir</span>
+                </div>
+                <span className="block rounded-md bg-[#25D366] text-white text-[10px] font-medium text-center py-2">WhatsApp ilə oteli seç</span>
+              </div>
+            </div>
+            <p className="mt-3 text-center text-xs text-slate-500">Müştərinin telefonunda belə görünür</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── By role ─────────────────────────────────────────────────────── */}
       <section id="imkanlar" className="py-20 sm:py-24 px-5 bg-slate-50 border-y border-slate-200">
         <div className="max-w-6xl mx-auto">
-          <p className="section-title">İmkanlar</p>
-          <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-xl">
-            Satışı itirməmək üçün lazım olan hər şey
+          <p className="section-title">Hər kəs üçün</p>
+          <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-2xl">
+            Menecer daha tez satır, rəhbər hər şeyi görür, müştəri rahat seçir
           </h2>
-          <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {FEATURES.map(f => (
-              <div key={f.title} className="card p-6">
+          <div className="mt-12 grid md:grid-cols-3 gap-4">
+            {ROLES.map(r => (
+              <div key={r.who} className="card p-6">
                 <span className="w-9 h-9 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center">
-                  <Icon name={f.icon} className="w-[18px] h-[18px]" />
+                  <Icon name={r.icon} className="w-[18px] h-[18px]" />
                 </span>
-                <h3 className="mt-4 font-semibold text-[15px]">{f.title}</h3>
-                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{f.desc}</p>
+                <h3 className="mt-4 font-semibold">{r.who}</h3>
+                <ul className="mt-3 space-y-2">
+                  {r.points.map(pt => (
+                    <li key={pt} className="flex items-start gap-2 text-sm text-slate-600">
+                      <Icon name="check" className="w-4 h-4 mt-0.5 flex-shrink-0 text-ink" strokeWidth={2} />{pt}
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
           </div>
@@ -255,15 +386,34 @@ export default async function LandingPage() {
         </div>
       </section>
 
+      {/* ── FAQ ─────────────────────────────────────────────────────────── */}
+      <section className="px-5 pb-20 sm:pb-24">
+        <div className="max-w-3xl mx-auto">
+          <p className="section-title text-center">Suallar</p>
+          <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight text-center">Tez-tez soruşulanlar</h2>
+          <div className="mt-10 divide-y divide-slate-200 border-y border-slate-200">
+            {FAQ.map(f => (
+              <details key={f.q} className="group py-4">
+                <summary className="flex items-center justify-between gap-4 cursor-pointer list-none font-medium">
+                  {f.q}
+                  <Icon name="down" className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180 flex-shrink-0" />
+                </summary>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ── CTA ─────────────────────────────────────────────────────────── */}
       <section className="px-5 pb-20 sm:pb-24">
         <div className="max-w-6xl mx-auto rounded-2xl bg-ink text-white px-6 py-14 sm:px-14 sm:py-16 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
           <div className="max-w-xl">
             <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-              Müştəri cavab gözləmir. Siz də gözləməyin.
+              Növbəti müştərini itirməyin.
             </h2>
             <p className="mt-3 text-slate-400 leading-relaxed">
-              İlk təklifinizi bu gün göndərin və müştərinin reaksiyasını real vaxtda görün.
+              İlk təklifinizi bu gün göndərin — müştəri linkə baxan kimi xəbəriniz olacaq. 14 gün pulsuz, kart tələb olunmur.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 flex-shrink-0">
@@ -279,7 +429,7 @@ export default async function LandingPage() {
           <div className="flex items-center gap-2.5">
             <span className="w-6 h-6 bg-ink rounded-md flex items-center justify-center text-[9px] font-bold text-white">TF</span>
             <span className="text-sm font-medium">TourFlow</span>
-            <span className="text-xs text-slate-400 ml-2">Azərbaycan tur agentlikləri üçün</span>
+            <span className="text-xs text-slate-400 ml-1">· Made by Kheyransa Huseynli</span>
           </div>
           <div className="flex items-center gap-6 text-xs text-slate-500">
             <a href="#qiymetler" className="hover:text-ink transition-colors">Qiymətlər</a>
