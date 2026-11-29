@@ -1,12 +1,19 @@
 import type { NextConfig } from 'next';
 
+const securityHeaders = [
+  { key: 'X-Frame-Options',        value: 'DENY' },                       // no embedding (clickjacking)
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy',        value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy',     value: 'camera=(), microphone=(), geolocation=()' },
+];
+
 const nextConfig: NextConfig = {
   images: {
-    // Allow any external image host (for hotel images pasted as URLs)
-    remotePatterns: [
-      { protocol: 'https', hostname: '**' },
-      { protocol: 'http', hostname: '**' },
-    ],
+    // Hotel images pasted as URLs can come from any https host
+    remotePatterns: [{ protocol: 'https', hostname: '**' }],
+  },
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
   },
 };
 

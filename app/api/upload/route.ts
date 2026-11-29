@@ -16,15 +16,16 @@ export async function POST(request: NextRequest) {
     const file = formData.get('file') as File | null;
 
     if (!file) return NextResponse.json({ error: 'Fayl seçilməyib' }, { status: 400 });
-    if (!file.type.startsWith('image/')) {
-      return NextResponse.json({ error: 'Yalnız şəkil faylı yükləyə bilərsiniz' }, { status: 400 });
+    const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+    if (!EXT[file.type]) {
+      return NextResponse.json({ error: 'Yalnız JPG, PNG, WEBP və ya GIF şəkil yükləyə bilərsiniz' }, { status: 400 });
     }
     if (file.size > MAX_SIZE_BYTES) {
       return NextResponse.json({ error: 'Fayl 5 MB-dan böyük ola bilməz' }, { status: 400 });
     }
 
     // ── Upload to Supabase Storage ─────────────────────────────────────────────
-    const ext      = (file.name.split('.').pop() ?? 'jpg').toLowerCase();
+    const ext      = EXT[file.type]; // from the checked type, never from the user's file name
     const fileName = `${user.id}/${Date.now()}.${ext}`;
     const buffer   = Buffer.from(await file.arrayBuffer());
 

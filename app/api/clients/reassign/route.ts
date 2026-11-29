@@ -17,6 +17,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'fromManagerId tələb olunur' }, { status: 400 });
     }
 
+    // The new manager must be an active member of this owner's team
+    if (toManagerId) {
+      const { data: member } = await supabase
+        .from('agency_members')
+        .select('id')
+        .eq('owner_id', user.id)
+        .eq('member_user_id', toManagerId)
+        .eq('status', 'active')
+        .maybeSingle();
+      if (!member && toManagerId !== user.id) {
+        return NextResponse.json({ error: 'Bu menecer komandanızda deyil' }, { status: 403 });
+      }
+    }
+
     // Only agency owner can reassign
     const { error } = await supabase
       .from('clients')
