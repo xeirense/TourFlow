@@ -128,9 +128,8 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       'Komanda: rəhbər + 11 menecer (əlavə menecer +20 ₼/ay)',
       'Growth planındakı bütün imkanlar',
       'Rəhbər paneli: menecerlər üzrə satış müqayisəsi',
+      'Rəhbər paneli PIN kodla qorunur — menecerlər girə bilmir',
       'Diqqət tələb edən satışlar və həftəlik trend',
-      'Özəl domen (tələb əsasında qoşulur)',
-      'Prioritet dəstək və komandaya təlim',
     ],
     highlighted: false,
   },
@@ -158,6 +157,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
     },
     highlights: [
       'Limitsiz menecer və filial strukturu',
+      'Agentliyinizə özəl sayt — öz domeninizdə',
       'Fərdi inteqrasiyalar və xüsusi hesabatlar',
       'Xüsusi server və təhlükəsizlik tələbləri',
       'Şəbəkənizə uyğun sənəd şablonları',
