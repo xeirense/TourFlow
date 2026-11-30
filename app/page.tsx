@@ -196,7 +196,7 @@ export default async function LandingPage() {
           <div>
             <p className="section-title">Necə işləyir</p>
             <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-xl">
-              Üç addım. Excel, skrinşot və uzun mesajlar olmadan.
+              Üç addım. Excel, screenshot və uzun mesajlar olmadan.
             </h2>
             <ol className="mt-10 space-y-6">
               {STEPS.map(s => (
