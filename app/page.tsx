@@ -354,7 +354,7 @@ export default async function LandingPage() {
             <div className="space-y-4">
               {[
                 { src: 'analytics-top',      w: 1420, h: 415, alt: 'TourFlow analitikası: əsas göstəricilər və avtomatik nəticələr' },
-                { src: 'analytics-losses',   w: 1420, h: 545, alt: 'Satış hunisi və satışın itdiyi yerlər' },
+                { src: 'analytics-losses',   w: 1420, h: 612, alt: 'Satış hunisi və satışın itdiyi yerlər' },
                 { src: 'analytics-channels', w: 1420, h: 405, alt: 'Müraciət kanalları üzrə dönüşüm' },
               ].map(img => (
                 <div key={img.src} className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-[0_20px_50px_-28px_rgba(11,15,23,0.35)]">
