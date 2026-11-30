@@ -160,7 +160,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       'Agentliyinizə özəl sayt — öz domeninizdə',
       'Fərdi inteqrasiyalar və xüsusi hesabatlar',
       'Xüsusi server və təhlükəsizlik tələbləri',
-      'Şəbəkənizə uyğun sənəd şablonları',
+      'Öz müqavilə və voucher şablonlarınız',
       'Xüsusi qiymət razılaşması',
     ],
     highlighted: false,
