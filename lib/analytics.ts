@@ -81,7 +81,7 @@ export function losses(rows: AOffer[], now = Date.now()): LossBreakdown[] {
   return [
     { key: 'never',  label: 'Heç açılmayıb',              hint: 'Link çatmayıb və ya müştəri soyuyub — xatırlatma mesajı göndərin', count: bucket.never },
     { key: 'silent', label: 'Baxıb, cavab verməyib',       hint: 'Maraq var — zəng etmək üçün ən yaxşı an',                          count: bucket.silent },
-    { key: 'warm',   label: 'Maraqlanır, hələ seçməyib',  hint: 'Ən isti müştəri — seçimi tamamlamaq üçün zəng edin',              count: bucket.warm },
+    { key: 'warm',   label: 'Maraqlanır, hələ seçməyib',  hint: 'Seçimi tamamlamaq üçün zəng edin',              count: bucket.warm },
     { key: 'price',  label: '“Qiymət yüksəkdir”',          hint: 'Ucuz alternativ təklif göndərin',                                   count: bucket.price },
     { key: 'no',     label: '“Maraqlanmıram”',             hint: 'Səbəbi soruşun — istiqamət və ya tarix uyğun olmaya bilər',        count: bucket.no },
   ];

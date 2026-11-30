@@ -31,7 +31,7 @@ const COMPARE: { before: string; after: string }[] = [
 const STEPS: { n: string; icon: IconName; title: string; desc: string }[] = [
   { n: '01', icon: 'bed',  title: 'Otelləri seçin',      desc: 'Kataloqdan oteli seçin — ulduz, şəhər və qidalanma özü dolur. Qiyməti yazın, 5-ə qədər variant əlavə edin.' },
   { n: '02', icon: 'send', title: 'Linki WhatsApp-a atın', desc: 'Loqonuz və müştərinin adı ilə təklif səhifəsi hazırdır. Mesaj mətni də avtomatik yazılır.' },
-  { n: '03', icon: 'bell', title: 'Doğru anda zəng edin', desc: 'Müştəri baxanda, cavab verəndə, otel seçəndə bilirsiniz. Ən isti anda əlaqə saxlayırsınız.' },
+  { n: '03', icon: 'bell', title: 'Doğru anda zəng edin', desc: 'Müştəri baxanda, cavab verəndə, otel seçəndə bilirsiniz. Müştəri maraqlandığı anda əlaqə saxlayırsınız.' },
 ];
 
 const ROLES: { icon: IconName; who: string; points: string[] }[] = [
