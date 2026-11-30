@@ -223,11 +223,11 @@ export function insights(input: {
     const cmp = compareRates(best.sold, best.sent, rSold, rSent, chEligible.length);
     const restPct = rSent ? Math.round((rSold / rSent) * 100) : 0;
     if (cmp.confidence === 'reliable' && best.conversion > restPct) {
-      out.push(`Ən yaxşı satan kanal: ${best.label} — ${best.conversion}% (digər kanallar: ${restPct}%). Fərq etibarlıdır — reklam büdcəsini buna görə bölün.`);
+      out.push(`Ən yaxşı satan kanal: ${best.label} — ${best.conversion}% (digər kanallar: ${restPct}%). Reklam büdcəsini buna görə bölün.`);
     } else if (cmp.confidence === 'trend' && best.conversion > restPct) {
-      out.push(`${best.label} kanalı öndə görünür (${best.conversion}%, digərləri ${restPct}%), amma data hələ azdır — qərar üçün daha çox təklif lazımdır.`);
+      out.push(`${best.label} kanalı öndədir (${best.conversion}%, digərləri ${restPct}%) — hələ ilkin nəticədir.`);
     } else if (rSent + best.sent >= 30) {
-      out.push('Kanallar arasında etibarlı fərq yoxdur — hazırda hamısı oxşar satır.');
+      out.push('Kanallar hazırda təxminən eyni satır — biri digərindən açıq şəkildə yaxşı deyil.');
     }
   }
 
@@ -243,9 +243,9 @@ export function insights(input: {
     if (bc.confidence === 'reliable') parts.push(`ən asan satılan istiqamət ${best.label} (${best.conversion}%)`);
     if (wc.confidence === 'reliable') parts.push(`ən çətini ${worst.label} (${worst.conversion}%)`);
     if (parts.length) {
-      out.push(`${parts.join(', ')[0].toUpperCase()}${parts.join(', ').slice(1)} — fərq etibarlıdır.`);
+      out.push(`${parts.join(', ')[0].toUpperCase()}${parts.join(', ').slice(1)}.`);
     } else if (bc.confidence === 'trend' || wc.confidence === 'trend') {
-      out.push(`${best.label} daha asan, ${worst.label} daha çətin satılır kimi görünür, amma data hələ azdır.`);
+      out.push(`${best.label} daha asan, ${worst.label} daha çətin satılır — hələ ilkin nəticədir.`);
     }
   }
 
@@ -259,7 +259,7 @@ export function insights(input: {
     if (top.priceHigh > 0 && cmp.confidence === 'reliable') {
       out.push(`“Qiymət yüksəkdir” cavabı ${top.label} aralığında digərlərindən çoxdur (${pct(top.priceHigh, top.sent)}%) — bu aralıqda daha ucuz alternativ hazır saxlayın.`);
     } else if (top.priceHigh > 0 && cmp.confidence === 'trend') {
-      out.push(`“Qiymət yüksəkdir” cavabı ${top.label} aralığında daha çox görünür (${pct(top.priceHigh, top.sent)}%), amma data hələ azdır.`);
+      out.push(`“Qiymət yüksəkdir” cavabı ${top.label} aralığında daha çox görünür (${pct(top.priceHigh, top.sent)}%) — hələ ilkin nəticədir.`);
     }
   }
 
@@ -273,7 +273,7 @@ export function insights(input: {
     if (tops.length < 4 && pv < RULES.alpha / 4) {
       out.push(`Müştərilər təklifləri ən çox ${when} saatlarında açır — mesajı bundan bir az əvvəl göndərin.`);
     } else if (tops.length < 4 && pv < RULES.trendAlpha) {
-      out.push(`Təkliflər daha çox ${when} saatlarında açılır kimi görünür, amma data hələ azdır.`);
+      out.push(`Təkliflər daha çox ${when} saatlarında açılır — hələ ilkin nəticədir.`);
     }
   }
 

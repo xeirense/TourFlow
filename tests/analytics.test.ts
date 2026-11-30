@@ -199,20 +199,20 @@ function scenario(perGroup: number, soldRef: number, soldInsta: number) {
 test('insights: 4 vs 4 offers is only an early sign, never a firm claim', () => {
   const tips = scenario(4, 4, 0);
   assert.match(tips[0], /baxıb, amma cavab verməyib/, 'the call list comes first');
-  assert.ok(!tips.some(t => /etibarlıdır/.test(t)), 'no "reliable" claim from 8 offers');
-  assert.ok(tips.some(t => /Tövsiyə kanalı öndə görünür.*data hələ azdır/.test(t)), 'stated as an early sign');
+  assert.ok(!tips.some(t => /Ən yaxşı satan kanal/.test(t)), 'no "reliable" claim from 8 offers');
+  assert.ok(tips.some(t => /Tövsiyə kanalı öndədir.*ilkin nəticədir/.test(t)), 'stated as an early sign');
   assert.ok(tips.length <= 5);
 });
 
 test('insights: a large, clear gap is stated as reliable', () => {
   const tips = scenario(40, 24, 6); // 60% vs 15%
-  assert.ok(tips.some(t => /Ən yaxşı satan kanal: Tövsiyə — 60% \(digər kanallar: 15%\)\. Fərq etibarlıdır/.test(t)), tips.join(' | '));
-  assert.ok(tips.some(t => /Tbilisi.*etibarlıdır/.test(t) || /ən çətini Dubay/.test(t)));
+  assert.ok(tips.some(t => /Ən yaxşı satan kanal: Tövsiyə — 60% \(digər kanallar: 15%\)\. Reklam büdcəsini/.test(t)), tips.join(' | '));
+  assert.ok(tips.some(t => /Tbilisi/.test(t) && !/ilkin/.test(t) || /ən çətini Dubay/.test(t)));
 });
 
 test('insights: similar channels with plenty of data → "no reliable difference"', () => {
   const tips = scenario(25, 8, 7); // 32% vs 28%
-  assert.ok(tips.some(t => /etibarlı fərq yoxdur/.test(t)), tips.join(' | '));
+  assert.ok(tips.some(t => /təxminən eyni satır/.test(t)), tips.join(' | '));
   assert.ok(!tips.some(t => /Ən yaxşı satan kanal/.test(t)));
 });
 

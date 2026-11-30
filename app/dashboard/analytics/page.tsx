@@ -14,7 +14,7 @@ import {
   type AOffer, kpis as calcKpis, losses as calcLosses, byDestination, bySource, byPriceBand,
   topHotels, viewTiming, repeatClients, insights as calcInsights, delta,
 } from '@/lib/analytics';
-import { countChangeSignificant, rateChangeSignificant, pctRange, RULES } from '@/lib/stats';
+import { countChangeSignificant, rateChangeSignificant, RULES } from '@/lib/stats';
 
 // ─── Period helpers ───────────────────────────────────────────────────────────
 const PERIODS = [
@@ -177,14 +177,14 @@ export default async function AnalyticsPage({
           d={showDelta ? delta(k.sent, kPrev.sent) : undefined} sig={countChangeSignificant(k.sent, kPrev.sent)} />
         <KpiCard label="Baxılıb" value={`${k.viewedPct}%`} sub={`${k.viewed} təklif açılıb`}
           d={showDelta ? delta(k.viewedPct, kPrev.viewedPct) : undefined} sig={rateChangeSignificant(k.viewed, k.sent, kPrev.viewed, kPrev.sent)} />
-        <KpiCard label="Satış (otel seçilib)" value={k.sold} sub={`dönüşüm ${k.conversion}%${k.sent >= RULES.minPerGroup ? ` · ehtimal aralığı ${pctRange(k.sold, k.sent)}` : ''}`}
+        <KpiCard label="Satış (otel seçilib)" value={k.sold} sub={`dönüşüm ${k.conversion}%`}
           d={showDelta ? delta(k.sold, kPrev.sold) : undefined} sig={countChangeSignificant(k.sold, kPrev.sold)} accent />
         <KpiCard label="Orta satış dəyəri" value={money(k.avgDeal)} sub="nəfər başına, AZN"
           d={showDelta && k.avgDeal != null && kPrev.avgDeal != null ? delta(k.avgDeal, kPrev.avgDeal) : undefined} sig={false} />
       </div>
       {showDelta && (
         <p className="-mt-3 text-xs text-slate-500">
-          Müqayisə əvvəlki {days} günlə. <span className="text-brand-700 font-medium">Rəngli</span> dəyişiklik statistik cəhətdən etibarlıdır, <span className="text-slate-400 font-medium">boz</span> — təsadüfi ola bilər.
+          Müqayisə əvvəlki {days} günlə.
         </p>
       )}
 
@@ -193,7 +193,7 @@ export default async function AnalyticsPage({
         <section className="card px-5 py-4 flex items-start gap-3">
           <Icon name="info" className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" />
           <p className="text-sm text-slate-600">
-            Bu dövr üçün hələ etibarlı nəticə çıxarmaq üçün data azdır. Sistem yalnız statistik cəhətdən yoxlanmış nəticələri göstərir — təklif sayı artdıqca burada tövsiyələr görünəcək.
+            Bu dövr üçün nəticə çıxarmağa hələ təklif azdır. Təklif sayı artdıqca burada tövsiyələr görünəcək.
           </p>
         </section>
       )}
@@ -211,14 +211,6 @@ export default async function AnalyticsPage({
               </li>
             ))}
           </ul>
-          <details className="mt-3 text-xs text-slate-500">
-            <summary className="cursor-pointer hover:text-ink">Bu nəticələr necə yoxlanılır?</summary>
-            <p className="mt-2 leading-relaxed">
-              Hər müqayisə statistik testdən keçir (Fisher dəqiq testi, 95% etibarlılıq; bir neçə qrupdan ən yaxşısı seçiləndə
-              Bonferroni düzəlişi ilə). “Etibarlıdır” — fərq təsadüf deyil; “data hələ azdır” — ilkin əlamət, qərar üçün tez.
-              Az datadan sistem nəticə çıxarmır. Faizlərin altındakı aralıq (məs. 22–48%) real dönüşümün 95% ehtimalla olduğu intervaldır.
-            </p>
-          </details>
         </section>
       )}
 
@@ -494,7 +486,7 @@ function KpiCard({
         {d !== undefined && d !== null && d !== 0 && (
           <span
             className={`text-xs font-medium ${!sig ? 'text-slate-400' : d > 0 ? 'text-brand-700' : 'text-red-600'}`}
-            title={sig ? 'Statistik cəhətdən etibarlı dəyişiklik' : 'Bu dəyişiklik təsadüfi ola bilər — data hələ azdır'}
+            title={sig ? 'Əvvəlki dövrlə müqayisə' : 'Kiçik dəyişiklik'}
           >
             {sig ? '' : '≈ '}{d > 0 ? '+' : ''}{d}%
           </span>
@@ -530,7 +522,6 @@ function GroupTable({ rows, firstCol, showPrice }: { rows: import('@/lib/analyti
               <td className="px-3 py-2.5 text-right tabular-nums font-medium text-ink">{r.sold}</td>
               <td className={`px-3 py-2.5 text-right tabular-nums font-semibold ${r.conversion === best && best > 0 ? 'text-brand-700' : 'text-ink'}`}>
                 {r.conversion}%
-                <span className="block text-[11px] font-normal text-slate-400">{r.sent < 5 ? 'az data' : pctRange(r.sold, r.sent)}</span>
               </td>
               {showPrice && <td className="px-5 py-2.5 text-right tabular-nums text-slate-600">{r.avgPrice != null ? `${r.avgPrice.toLocaleString('az-AZ')} ₼` : '—'}</td>}
             </tr>
