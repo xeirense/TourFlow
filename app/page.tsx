@@ -108,7 +108,7 @@ export default async function LandingPage() {
               </a>
             </div>
             <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
-              {['14 gün pulsuz', 'Hesabı özünüz yaradırsınız', 'Müştəri proqram yükləmir'].map(t => (
+              {['14 gün pulsuz', 'Hesabı yaradın', 'Müştəri proqram yükləmir'].map(t => (
                 <li key={t} className="flex items-center gap-1.5">
                   <Icon name="check" className="w-3.5 h-3.5 text-brand-600" strokeWidth={2.25} />{t}
                 </li>
