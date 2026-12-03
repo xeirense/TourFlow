@@ -41,7 +41,7 @@ const ROLES: { icon: IconName; who: string; points: string[] }[] = [
 ];
 
 const FAQ: { q: string; a: string }[] = [
-  { q: 'Pulsuz sınağa necə başlayım?',          a: `“Pulsuz sınağa başla” düyməsinə basın — WhatsApp-da bizə yazırsınız (${formatWa()}). Hesabınızı həmin gün açırıq və 14 gün bütün funksiyalar pulsuzdur.` },
+  { q: 'Pulsuz sınağa necə başlayım?',          a: `“Pulsuz sınağa başla” düyməsinə basın və qeydiyyatdan keçin — hesabınızı bir neçə dəqiqəyə özünüz yaradırsınız. 14 gün seçdiyiniz planın bütün imkanları pulsuzdur. Sualınız olsa, WhatsApp-la yazın (${formatWa()}).` },
   { q: 'Ödənişi necə edirik?',                    a: `Sınaqdan sonra davam etmək istəsəniz, WhatsApp (${formatWa()}) və ya email (${CONTACT_EMAIL}) ilə əlaqə saxlayın — ödəniş qaydasını sizinlə birlikdə razılaşdırırıq. Sınaq bitəndə avtomatik ödəniş olmur, məlumatlarınız silinmir.` },
   { q: 'Menecerlər bir-birinin müştərilərini görür?', a: 'Xeyr. Hər menecer öz müştərilərini görür. Rəhbər isə bütün komandanı və nəticələri görür.' },
   { q: 'Məlumatlarımız təhlükəsizdir?',           a: 'Hər agentliyin datası ayrıdır və başqa agentlik onu görə bilməz. Şifrələr şifrələnmiş saxlanılır, rəhbər paneli ayrıca PIN ilə qorunur.' },
@@ -55,8 +55,9 @@ export default async function LandingPage() {
   // No online payment yet: every "start" button opens a WhatsApp chat with us
   const enterpriseWa = waLink('Salam! TourFlow Enterprise paketi haqqında məlumat almaq istəyirəm.');
   const demoWa       = waLink('Salam! TourFlow-un 10 dəqiqəlik demosunu görmək istəyirəm.');
-  const trialWa      = waLink('Salam! TourFlow-da 14 günlük pulsuz sınağa başlamaq istəyirəm.');
-  const planWa       = (name: string) => waLink(`Salam! TourFlow ${name} planı ilə 14 günlük pulsuz sınağa başlamaq istəyirəm.`);
+  const contactWa    = waLink('Salam! TourFlow haqqında sualım var.');
+  const trialHref    = '/register';
+  const planHref     = (tier: PlanTier) => `/register?plan=${tier}`;
   const ext          = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
   return (
@@ -75,7 +76,7 @@ export default async function LandingPage() {
             <a href="#analitika" className="hidden xl:inline-flex btn btn-md btn-ghost">Analitika</a>
             <a href="#qiymetler" className="hidden sm:inline-flex btn btn-md btn-ghost">Qiymətlər</a>
             <Link href="/login" className="btn btn-md btn-ghost">Daxil ol</Link>
-            <a href={trialWa} {...ext} className="btn btn-md btn-dark">Pulsuz başla</a>
+            <Link href={trialHref} className="btn btn-md btn-dark">Pulsuz başla</Link>
           </div>
         </div>
       </nav>
@@ -98,16 +99,16 @@ export default async function LandingPage() {
               hansı oteli seçdiyini sizə göstərir. Heç bir müştəri “baxaram” deyib itmir.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3">
-              <a href={trialWa} {...ext} className="btn btn-lg btn-primary">
+              <Link href={trialHref} className="btn btn-lg btn-primary">
                 14 gün pulsuz sınayın
                 <Icon name="chevron" className="w-4 h-4" strokeWidth={2} />
-              </a>
+              </Link>
               <a href={demoWa} {...ext} className="btn btn-lg btn-secondary">
                 10 dəqiqəlik demo istəyin
               </a>
             </div>
             <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
-              {['14 gün pulsuz', 'Hesabı həmin gün açırıq', 'Müştəri proqram yükləmir'].map(t => (
+              {['14 gün pulsuz', 'Hesabı özünüz yaradırsınız', 'Müştəri proqram yükləmir'].map(t => (
                 <li key={t} className="flex items-center gap-1.5">
                   <Icon name="check" className="w-3.5 h-3.5 text-brand-600" strokeWidth={2.25} />{t}
                 </li>
@@ -410,7 +411,7 @@ export default async function LandingPage() {
               Agentliyinizin ölçüsünə uyğun plan
             </h2>
             <p className="mt-3 text-slate-600">
-              Aylıq ödəniş, illik öhdəlik yoxdur. Hər plan 14 günlük pulsuz sınaqla başlayır — düyməyə basın, WhatsApp-da hesabınızı açaq.
+              Aylıq ödəniş, illik öhdəlik yoxdur. Hesabı özünüz yaradın və 14 gün seçdiyiniz planın bütün imkanları ilə pulsuz sınayın. Ödəniş və suallar üçün istəsəniz WhatsApp-la yaza bilərsiniz.
             </p>
           </div>
 
@@ -450,13 +451,12 @@ export default async function LandingPage() {
                       Bizimlə əlaqə
                     </a>
                   ) : (
-                    <a
-                      href={planWa(plan.name)}
-                      {...ext}
+                    <Link
+                      href={planHref(tier)}
                       className={`btn btn-md w-full mt-5 ${isHighlighted ? 'btn-primary' : 'btn-dark'}`}
                     >
                       Pulsuz sınağa başla
-                    </a>
+                    </Link>
                   )}
 
                   <ul className="mt-6 pt-6 border-t border-slate-100 space-y-2.5 flex-1">
@@ -505,7 +505,7 @@ export default async function LandingPage() {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 flex-shrink-0">
-            <a href={trialWa} {...ext} className="btn btn-lg btn-primary">14 gün pulsuz sınayın</a>
+            <Link href={trialHref} className="btn btn-lg btn-primary">14 gün pulsuz sınayın</Link>
             <Link href="/login" className="btn btn-lg border border-white/20 text-white hover:bg-white/10">Daxil ol</Link>
           </div>
         </div>
@@ -518,7 +518,7 @@ export default async function LandingPage() {
           <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight">Sualınız var? Birbaşa yazın.</h2>
           <p className="mt-3 text-slate-600 max-w-xl">Sınaq, ödəniş və demo üçün bizimlə əlaqə saxlayın — iş günlərində həmin gün cavab veririk.</p>
           <div className="mt-8 grid sm:grid-cols-2 gap-4 max-w-3xl">
-            <a href={trialWa} {...ext} className="card p-5 flex items-center gap-4 hover:border-slate-300 transition-colors">
+            <a href={contactWa} {...ext} className="card p-5 flex items-center gap-4 hover:border-slate-300 transition-colors">
               <span className="w-11 h-11 rounded-xl bg-[#25D366] text-white flex items-center justify-center flex-shrink-0">
                 <Icon name="message" className="w-5 h-5" />
               </span>
