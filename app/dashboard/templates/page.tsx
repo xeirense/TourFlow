@@ -27,7 +27,8 @@ export default function TemplatesPage() {
       .catch(() => {});
   }, []);
 
-  async function remove(id: string) {
+  async function remove(id: string, name: string) {
+    if (!confirm(`“${name}” şablonunu silmək istəyirsiniz?`)) return;
     setDeleting(id);
     const r = await fetch(`/api/templates/${id}`, { method: 'DELETE' });
     if (r.ok) setOwn(prev => prev.filter(t => t.id !== id));
@@ -40,17 +41,19 @@ export default function TemplatesPage() {
         <p className="text-sm font-medium text-ink truncate">{t.name}</p>
         <p className="text-xs text-slate-500 truncate mt-0.5">
           {t.destination || 'İstiqamət yoxdur'} · {t.nights} gecə
-          {t.includes.length > 0 && <> · {t.includes.map(i => INCLUDE_LABELS[i] ?? i).join(', ')}</>}
+          {t.includes.length > 0 && <span className="hidden sm:inline"> · {t.includes.map(i => INCLUDE_LABELS[i] ?? i).join(', ')}</span>}
         </p>
       </div>
       {deletable && (
-        <button type="button" onClick={() => remove(t.id)} disabled={deleting === t.id}
+        <button type="button" onClick={() => remove(t.id, t.name)} disabled={deleting === t.id}
           className="btn btn-sm btn-ghost px-2" title="Sil" aria-label={`${t.name}: sil`}>
           <Icon name="trash" className="w-4 h-4" />
         </button>
       )}
       <Link href={`/create?template=${encodeURIComponent(t.id)}`} className="btn btn-sm btn-secondary flex-shrink-0">
-        Təklif yarat →
+        <span className="hidden sm:inline">Təklif yarat</span>
+        <span className="sm:hidden">Yarat</span>
+        <span aria-hidden>→</span>
       </Link>
     </li>
   );
@@ -71,13 +74,13 @@ export default function TemplatesPage() {
       ) : (
         <>
           <section className="card">
-            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-ink">Mənim şablonlarım</h2>
-              <span className="text-xs text-slate-500">{own.length}</span>
+            <div className="card-head">
+              <h2 className="card-title">Mənim şablonlarım</h2>
+              <span className="text-xs text-slate-500 tabular-nums">{own.length}</span>
             </div>
             {own.length === 0 ? (
               <p className="px-4 sm:px-5 py-5 text-sm text-slate-500">
-                Hələ öz şablonunuz yoxdur. Təklif formunda “Şablon kimi yadda saxla” düyməsi ilə istiqaməti, gecə sayını və daxil olanları saxlayın.
+                Hələ öz şablonunuz yoxdur. Təklif formunda “Şablon kimi yadda saxla” ilə istiqaməti, gecə sayını və daxil olanları saxlayın.
               </p>
             ) : (
               <ul className="divide-y divide-slate-100">{own.map(t => row(t, true))}</ul>
@@ -85,8 +88,9 @@ export default function TemplatesPage() {
           </section>
 
           <section className="card">
-            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100">
-              <h2 className="text-sm font-semibold text-ink">Hazır şablonlar</h2>
+            <div className="card-head">
+              <h2 className="card-title">Hazır şablonlar</h2>
+              <span className="text-xs text-slate-500 tabular-nums">{SEED_TEMPLATES.length}</span>
             </div>
             <ul className="divide-y divide-slate-100">{SEED_TEMPLATES.map(t => row(t, false))}</ul>
           </section>

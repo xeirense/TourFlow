@@ -45,13 +45,20 @@ const pctOf = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 export default async function AnalyticsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string }>;
+  searchParams: Promise<{ period?: string; view?: string }>;
 }) {
   const { supabase, user } = await getAuth();
   if (!user) redirect('/login');
   await linkPendingInvite();
 
-  const { period: rawPeriod } = await searchParams;
+  const { period: rawPeriod, view: rawView } = await searchParams;
+  // One screen, one job: the detailed reports are split into three views
+  const VIEWS = [
+    { key: 'summary',  label: 'Ümumi' },
+    { key: 'channels', label: 'Kanal və istiqamət' },
+    { key: 'hotels',   label: 'Otel və vaxt' },
+  ] as const;
+  const view = (VIEWS.find(v => v.key === rawView)?.key ?? 'summary') as typeof VIEWS[number]['key'];
   const period: PeriodKey = (PERIODS.find(p => p.key === rawPeriod)?.key ?? '30') as PeriodKey;
   const days = period === 'all' ? null : parseInt(period);
 
@@ -153,12 +160,12 @@ export default async function AnalyticsPage({
         title="Analitika"
         subtitle={membership ? 'Sizin təklifləriniz üzrə satış nəticələri' : `Agentlik üzrə satış nəticələri${ids.length > 1 ? ` · ${ids.length} nəfərlik komanda` : ''}`}
         actions={
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 max-w-full overflow-x-auto scrollbar-hide">
             {PERIODS.map(p => (
               <Link
                 key={p.key}
-                href={`/dashboard/analytics?period=${p.key}`}
-                className={`px-3 h-8 inline-flex items-center rounded-md text-xs font-medium transition-colors ${
+                href={`/dashboard/analytics?period=${p.key}${view !== 'summary' ? `&view=${view}` : ''}`}
+                className={`px-2.5 sm:px-3 h-8 inline-flex items-center rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
                   period === p.key ? 'bg-ink text-white' : 'text-slate-600 hover:text-ink'
                 }`}
               >
@@ -186,8 +193,22 @@ export default async function AnalyticsPage({
         </p>
       )}
 
+      {hasFullAnalytics && (
+        <nav className="flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0" aria-label="Hesabat bölmələri">
+          {VIEWS.map(v => (
+            <Link
+              key={v.key}
+              href={`/dashboard/analytics?period=${period}${v.key !== 'summary' ? `&view=${v.key}` : ''}`}
+              className={`chip ${view === v.key ? 'chip-active' : ''}`}
+            >
+              {v.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+
       {/* ── Findings ──────────────────────────────────────────────────── */}
-      {hasFullAnalytics && tips.length === 0 && k.sent > 0 && (
+      {hasFullAnalytics && view === 'summary' && tips.length === 0 && k.sent > 0 && (
         <section className="card px-5 py-4 flex items-start gap-3">
           <Icon name="info" className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" />
           <p className="text-sm text-slate-600">
@@ -196,14 +217,14 @@ export default async function AnalyticsPage({
         </section>
       )}
 
-      {hasFullAnalytics && tips.length > 0 && (
-        <section className="card p-5 border-brand-200 bg-brand-50/40">
-          <div className="flex items-center gap-2 mb-3">
+      {hasFullAnalytics && view === 'summary' && tips.length > 0 && (
+        <section className="card px-5 py-4">
+          <div className="flex items-center gap-2 mb-2.5">
             <Icon name="zap" className="w-4 h-4 text-brand-700" />
-            <h2 className="text-sm font-semibold text-ink">Bu dövr üçün nəticələr</h2>
+            <h2 className="card-title">Bu dövr üçün nəticələr</h2>
           </div>
-          <ul className="space-y-2">
-            {tips.map(t => (
+          <ul className="space-y-1.5">
+            {tips.slice(0, 3).map(t => (
               <li key={t} className="flex gap-2.5 text-sm text-slate-700 leading-relaxed">
                 <span className="w-1.5 h-1.5 rounded-full bg-brand-600 mt-2 flex-shrink-0" />{t}
               </li>
@@ -213,10 +234,10 @@ export default async function AnalyticsPage({
       )}
 
       {/* ── Attention Required ────────────────────────────────────────── */}
-      {attentionCount > 0 && (
+      {attentionCount > 0 && view === 'summary' && (
         <Card
           title="Diqqət tələb edir"
-          subtitle="Bu təkliflərdə indi addım atmaq satışı xilas edə bilər"
+          subtitle="İndi addım atsanız, satışı xilas edə bilərsiniz"
           badge={attentionCount}
           flush
         >
@@ -246,7 +267,7 @@ export default async function AnalyticsPage({
         </Card>
       )}
 
-      {hasFullAnalytics && (
+      {hasFullAnalytics && view === 'summary' && (
         <>
           <div className="grid lg:grid-cols-2 gap-6">
             {/* ── Funnel ───────────────────────────────────────────────── */}
@@ -285,6 +306,11 @@ export default async function AnalyticsPage({
             </Card>
           </div>
 
+        </>
+      )}
+
+      {hasFullAnalytics && view === 'channels' && (
+        <>
           {/* ── Channels ─────────────────────────────────────────────────── */}
           <Card title="Müraciət kanalları" subtitle="Hansı kanaldan gələn müştəri daha çox alır — reklam büdcəsi üçün" flush>
             {sources.length === 0 ? <div className="p-5"><Empty /></div> : (
@@ -302,7 +328,7 @@ export default async function AnalyticsPage({
             {dests.length === 0 ? <div className="p-5"><Empty /></div> : <GroupTable rows={dests.slice(0, 10)} firstCol="İstiqamət" showPrice />}
           </Card>
 
-          <div className="grid lg:grid-cols-2 gap-6">
+          <div>
             {/* ── Price bands ──────────────────────────────────────────── */}
             <Card title="Qiymət aralıqları" subtitle="Nəfər başına qiymətə görə satış və “bahadır” cavabı (AZN)">
               {bands.every(b => b.sent === 0) ? <Empty /> : (
@@ -323,6 +349,13 @@ export default async function AnalyticsPage({
               )}
             </Card>
 
+          </div>
+        </>
+      )}
+
+      {hasFullAnalytics && view === 'hotels' && (
+        <>
+          <div>
             {/* ── When clients look ────────────────────────────────────── */}
             <Card title="Müştərilər nə vaxt baxır?" subtitle="Təklifin açıldığı vaxt (Bakı vaxtı) — mesajı doğru saatda göndərin">
               {timing.parts.every(p => p.count === 0) ? <Empty /> : (

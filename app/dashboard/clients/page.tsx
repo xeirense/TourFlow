@@ -9,6 +9,8 @@ import ReassignButton from './ReassignButton';
 import AssignClient from './AssignClient';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
+import FilterSelect from '@/app/components/FilterSelect';
+import { personLabel } from '@/lib/people';
 
 interface ClientRow {
   id: string;
@@ -41,7 +43,7 @@ type ClientStage = 'none' | 'viewed' | 'responded' | 'selected';
 const STAGE_RANK: Record<ClientStage, number> = { none: 0, viewed: 1, responded: 2, selected: 3 };
 const STATUS_FILTERS: { key: string; label: string }[] = [
   { key: '',          label: 'Hamısı' },
-  { key: 'new',       label: 'Yeni təyin olunub' },
+  { key: 'new',       label: 'Yeni' },
   { key: 'viewed',    label: 'Baxılıb' },
   { key: 'responded', label: 'Cavab verib' },
   { key: 'selected',  label: 'Otel seçib' },
@@ -54,13 +56,6 @@ function timeAgo(iso: string): string {
   const h = Math.floor(mins / 60);
   if (h < 24)    return `${h} saat əvvəl`;
   return `${Math.floor(h / 24)} gün əvvəl`;
-}
-
-/** "Aysel Məmmədova" → "Aysel M." */
-function shortName(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length < 2 || name.includes('@')) return name;
-  return `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`;
 }
 
 // "Yüksək maraq": opened offers 2+ times but has not decided yet
@@ -107,15 +102,20 @@ export default async function ClientsPage({
   if (isOwner && mgr === 'none') query = query.is('assigned_manager_id', null);
   else if (isOwner && mgr)       query = query.eq('assigned_manager_id', mgr);
 
-  const [{ data: rawClients }, canExportPlan, team, load] = await Promise.all([
+  // Tags for the "Etiket" dropdown: from the whole visible base, not the filtered page
+  let tagQuery = supabase.from('clients').select('tags').not('tags', 'eq', '{}').limit(2000);
+  tagQuery = isOwner ? tagQuery.eq('agency_owner_id', user.id) : tagQuery.eq('assigned_manager_id', user.id);
+
+  const [{ data: rawClients }, { data: tagRows }, canExportPlan, team, load] = await Promise.all([
     query,
+    tagQuery,
     agencyHasFeature(user.id, 'clientExport'),
     isOwner ? getTeam(agencyId) : Promise.resolve([]),
     isOwner ? getTeamLoad(agencyId) : Promise.resolve({} as Record<string, { clients: number; unopened: number }>),
   ]);
-  const teamName: Record<string, string> = Object.fromEntries(team.map(t => [t.id, t.name]));
+  const teamName: Record<string, string> = Object.fromEntries(team.map(t => [t.id, personLabel(t.name, t.id === user.id)]));
   const hasTeam = team.length > 1;
-  const pickTeam = team.map(t => ({ id: t.id, name: t.isOwner ? `${t.name} (siz)` : t.name }));
+  const pickTeam = team.map(t => ({ id: t.id, name: teamName[t.id] }));
   // Exporting the whole base is the owner's job
   const canExport = canExportPlan && isOwner;
   let clients = (rawClients ?? []) as ClientRow[];
@@ -153,8 +153,9 @@ export default async function ClientsPage({
   if (!isOwner) clients = [...clients].sort((a, b) => Number(b.is_new_assignment) - Number(a.is_new_assignment));
   const newCount = clients.filter(c => c.is_new_assignment).length;
 
-  // Collect all unique tags for filter chips
-  const allTags = Array.from(new Set(clients.flatMap(c => c.tags)));
+  const allTags = Array.from(new Set(((tagRows ?? []) as { tags: string[] | null }[]).flatMap(r => r.tags ?? [])))
+    .sort((a, b) => a.localeCompare(b, 'az'));
+  if (tag && !allTags.includes(tag)) allTags.unshift(tag);
 
   function buildFilter(key: string, val: string) {
     const params = new URLSearchParams({ q, tag, source: src, hot: hot ? '1' : '', m: mgr, st });
@@ -164,8 +165,7 @@ export default async function ClientsPage({
     return qs ? `/dashboard/clients?${qs}` : '/dashboard/clients';
   }
 
-  const chipCls = (active: boolean) =>
-    `inline-flex items-center gap-1 h-8 px-3 rounded-full border text-xs font-medium whitespace-nowrap transition-colors ${active ? 'bg-ink text-white border-ink' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-ink'}`;
+  const chipCls = (active: boolean) => `chip ${active ? 'chip-active' : ''}`;
 
   const offerHref = (c: ClientRow) => `/create?clientId=${encodeURIComponent(c.id)}`;
   const statusChips = isOwner ? STATUS_FILTERS : STATUS_FILTERS.filter(f => f.key !== 'new' || newCount > 0 || st === 'new');
@@ -176,77 +176,74 @@ export default async function ClientsPage({
         title={isOwner ? 'Müştərilər' : 'Müştərilərim'}
         subtitle={isOwner
           ? `${clients.length} müştəri · agentliyin ümumi bazası`
-          : `${clients.length} müştəri${newCount ? ` · ${newCount} yeni təyin olunub` : ''} · sizə təyin olunanlar`}
+          : `${clients.length} müştəri${newCount ? ` · ${newCount} yeni` : ''} · sizə təyin olunanlar`}
         actions={
           isOwner ? (
             <div className="flex items-center gap-2 flex-wrap justify-end">
               {canExport && (
                 // A file download from an API route, not a page: a plain link is right here
                 // eslint-disable-next-line @next/next/no-html-link-for-pages
-                <a href="/api/clients/export" className="btn btn-sm btn-secondary" title="CSV ixrac">
-                  <Icon name="download" className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">CSV ixrac</span>
+                <a href="/api/clients/export" className="btn btn-md btn-ghost px-3" title="Bazanı CSV faylı kimi yüklə">
+                  <Icon name="download" className="w-4 h-4" />
+                  <span className="hidden sm:inline">CSV</span>
                 </a>
               )}
               <AssignClient
-                team={team.map(t => ({ id: t.id, name: t.isOwner ? `${t.name} (siz)` : t.name, clients: load[t.id]?.clients ?? 0, unopened: load[t.id]?.unopened ?? 0 }))}
+                team={team.map(t => ({ id: t.id, name: teamName[t.id], clients: load[t.id]?.clients ?? 0, unopened: load[t.id]?.unopened ?? 0 }))}
                 defaultOpen={openAssign}
               />
             </div>
           ) : (
-            <Link href="/create" className="btn btn-sm btn-primary">
-              <Icon name="plus" className="w-3.5 h-3.5" strokeWidth={2} />
+            <Link href="/create" className="btn btn-md btn-primary">
+              <Icon name="plus" className="w-4 h-4" strokeWidth={2} />
               Yeni təklif
             </Link>
           )
         }
       />
 
-      {/* Search + owner's manager filter */}
-      <form method="GET" className="space-y-2">
-        <div className="flex gap-2">
+      {/* One filter row: search + concise dropdowns (apply on change) */}
+      <div className="space-y-3">
+        <form method="GET" className="flex flex-col sm:flex-row gap-2">
           <div className="relative flex-1 min-w-0">
             <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input type="search" name="q" defaultValue={q} placeholder="Ad və ya telefon" className="input pl-9" />
+            <input type="search" name="q" defaultValue={q} placeholder="Ad və ya telefon — Enter" className="input h-9 pl-9" />
           </div>
-          <button type="submit" className="btn btn-md btn-dark flex-shrink-0">Axtar</button>
-        </div>
-        <div className="flex gap-2">
-          {isOwner && hasTeam && (
-            <select name="m" defaultValue={mgr} aria-label="Menecer" className="input flex-1 min-w-0 sm:flex-none sm:w-72">
-              <option value="">Bütün menecerlər ({team.length})</option>
-              {team.map(t => (
-                <option key={t.id} value={t.id}>
-                  {t.isOwner ? `${t.name} (siz)` : t.name} — {load[t.id]?.clients ?? 0}
-                </option>
+          <div className="grid grid-cols-2 sm:flex gap-2">
+            {isOwner && hasTeam && (
+              <FilterSelect name="m" defaultValue={mgr} label="Menecer" className="sm:w-48 col-span-2 sm:col-span-1">
+                <option value="">Bütün menecerlər</option>
+                {team.map(t => (
+                  <option key={t.id} value={t.id}>{teamName[t.id]} · {load[t.id]?.clients ?? 0}</option>
+                ))}
+                <option value="none">Təyin olunmayıb</option>
+              </FilterSelect>
+            )}
+            <FilterSelect name="source" defaultValue={src} label="Mənbə" className="sm:w-40">
+              <option value="">Bütün mənbələr</option>
+              {(Object.keys(SOURCE_LABELS) as ClientSource[]).map(s => (
+                <option key={s} value={s}>{SOURCE_LABELS[s]}</option>
               ))}
-              <option value="none">Təyin olunmayıb</option>
-            </select>
-          )}
-          <select name="source" defaultValue={src} aria-label="Mənbə" className="input flex-1 min-w-0 sm:flex-none sm:w-48">
-            <option value="">Bütün mənbələr</option>
-            {(Object.keys(SOURCE_LABELS) as ClientSource[]).map(s => (
-              <option key={s} value={s}>{SOURCE_LABELS[s]}</option>
-            ))}
-          </select>
-        </div>
-        {hot && <input type="hidden" name="hot" value="1" />}
-        {st && <input type="hidden" name="st" value={st} />}
-        {tag && <input type="hidden" name="tag" value={tag} />}
-      </form>
+            </FilterSelect>
+            <FilterSelect name="tag" defaultValue={tag} label="Etiket" className="sm:w-40">
+              <option value="">Bütün etiketlər</option>
+              {allTags.map(t => <option key={t} value={t}>#{t}</option>)}
+            </FilterSelect>
+          </div>
+          {hot && <input type="hidden" name="hot" value="1" />}
+          {st && <input type="hidden" name="st" value={st} />}
+        </form>
 
-      {/* Status + quick filters */}
-      <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
-        {statusChips.map(f => (
-          <Link key={f.key || 'all'} href={buildFilter('st', f.key)} className={chipCls(st === f.key)}>{f.label}</Link>
-        ))}
-        <Link href={buildFilter('hot', hot ? '' : '1')} className={chipCls(hot)} title="Təklifə 2+ dəfə baxıb, hələ qərar verməyən müştərilər">
-          <Icon name="flame" className="w-3.5 h-3.5" />
-          Yüksək maraq
-        </Link>
-        {allTags.slice(0, 6).map(t => (
-          <Link key={t} href={buildFilter('tag', tag === t ? '' : t)} className={chipCls(tag === t)}>#{t}</Link>
-        ))}
+        {/* Core pipeline states only */}
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
+          {statusChips.map(f => (
+            <Link key={f.key || 'all'} href={buildFilter('st', f.key)} className={chipCls(st === f.key)}>{f.label}</Link>
+          ))}
+          <Link href={buildFilter('hot', hot ? '' : '1')} className={chipCls(hot)} title="Təklifə 2+ dəfə baxıb, hələ qərar verməyən müştərilər">
+            <Icon name="flame" className="w-3.5 h-3.5" />
+            Yüksək maraq
+          </Link>
+        </div>
       </div>
 
       {/* Client list */}
@@ -270,44 +267,45 @@ export default async function ClientsPage({
             const travelersText = `${c.travelers.adults} böyük${c.travelers.children > 0 ? `, ${c.travelers.children} uşaq` : ''}`;
             const isNewForMe  = c.is_new_assignment && !isOwner;
             const fromOwner   = !isOwner && c.assigned_at && c.assigned_by && c.assigned_by !== user.id;
+            type Badge = { key: string; label: string; cls: string; icon?: 'flame' };
+            const badges: Badge[] = [
+              ...(isNewForMe ? [{ key: 'new', label: 'Yeni', cls: 'pill-strong' }] : []),
+              ...(isOwner && c.is_new_assignment ? [{ key: 'unopened', label: 'Açılmayıb', cls: 'pill-brand' }] : []),
+              ...(isHotClient ? [{ key: 'hot', label: 'Yüksək maraq', cls: 'pill-brand', icon: 'flame' as const }] : []),
+              ...c.tags.map(t => ({ key: `t-${t}`, label: `#${t}`, cls: 'pill-neutral hidden sm:inline-flex' })),
+            ].slice(0, 2);
             return (
               <li key={c.id} className={`flex items-center ${isNewForMe ? 'bg-brand-50/60' : ''}`}>
                 <Link
                   href={`/dashboard/clients/${c.id}`}
                   className="flex-1 min-w-0 flex items-center gap-3 sm:gap-4 pl-4 sm:pl-5 pr-2 py-3.5 hover:bg-slate-50/70 transition-colors group"
                 >
-                  <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 items-center justify-center font-semibold text-sm flex-shrink-0 hidden sm:flex">
+                  <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 items-center justify-center font-semibold text-sm flex-shrink-0 hidden sm:flex" aria-hidden>
                     {c.full_name.charAt(0).toUpperCase()}
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {isNewForMe && <span className="pill pill-strong">Yeni</span>}
-                      <span className="font-medium text-ink text-sm">{c.full_name}</span>
-                      {isOwner && hasTeam && (
-                        c.assigned_manager_id
-                          ? <span className="pill pill-neutral">Menecer: {c.assigned_manager_id === user.id ? 'Siz' : shortName(teamName[c.assigned_manager_id] ?? 'Menecer')}</span>
-                          : <span className="pill pill-neutral text-slate-400">Təyin olunmayıb</span>
-                      )}
-                      {isOwner && c.is_new_assignment && <span className="pill pill-brand">Açılmayıb</span>}
-                      {isHotClient && (
-                        <span className="pill pill-brand">
-                          <Icon name="flame" className="w-3 h-3" />
-                          Yüksək maraq
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-medium text-ink text-sm truncate">{c.full_name}</span>
+                      {/* at most two quiet badges */}
+                      {badges.map(b => (
+                        <span key={b.key} className={`pill flex-shrink-0 ${b.cls}`}>
+                          {b.icon && <Icon name={b.icon} className="w-3 h-3" />}
+                          {b.label}
                         </span>
-                      )}
-                      {c.tags.slice(0, 2).map(t => (
-                        <span key={t} className="pill pill-neutral hidden sm:inline-flex">#{t}</span>
                       ))}
                     </div>
-                    {fromOwner && (
-                      <p className="text-[11px] text-brand-700 mt-0.5">Rəhbər təyin etdi · {timeAgo(c.assigned_at!)}</p>
-                    )}
                     <div className="flex items-center gap-x-3 gap-y-0.5 mt-0.5 flex-wrap text-xs text-slate-500">
                       {c.phone && <span className="tabular-nums">{formatPhone(c.phone)}</span>}
                       <span>{travelersText}</span>
-                      <span>{sourceLabel(c.source)}</span>
-                      {c.interest && <span className="truncate max-w-[200px] sm:max-w-[260px]">{c.interest}</span>}
+                      <span className="hidden sm:inline">{sourceLabel(c.source)}</span>
+                      {isOwner && hasTeam && (
+                        <span className={`inline-flex items-center gap-1 ${c.assigned_manager_id ? '' : 'text-slate-400'}`}>
+                          <Icon name="user" className="w-3 h-3 text-slate-400" />
+                          {c.assigned_manager_id ? (teamName[c.assigned_manager_id] ?? 'Menecer') : 'Təyin olunmayıb'}
+                        </span>
+                      )}
+                      {fromOwner && <span className="text-brand-700">Rəhbər təyin etdi · {timeAgo(c.assigned_at!)}</span>}
                       <span className="sm:hidden">{offerCount} təklif</span>
                     </div>
                   </div>

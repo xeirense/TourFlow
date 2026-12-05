@@ -14,6 +14,7 @@ import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 import AssignClient from './clients/AssignClient';
 import { formatPhone } from '@/lib/phone';
+import { personLabel } from '@/lib/people';
 
 // ─── Row type from offers table ───────────────────────────────────────────────
 interface OfferRow {
@@ -71,11 +72,8 @@ function offerStatus(o: Pick<OfferRow, 'status' | 'customer_response' | 'views_c
   return 'waiting';
 }
 
-/** "Aysel Məmmədova" → "Aysel M." */
-function shortName(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length < 2 || name.includes('@')) return name;
-  return `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`;
+function pct(part: number, total: number): string | undefined {
+  return total ? `${Math.round((part / total) * 100)}%` : undefined;
 }
 
 export default async function DashboardPage({
@@ -145,39 +143,36 @@ async function ManagerDashboard({ me, siteUrl }: { me: CurrentUserRole; siteUrl:
 
       {/* ── New leads from the owner ─────────────────────────────────── */}
       <section className={`card ${newLeads.length ? 'border-brand-300 ring-1 ring-brand-100' : ''}`}>
-        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-ink flex items-center gap-2 min-w-0">
+        <div className="card-head">
+          <h2 className="card-title flex items-center gap-2">
             <Icon name="inbox" className="w-4 h-4 text-brand-600 flex-shrink-0" />
             <span className="truncate">
-              {newLeads.length ? `Sizə yeni müştəri təyin olunub (${newLeads.length})` : 'Yeni təyin olunmuş müştəri yoxdur'}
+              {newLeads.length ? `Yeni müştərilər (${newLeads.length})` : 'Yeni müştəri yoxdur'}
             </span>
           </h2>
           <Link href="/dashboard/clients" className="text-xs text-slate-500 hover:text-ink flex-shrink-0">Müştərilərim</Link>
         </div>
         {newLeads.length === 0 ? (
           <p className="px-4 sm:px-5 py-4 text-sm text-slate-500">
-            Rəhbər sizə müştəri təyin edəndə burada görünəcək, e-poçt (və Telegram qoşulubsa, mesaj) gələcək.
+            Rəhbər sizə müştəri təyin edəndə burada görünəcək və e-poçtla xəbər gələcək.
           </p>
         ) : (
           <ul className="divide-y divide-slate-100">
             {newLeads.map(l => (
               <li key={l.id} className="px-4 sm:px-5 py-3 flex items-center gap-3">
                 <Link href={`/dashboard/clients/${l.id}`} className="flex-1 min-w-0 group">
-                  <p className="text-sm font-medium text-ink group-hover:underline truncate flex items-center gap-2">
-                    <span className="pill pill-strong flex-shrink-0">Yeni</span>
-                    <span className="truncate">{l.full_name}</span>
-                  </p>
+                  <p className="text-sm font-medium text-ink group-hover:underline truncate">{l.full_name}</p>
                   <p className="text-xs text-slate-500 truncate mt-0.5">
                     <span className="tabular-nums">{formatPhone(l.phone)}</span>
                     {l.interest && <> · {l.interest}</>}
                     {l.source && <> · {SOURCE_LABELS[l.source]}</>}
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Rəhbər təyin etdi{l.assigned_at && <> · {timeAgo(l.assigned_at)}</>}
+                    {l.assigned_at && <span className="text-slate-400"> · {timeAgo(l.assigned_at)}</span>}
                   </p>
                 </Link>
                 <Link href={`/create?clientId=${encodeURIComponent(l.id)}`} className="btn btn-sm btn-primary flex-shrink-0">
-                  Təklif hazırla <span aria-hidden>→</span>
+                  <span className="hidden sm:inline">Təklif hazırla</span>
+                  <span className="sm:hidden">Təklif</span>
+                  <span aria-hidden>→</span>
                 </Link>
               </li>
             ))}
@@ -189,11 +184,7 @@ async function ManagerDashboard({ me, siteUrl }: { me: CurrentUserRole; siteUrl:
       <TodayReminders reminders={(remindersData ?? []) as unknown as Parameters<typeof TodayReminders>[0]['reminders']} />
 
       {/* ── My numbers ───────────────────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-3">
-        <Kpi label="Göndərilən" value={offers.length} />
-        <Kpi label="Baxılan"    value={viewed}   hint={offers.length ? `${Math.round((viewed / offers.length) * 100)}%` : undefined} />
-        <Kpi label="Otel seçən" value={selected} accent />
-      </div>
+      <KpiRow sent={offers.length} viewed={viewed} responded={offers.filter(o => o.customer_response).length} selected={selected} />
 
       <OffersList
         title="Son təkliflərim"
@@ -214,7 +205,8 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
   const team = await getTeam(me.userId);
   const allIds  = team.map(t => t.id);
   const hasTeam = team.length > 1;
-  const nameOf: Record<string, string> = Object.fromEntries(team.map(t => [t.id, t.isOwner ? 'Siz' : t.name]));
+  // Full names everywhere; "(Siz)" only for the signed-in owner
+  const nameOf: Record<string, string> = Object.fromEntries(team.map(t => [t.id, personLabel(t.name, t.id === me.userId)]));
 
   const mgr    = sp.m && allIds.includes(sp.m) ? sp.m : '';
   const status = (OFFER_STATUS.some(s => s.key === sp.s) ? sp.s : '') as OfferStatusKey;
@@ -261,7 +253,6 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
   const viewedCount    = allOffers.filter(o => (o.views_count ?? 0) > 0).length;
   const respondedCount = allOffers.filter(o => o.customer_response).length;
   const selectedCount  = allOffers.filter(o => o.status === 'selected').length;
-  const conversion     = allOffers.length ? Math.round((selectedCount / allOffers.length) * 100) : 0;
 
   const prof = profile;
   const onboarding: OnboardingStep[] = [
@@ -274,7 +265,7 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
 
   const assignTeam = team.map(t => ({
     id: t.id,
-    name: t.isOwner ? `${t.name} (siz)` : t.name,
+    name: nameOf[t.id],
     clients: load[t.id]?.clients ?? 0,
     unopened: load[t.id]?.unopened ?? 0,
   }));
@@ -287,34 +278,29 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
     const q = p.toString();
     return q ? `/dashboard?${q}` : '/dashboard';
   }
-  const chipCls = (active: boolean) =>
-    `inline-flex items-center h-8 px-3 rounded-full border text-xs font-medium whitespace-nowrap transition-colors ${active ? 'bg-ink text-white border-ink' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-ink'}`;
 
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <PageTitle
         title="Təkliflər"
         subtitle={hasTeam ? `${me.agencyName} · bütün komandanın işi` : 'Göndərdiyiniz təkliflər və müştərilərin reaksiyası'}
-        actions={hasTeam ? <AssignClient team={assignTeam} compact /> : undefined}
+        actions={hasTeam ? <AssignClient team={assignTeam} /> : undefined}
       />
 
       <Onboarding steps={onboarding} userId={me.userId} />
 
       {/* ── Team KPIs ────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi label="Göndərilib"   value={allOffers.length} />
-        <Kpi label="Baxılıb"      value={viewedCount}    hint={allOffers.length ? `${Math.round((viewedCount / allOffers.length) * 100)}%` : undefined} />
-        <Kpi label="Cavab verib"  value={respondedCount} />
-        <Kpi label="Otel seçib"   value={selectedCount}  hint={allOffers.length ? `${conversion}% dönüşüm` : undefined} accent />
-      </div>
+      <KpiRow sent={allOffers.length} viewed={viewedCount} responded={respondedCount} selected={selectedCount} />
 
       {/* ── Workload per manager ─────────────────────────────────────── */}
       {hasTeam && (
         <section className="card">
-          <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-ink">Komandanın yükü</h2>
-            <span className="text-xs text-slate-500">
-              {unassigned > 0 ? <Link href="/dashboard/clients?m=none" className="hover:text-ink">{unassigned} müştəri təyin olunmayıb</Link> : 'son 30 gün'}
+          <div className="card-head">
+            <h2 className="card-title">Komandanın yükü</h2>
+            <span className="text-xs text-slate-500 truncate">
+              {unassigned > 0
+                ? <Link href="/dashboard/clients?m=none" className="text-brand-700 hover:underline">{unassigned} müştəri təyin olunmayıb</Link>
+                : 'Sətrə basın — həmin menecerin təklifləri'}
             </span>
           </div>
           <div className="overflow-x-auto">
@@ -324,7 +310,7 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
                   <th className="font-medium px-4 sm:px-5 py-2">Menecer</th>
                   <th className="font-medium px-2 py-2 text-right">Müştəri</th>
                   <th className="font-medium px-2 py-2 text-right">Açılmayıb</th>
-                  <th className="font-medium px-2 py-2 text-right hidden sm:table-cell">Təklif (30 gün)</th>
+                  <th className="font-medium px-2 py-2 text-right hidden sm:table-cell">Təklif · 30 gün</th>
                   <th className="font-medium px-4 sm:px-5 py-2 text-right hidden sm:table-cell">Otel seçib</th>
                 </tr>
               </thead>
@@ -332,10 +318,10 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
                 {team.map(t => {
                   const l = load[t.id];
                   return (
-                    <tr key={t.id} className={mgr === t.id ? 'bg-slate-50' : ''}>
+                    <tr key={t.id} className={`hover:bg-slate-50/70 ${mgr === t.id ? 'bg-brand-50/60' : ''}`}>
                       <td className="px-4 sm:px-5 py-2.5">
-                        <Link href={filterHref('m', mgr === t.id ? '' : t.id)} className="text-ink hover:underline">
-                          {t.isOwner ? `${t.name} (siz)` : t.name}
+                        <Link href={filterHref('m', mgr === t.id ? '' : t.id)} className={`hover:underline ${mgr === t.id ? 'text-brand-700 font-medium' : 'text-ink'}`}>
+                          {nameOf[t.id]}
                         </Link>
                       </td>
                       <td className="px-2 py-2.5 text-right tabular-nums">
@@ -355,39 +341,26 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
 
       <TodayReminders reminders={(remindersData ?? []) as unknown as Parameters<typeof TodayReminders>[0]['reminders']} />
 
-      {/* ── Filters ──────────────────────────────────────────────────── */}
-      <div className="space-y-2">
-        {hasTeam && (
-          <form method="GET" className="flex items-center gap-2">
-            <select name="m" defaultValue={mgr} aria-label="Menecer" className="input h-9 text-sm flex-1 min-w-0 sm:flex-none sm:w-72">
-              <option value="">Bütün menecerlər ({team.length})</option>
-              {team.map(t => (
-                <option key={t.id} value={t.id}>
-                  {t.isOwner ? `${t.name} (siz)` : t.name} — {load[t.id]?.offers ?? 0} təklif
-                </option>
-              ))}
-            </select>
-            {status && <input type="hidden" name="s" value={status} />}
-            <button type="submit" className="btn btn-sm btn-secondary h-9">Göstər</button>
-          </form>
+      {/* ── One filter row: status chips; the manager comes from the table above ── */}
+      <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
+        {OFFER_STATUS.map(s => (
+          <Link key={s.key || 'all'} href={filterHref('s', s.key)} className={`chip ${status === s.key ? 'chip-active' : ''}`}>{s.label}</Link>
+        ))}
+        {mgr && (
+          <Link href={filterHref('m', '')} className="chip border-brand-200 bg-brand-50 text-brand-700 hover:text-brand-800" title="Menecer filtrini götür">
+            {nameOf[mgr]}
+            <Icon name="x" className="w-3.5 h-3.5" />
+          </Link>
         )}
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
-          {OFFER_STATUS.map(s => (
-            <Link key={s.key || 'all'} href={filterHref('s', s.key)} className={chipCls(status === s.key)}>{s.label}</Link>
-          ))}
-        </div>
       </div>
 
       <OffersList
-        title={mgr ? `${nameOf[mgr]} — təkliflər` : 'Son təkliflər'}
+        title="Son təkliflər"
         offers={offers}
         siteUrl={siteUrl}
         waNumber={(profile?.whatsapp ?? '').replace(/\D/g, '')}
         canAltOffer={canAltOffer}
-        senderOf={hasTeam ? (o => {
-          const id = o.created_by ?? o.agency_id;
-          return id === me.userId ? 'Siz' : nameOf[id] ? shortName(nameOf[id]) : null;
-        }) : undefined}
+        senderOf={hasTeam && !mgr ? (o => nameOf[o.created_by ?? o.agency_id] ?? null) : undefined}
         emptyText={status || mgr ? 'Bu filtrə uyğun təklif yoxdur' : undefined}
       />
     </main>
@@ -408,9 +381,9 @@ function OffersList({
 }) {
   return (
     <section className="card">
-      <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-ink truncate">{title}</h2>
-        <span className="text-xs text-slate-500">{offers.length}</span>
+      <div className="card-head">
+        <h2 className="card-title">{title}</h2>
+        <span className="text-xs text-slate-500 tabular-nums">{offers.length}</span>
       </div>
 
       {offers.length === 0 ? (
@@ -448,7 +421,6 @@ function OffersList({
                       <span className="text-slate-300">/</span>
                       <span className="text-sm text-slate-600">{offer.destination}</span>
                       {offer.parent_offer_id && <span className="pill pill-neutral">Alternativ</span>}
-                      {sender && <span className="pill pill-neutral">Menecer: {sender}</span>}
                     </div>
 
                     <div className="flex items-center gap-x-4 gap-y-1 mt-1.5 flex-wrap text-xs text-slate-500">
@@ -467,10 +439,16 @@ function OffersList({
                         </span>
                       )}
                       <span>{formatDate(offer.created_at)}</span>
+                      {sender && (
+                        <span className="inline-flex items-center gap-1 min-w-0">
+                          <Icon name="user" className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                          <span className="truncate max-w-[180px]">{sender}</span>
+                        </span>
+                      )}
                     </div>
 
                     {offer.customer_note && (
-                      <p className="mt-2 text-xs text-slate-600 border-l-2 border-brand-300 pl-2.5 max-w-lg">
+                      <p className="mt-2 text-xs text-slate-600 border-l-2 border-brand-300 pl-2.5 max-w-lg line-clamp-2">
                         <span className="text-slate-400">Müştərinin qeydi: </span>
                         {offer.customer_note}
                       </p>
@@ -481,7 +459,7 @@ function OffersList({
                     <StatusPill offer={offer} />
                     <p className="text-xs text-slate-500 mt-1">
                       {isExpired ? (
-                        <span className="text-red-600">Müddəti bitib</span>
+                        <span className="text-slate-400">Müddəti bitib</span>
                       ) : (
                         <>
                           {offer.last_viewed_at ? `Son baxış ${timeAgo(offer.last_viewed_at)}` : 'Hələ açılmayıb'}
@@ -518,6 +496,18 @@ function OffersList({
         </ul>
       )}
     </section>
+  );
+}
+
+// ─── The same 4 numbers for owner and manager ───────────────────────────────
+function KpiRow({ sent, viewed, responded, selected }: { sent: number; viewed: number; responded: number; selected: number }) {
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <Kpi label="Göndərilib"  value={sent} />
+      <Kpi label="Baxılıb"     value={viewed}    hint={pct(viewed, sent)} />
+      <Kpi label="Cavab verib" value={responded} hint={pct(responded, sent)} />
+      <Kpi label="Otel seçib"  value={selected}  hint={pct(selected, sent)} accent />
+    </div>
   );
 }
 

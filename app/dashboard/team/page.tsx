@@ -123,19 +123,19 @@ export default function TeamPage() {
         title="Komanda"
         subtitle={
           <>
-            {activeCount} aktiv
+            {activeCount} aktiv menecer
             {invitedCount > 0 && ` · ${invitedCount} dəvət gözləyir`}
-            {memberLimit !== null && ` · plan: siz + ${memberLimit - 1} menecer · ${Math.max(0, memberLimit - totalWithOwner)} boş yer`}
+            {memberLimit !== null && ` · ${Math.max(0, memberLimit - totalWithOwner)} boş yer`}
           </>
         }
       />
 
       {/* ── Invite new member ─────────────────────────────────────────────── */}
       <section className="card p-5">
-        <h2 className="text-sm font-semibold text-ink">Menecer dəvət et</h2>
+        <h2 className="card-title">Menecer dəvət et</h2>
         <p className="text-xs text-slate-500 mt-1 mb-4">
-          Menecer bu e-poçtla qeydiyyatdan keçəndə avtomatik komandanıza qoşulur. Qeydiyyat linki:{' '}
-          <span className="font-medium text-ink select-all">{process.env.NEXT_PUBLIC_SITE_URL ?? ''}/register?invite=1</span>
+          Dəvət məktubu e-poçta gedir; menecer şifrəsini təyin edib komandanıza qoşulur.
+          {memberLimit !== null && ` Planınızda: siz + ${memberLimit - 1} menecer.`}
         </p>
 
         {atLimit && (
@@ -208,8 +208,8 @@ export default function TeamPage() {
 
       {/* ── Members list ──────────────────────────────────────────────────── */}
       <section className="card">
-        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-ink">Komanda üzvləri</h2>
+        <div className="card-head">
+          <h2 className="card-title">Komanda üzvləri</h2>
           {!loading && <span className="text-xs text-slate-500">{members.length}</span>}
         </div>
 
@@ -228,7 +228,7 @@ export default function TeamPage() {
         ) : (
           <ul className="divide-y divide-slate-100">
             {members.map(m => (
-              <li key={m.id} className="px-5 py-3.5 flex items-center gap-3">
+              <li key={m.id} className="px-4 sm:px-5 py-3.5 flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-semibold text-sm flex items-center justify-center flex-shrink-0 uppercase">
                   {(m.display_name || m.invited_email).charAt(0)}
                 </div>
@@ -237,16 +237,14 @@ export default function TeamPage() {
                   <p className="text-sm text-ink truncate">{m.display_name || m.invited_email}</p>
                   <p className="text-xs text-slate-500 truncate">
                     {m.display_name ? `${m.invited_email} · ` : ''}
-                    {new Date(m.created_at).toLocaleDateString('az-AZ')} tarixindən
+                    {m.status === 'active'
+                      ? `${new Date(m.created_at).toLocaleDateString('az-AZ')} tarixindən`
+                      : <span className="text-brand-700">Dəvət gözləyir</span>}
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  {m.status === 'active'
-                    ? <span className="pill pill-brand">Aktiv</span>
-                    : (
-                      <>
-                        <span className="pill pill-neutral hidden sm:inline-flex">Dəvət gözləyir</span>
+                  {m.status !== 'active' && (
                         <button
                           onClick={() => handleResend(m.id, m.invited_email)}
                           disabled={resendingId === m.id}
@@ -256,9 +254,7 @@ export default function TeamPage() {
                           <Icon name="mail" className="w-3.5 h-3.5" />
                           <span className="hidden sm:inline">{resendingId === m.id ? 'Göndərilir…' : 'Yenidən göndər'}</span>
                         </button>
-                      </>
-                    )}
-                  <span className="pill pill-neutral hidden sm:inline-flex">{m.role === 'owner' ? 'Sahib' : 'Menecer'}</span>
+                  )}
                   <button
                     onClick={() => handleDelete(m.id, m.invited_email, m.member_user_id ?? null)}
                     disabled={deletingId === m.id}
@@ -282,13 +278,10 @@ export default function TeamPage() {
           Necə işləyir
         </p>
         <ul className="text-xs text-slate-600 space-y-1.5 pl-5 list-disc marker:text-slate-300">
-          <li>Menecerin adını və e-poçtunu əlavə edin — ona dəvət məktubu gedir</li>
-          <li>Menecer məktubdakı düymə ilə öz şifrəsini təyin edir və komandanıza avtomatik qoşulur</li>
-          <li>Məktub gəlməyibsə, “Spam” qovluğunu yoxlasın; “Yenidən göndər” ilə təkrar göndərə və ya qoşulma linkini özünüz göndərə bilərsiniz</li>
-          <li>Agentliyi qeydiyyatdan keçirən siz rəhbərsiniz: plan, komanda və Rəhbər paneli yalnız sizdə görünür</li>
-          <li>Menecerlərin göndərdiyi bütün təkliflər sizin paneldə görünür</li>
-          <li>Hər menecer yalnız öz təkliflərini və ona təyin olunan müştəriləri görür</li>
-          <li>Menecerin əlavə etdiyi müştəri də ümumi bazaya düşür; bir nömrəyə bir kart olur</li>
+          <li>Menecer məktubdakı düymə ilə şifrəsini təyin edir və komandanıza qoşulur. Məktub gəlməyibsə, “Spam” qovluğuna baxsın və ya “Yenidən göndər”i basın.</li>
+          <li>Plan, komanda və hesabatlar yalnız sizdə (rəhbərdə) görünür; komandanın bütün təklifləri sizin paneldədir.</li>
+          <li>Menecer yalnız öz təkliflərini və ona təyin olunan müştəriləri görür.</li>
+          <li>Bir telefon nömrəsinə bir müştəri kartı olur — kim əlavə etsə də, ümumi bazaya düşür.</li>
         </ul>
       </section>
     </main>

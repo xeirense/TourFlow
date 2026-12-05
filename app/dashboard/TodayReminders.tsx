@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Icon from '@/app/components/Icon';
 
@@ -17,22 +17,29 @@ interface Props {
   reminders: ReminderRow[];
 }
 
+/** Hot signals first: a chosen hotel, then a reply / price objection, then the rest. */
+function weight(kind: string): number {
+  if (kind.startsWith('price_high')) return 1;
+  if (kind.startsWith('offer_no_reply')) return 2;
+  if (kind.startsWith('offer_no_view')) return 3;
+  return 4;
+}
+
 export default function TodayReminders({ reminders }: Props) {
-  const [items, setItems]         = useState(reminders);
-  const [snoozedId, setSnoozedId] = useState<string | null>(null);
+  const [items, setItems] = useState(() => [...reminders].sort((a, b) => weight(a.kind) - weight(b.kind)));
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError]   = useState('');
 
-  async function markDone(id: string) {
-    await fetch(`/api/reminders/${id}/done`, { method: 'PATCH' });
-    setItems(prev => prev.filter(r => r.id !== id));
-  }
-
-  async function snooze(id: string) {
-    setSnoozedId(id);
+  async function act(id: string, path: 'done' | 'snooze') {
+    setBusyId(id); setError('');
     try {
-      await fetch(`/api/reminders/${id}/snooze`, { method: 'PATCH' });
+      const res = await fetch(`/api/reminders/${id}/${path}`, { method: 'PATCH' });
+      if (!res.ok) throw new Error();
       setItems(prev => prev.filter(r => r.id !== id));
+    } catch {
+      setError('Alınmadı. Bir az sonra yenidən cəhd edin.');
     } finally {
-      setSnoozedId(null);
+      setBusyId(null);
     }
   }
 
@@ -40,20 +47,20 @@ export default function TodayReminders({ reminders }: Props) {
 
   return (
     <section className="card">
-      <div className="flex items-center gap-2 px-5 py-3.5 border-b border-slate-100">
-        <Icon name="bell" className="w-4 h-4 text-brand-600" />
-        <h2 className="text-sm font-semibold text-ink">Bu gün</h2>
-        <span className="pill pill-brand">{items.length} xatırlatma</span>
+      <div className="card-head">
+        <h2 className="card-title flex items-center gap-2">
+          <Icon name="bell" className="w-4 h-4 text-brand-600" />
+          Bu gün
+        </h2>
+        <span className="text-xs text-slate-500 tabular-nums">{items.length}</span>
       </div>
+      {error && <p className="px-4 sm:px-5 pt-3 text-xs text-red-600">{error}</p>}
       <ul className="divide-y divide-slate-100">
         {items.map(r => {
           const phone  = r.clients?.phone?.replace(/\D/g, '');
-          const waHref = phone
-            ? `https://wa.me/${phone}?text=${encodeURIComponent(r.text)}`
-            : null;
-
+          const waHref = phone ? `https://wa.me/${phone}` : null;
           return (
-            <li key={r.id} className="flex items-center gap-3 px-5 py-3 flex-wrap sm:flex-nowrap">
+            <li key={r.id} className="flex items-center gap-3 px-4 sm:px-5 py-3">
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-ink leading-snug">{r.text}</p>
                 {r.clients && (
@@ -66,31 +73,62 @@ export default function TodayReminders({ reminders }: Props) {
                   </Link>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                {waHref && (
-                  <a href={waHref} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-secondary" title="WhatsApp-da yaz">
-                    <Icon name="message" className="w-3.5 h-3.5" />
-                    Yaz
-                  </a>
-                )}
-                <button
-                  onClick={() => snooze(r.id)}
-                  disabled={snoozedId === r.id}
-                  className="btn btn-sm btn-secondary"
-                  title="Sabaha sal"
-                >
-                  <Icon name="clock" className="w-3.5 h-3.5" />
-                  Sabah
-                </button>
-                <button onClick={() => markDone(r.id)} className="btn btn-sm btn-secondary" title="Tamamlandı">
-                  <Icon name="check" className="w-3.5 h-3.5" />
-                  Hazır
-                </button>
-              </div>
+              <button
+                onClick={() => act(r.id, 'done')}
+                disabled={busyId === r.id}
+                className="btn btn-sm btn-secondary flex-shrink-0"
+                title="Tamamlandı"
+              >
+                <Icon name="check" className="w-3.5 h-3.5" />
+                Hazır
+              </button>
+              <ReminderMenu waHref={waHref} onSnooze={() => act(r.id, 'snooze')} disabled={busyId === r.id} />
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+function ReminderMenu({ waHref, onSnooze, disabled }: { waHref: string | null; onSnooze: () => void; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const item = 'w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 rounded-md transition-colors';
+  return (
+    <div ref={ref} className="relative flex-shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-label="Digər əməliyyatlar"
+        aria-expanded={open}
+        disabled={disabled}
+        className="btn btn-sm btn-ghost w-8 px-0"
+      >
+        <Icon name="more" className="w-4 h-4" />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-9 z-30 w-48 bg-white border border-slate-200 rounded-lg shadow-lg p-1">
+          {waHref && (
+            <a href={waHref} target="_blank" rel="noopener noreferrer" className={item} onClick={() => setOpen(false)}>
+              <Icon name="message" className="w-4 h-4 text-slate-400" />
+              WhatsApp-da yaz
+            </a>
+          )}
+          <button type="button" className={item} onClick={() => { setOpen(false); onSnooze(); }}>
+            <Icon name="clock" className="w-4 h-4 text-slate-400" />
+            Sabaha keçir
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

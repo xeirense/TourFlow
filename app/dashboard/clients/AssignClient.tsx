@@ -92,9 +92,9 @@ export default function AssignClient({
 
   return (
     <>
-      <button type="button" onClick={() => { setDone(''); setOpen(true); }} className="btn btn-sm btn-primary">
-        <Icon name="plus" className="w-3.5 h-3.5" strokeWidth={2} />
-        {compact ? 'Müştəri təyin et' : 'Yeni müştəri təyin et'}
+      <button type="button" onClick={() => { setDone(''); setOpen(true); }} className={`btn ${compact ? 'btn-sm' : 'btn-md'} btn-primary`}>
+        <Icon name="plus" className="w-4 h-4" strokeWidth={2} />
+        Müştəri təyin et
       </button>
       {done && (
         <span className="text-xs text-slate-600 inline-flex items-center gap-1">

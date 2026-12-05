@@ -57,6 +57,19 @@
   .pill-strong  { @apply border-ink bg-ink text-white; }
   .pill-danger  { @apply border-red-200 bg-red-50 text-red-600; }
 
+  /* One filter row per list: compact status chips */
+  .chip {
+    @apply inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-xs font-medium whitespace-nowrap
+           transition-colors bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-ink;
+  }
+  .chip-active { @apply bg-ink text-white border-ink hover:text-white hover:border-ink; }
+
+  /* Card header: title left, one quiet action/count right */
+  .card-head {
+    @apply px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3;
+  }
+  .card-title { @apply text-sm font-semibold text-ink truncate; }
+
   .section-title {
     @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500;
   }
