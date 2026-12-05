@@ -127,6 +127,11 @@ export async function POST(request: NextRequest) {
       if (patchErr) {
         console.error('[POST /api/offers] patch update error:', patchErr.message);
       }
+      // An offer for a lead the owner handed over: it is no longer "Yeni"
+      if (patch.client_id) {
+        await supabase.from('clients').update({ is_new_assignment: false })
+          .eq('id', patch.client_id as string).eq('assigned_manager_id', user.id).eq('is_new_assignment', true);
+      }
 
       // ── Non-critical work: activity log + hotel tracking + counter ─────────
       // Runs after the response is sent — doesn't block the client

@@ -5,10 +5,12 @@ import { getEffectivePlan, getTrialDaysLeft, DEFAULT_PLAN_DATA, type ProfilePlan
 import { PageTitle } from '@/app/components/AppHeader';
 import PlanPicker from './PlanPicker';
 import { SUPPORT_WA } from '@/lib/contact';
+import { requireOwner } from '@/lib/role';
 
 export const metadata: Metadata = { title: 'Plan' };
 
 export default async function PlanPage() {
+  await requireOwner(); // the plan is the owner's business
   const { supabase, user } = await getAuth();
   if (!user) redirect('/login');
 

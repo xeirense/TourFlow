@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
+import { resolveAgency } from '@/lib/plan-server';
+import { getTeam } from '@/lib/role';
+import { notifyAssignment } from '@/lib/assign';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -43,7 +46,23 @@ export async function GET(_req: NextRequest, { params }: Params) {
       .eq('client_id', id)
       .order('due_at', { ascending: true });
 
-    return NextResponse.json({ client, offers: offers ?? [], activities: activities ?? [], reminders: reminders ?? [] });
+    // The assigned manager has now seen a lead the owner handed over
+    if (client.is_new_assignment && client.assigned_manager_id === user.id) {
+      await supabase.from('clients').update({ is_new_assignment: false }).eq('id', id);
+      client.is_new_assignment = false;
+    }
+
+    // Who is responsible; the owner also gets the team to reassign to
+    const { agencyId, isOwner } = await resolveAgency(user.id);
+    const team = await getTeam(agencyId);
+    const assignedName = team.find(t => t.id === client.assigned_manager_id)?.name ?? null;
+
+    return NextResponse.json({
+      client, offers: offers ?? [], activities: activities ?? [], reminders: reminders ?? [],
+      isOwner,
+      assignedName,
+      team: isOwner ? team.map(t => ({ id: t.id, name: t.isOwner ? `${t.name} (siz)` : t.name })) : [],
+    });
   } catch (err) {
     console.error('[GET /api/clients/[id]]', err);
     return NextResponse.json({ error: 'Serverdə xəta' }, { status: 500 });
@@ -78,7 +97,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     if (body.birthday              !== undefined) patch.birthday               = body.birthday  || null;
     if (body.notes                 !== undefined) patch.notes                  = body.notes     || null;
     if (body.tags                  !== undefined) patch.tags                   = body.tags;
-    if (body.source                !== undefined) patch.source                 = body.source;
+    if (body.source                !== undefined) patch.source                 = body.source || null;
     if (body.budgetMin             !== undefined) patch.budget_min             = body.budgetMin ?? null;
     if (body.budgetMax             !== undefined) patch.budget_max             = body.budgetMax ?? null;
     if (body.currency              !== undefined) patch.currency               = body.currency;
@@ -86,7 +105,11 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     if (body.preferredDestinations !== undefined) patch.preferred_destinations = body.preferredDestinations;
     if (body.preferredStars        !== undefined) patch.preferred_stars        = body.preferredStars ?? null;
     if (body.preferredMeal         !== undefined) patch.preferred_meal         = body.preferredMeal  ?? null;
-    if (body.assignedManagerId     !== undefined) patch.assigned_manager_id    = body.assignedManagerId ?? null;
+    if (body.interest              !== undefined) patch.interest               = body.interest?.trim() || null;
+    // Only the owner hands a client to another manager (the DB enforces it too)
+    const { isOwner } = await resolveAgency(user.id);
+    const reassignTo: string | null | undefined = isOwner ? body.assignedManagerId : undefined;
+    if (reassignTo !== undefined) patch.assigned_manager_id = reassignTo ?? null;
     if (body.doNotContact          !== undefined) patch.do_not_contact         = !!body.doNotContact;
 
     const { data, error } = await supabase.from('clients').update(patch).eq('id', id).select().single();
@@ -97,7 +120,14 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         { status: 409 },
       );
     }
+    if (error?.code === '42501') {
+      return NextResponse.json({ error: 'Bu menecer agentliyinizin komandasında deyil' }, { status: 400 });
+    }
     if (error) throw error;
+
+    if (reassignTo && reassignTo !== user.id) {
+      await notifyAssignment(supabase, { clientId: id, managerId: reassignTo, assignedBy: user.id });
+    }
     return NextResponse.json(data);
   } catch (err) {
     console.error('[PATCH /api/clients/[id]]', err);

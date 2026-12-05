@@ -222,6 +222,23 @@ function CreatePageContent() {
     setPassengers(parts.join(', '));
   }, [adults, children]);
 
+  // Prefill from a client card / "Təklif hazırla": /create?clientId=…&clientName=…
+  useEffect(() => {
+    const cid = searchParams.get('clientId');
+    const nm  = searchParams.get('clientName');
+    const ph  = searchParams.get('clientPhone');
+    const dst = searchParams.get('destination');
+    const ad  = parseInt(searchParams.get('adults') ?? '', 10);
+    const ch  = parseInt(searchParams.get('children') ?? '', 10);
+    if (nm)  setClientName(nm);
+    if (ph)  setClientPhone(ph);
+    if (cid) setSelectedClientId(cid);
+    if (dst) setDestination(dst);
+    if (ad > 0)  setAdults(ad);
+    if (ch >= 0 && !Number.isNaN(ch)) setChildren(ch);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Debounced duplicate phone check — skip if a client is already selected
   useEffect(() => {
     if (selectedClientId) { setDupClient(null); return; }

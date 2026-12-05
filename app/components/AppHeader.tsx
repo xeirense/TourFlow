@@ -24,6 +24,12 @@ const NAV: { href: string; label: string; icon: IconName; exact?: boolean }[] = 
   { href: '/dashboard/settings',  label: 'Parametrlər', icon: 'settings' },
 ];
 
+const MANAGER_NAV: typeof NAV = [
+  { href: '/dashboard',          label: 'Təkliflərim',  icon: 'file', exact: true },
+  { href: '/dashboard/clients',  label: 'Müştərilərim', icon: 'user' },
+  { href: '/dashboard/settings', label: 'Profilim',     icon: 'settings' },
+];
+
 export default function AppHeader(props: AppHeaderProps) {
   const pathname = usePathname();
   const router   = useRouter();
@@ -32,7 +38,8 @@ export default function AppHeader(props: AppHeaderProps) {
   // plan that includes it — managers and other plans never see it.
   const showPanel = props.isOwner && props.hasOwnerPanel;
   const panelActive = pathname.startsWith('/dashboard/rehber');
-  const base = props.isOwner ? NAV : NAV.filter(n => n.href !== '/dashboard/team');
+  // A manager works with their own offers and clients only
+  const base = props.isOwner ? NAV : MANAGER_NAV;
   const nav = props.isAdmin
     ? [...base, { href: '/admin/hotels', label: 'Admin', icon: 'tool' as IconName }]
     : base;

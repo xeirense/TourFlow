@@ -26,7 +26,7 @@ export interface AOffer {
 }
 
 export const SOURCE_NAMES: Record<string, string> = {
-  whatsapp: 'WhatsApp', instagram: 'Instagram', referral: 'Tövsiyə', 'walk-in': 'Ofisə gəlib', other: 'Digər', unknown: 'Qeyd olunmayıb',
+  whatsapp: 'WhatsApp', instagram: 'Instagram', call: 'Zəng', referral: 'Tövsiyə', 'walk-in': 'Ofisə gəlib', other: 'Digər', unknown: 'Bilinmir',
 };
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);

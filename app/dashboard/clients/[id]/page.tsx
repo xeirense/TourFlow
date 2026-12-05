@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ACTIVITY_LABELS, SOURCE_LABELS, type TFClient, type ClientActivity, type Reminder } from '@/lib/types';
+import { ACTIVITY_LABELS, SOURCE_LABELS, sourceLabel, type ClientSource, type TFClient, type ClientActivity, type Reminder } from '@/lib/types';
 import Icon from '@/app/components/Icon';
 import { formatPhone } from '@/lib/phone';
 import { PageTitle } from '@/app/components/AppHeader';
@@ -58,6 +58,14 @@ export default function ClientProfilePage() {
   const [doNotContact, setDoNotContact] = useState(false);
   const [meId,    setMeId]    = useState<string | null>(null);
   const [ownerId, setOwnerId] = useState<string | null>(null);
+  // Responsible manager; the owner can hand the client to someone else
+  const [isOwner,      setIsOwner]      = useState(false);
+  const [assignedName, setAssignedName] = useState<string | null>(null);
+  const [interest,     setInterest]     = useState<string | null>(null);
+  const [team,         setTeam]         = useState<{ id: string; name: string }[]>([]);
+  const [reassignTo,   setReassignTo]   = useState('');
+  const [savingAssign, setSavingAssign] = useState(false);
+  const [assignMsg,    setAssignMsg]    = useState('');
   const [noteErr, setNoteErr] = useState('');
   const noteRef = useRef<HTMLTextAreaElement | null>(null);
   async function toggleDoNotContact(val: boolean) {
@@ -76,7 +84,7 @@ export default function ClientProfilePage() {
   const [prefBudgetMin,  setPrefBudgetMin]  = useState('');
   const [prefBudgetMax,  setPrefBudgetMax]  = useState('');
   const [prefTags,       setPrefTags]       = useState('');
-  const [prefSource,     setPrefSource]     = useState<TFClient['source']>('whatsapp');
+  const [prefSource,     setPrefSource]     = useState<ClientSource | ''>('');
   const [savingPrefs,    setSavingPrefs]    = useState(false);
 
   const load = useCallback(async () => {
@@ -105,11 +113,16 @@ export default function ClientProfilePage() {
         preferredDestinations: c.preferred_destinations ?? [],
         preferredStars:       c.preferred_stars,
         preferredMeal:        c.preferred_meal,
-        source:               c.source ?? 'whatsapp',
+        source:               c.source ?? null,
         createdAt:            c.created_at,
       };
       setClient(mapped);
       setOwnerId(c.agency_owner_id ?? null);
+      setIsOwner(!!data.isOwner);
+      setAssignedName(data.assignedName ?? null);
+      setInterest(c.interest ?? null);
+      setTeam(data.team ?? []);
+      setReassignTo(c.assigned_manager_id ?? '');
       setDoNotContact(c.do_not_contact ?? false);
       setOffers(data.offers ?? []);
       setReminders((data.reminders ?? []).map((r: Record<string, unknown>) => ({
@@ -138,7 +151,7 @@ export default function ClientProfilePage() {
       setPrefBudgetMin(c.budget_min ?? '');
       setPrefBudgetMax(c.budget_max ?? '');
       setPrefTags((c.tags ?? []).join(', '));
-      setPrefSource(c.source ?? 'whatsapp');
+      setPrefSource(c.source ?? '');
     } catch {
       setError('Yüklənə bilmədi');
     } finally {
@@ -216,7 +229,7 @@ export default function ClientProfilePage() {
         budgetMin:             prefBudgetMin ? parseFloat(prefBudgetMin) : null,
         budgetMax:             prefBudgetMax ? parseFloat(prefBudgetMax) : null,
         tags:                  prefTags.split(',').map(s => s.trim()).filter(Boolean),
-        source:                prefSource,
+        source:                prefSource || null,
       }),
     });
     setSavingPrefs(false);
@@ -269,14 +282,31 @@ export default function ClientProfilePage() {
       .map(a => ({ kind: 'activity' as const, data: a, date: a.createdAt })),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  const newOfferHref = `/create?clientName=${encodeURIComponent(client.fullName)}&clientPhone=${encodeURIComponent(client.phone)}&adults=${travelers.adults}&children=${travelers.children}`;
+  const newOfferHref = `/create?clientId=${encodeURIComponent(client.id)}&clientName=${encodeURIComponent(client.fullName)}&clientPhone=${encodeURIComponent(client.phone)}&adults=${travelers.adults}&children=${travelers.children}${interest ? `&destination=${encodeURIComponent(interest)}` : ''}`;
+
+  async function saveAssignment() {
+    if (!reassignTo || reassignTo === client?.assignedManagerId) return;
+    setSavingAssign(true);
+    setAssignMsg('');
+    const res = await fetch(`/api/clients/${id}`, {
+      method:  'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ assignedManagerId: reassignTo }),
+    });
+    setSavingAssign(false);
+    if (res.ok) { setAssignMsg('Menecer dəyişdi'); load(); }
+    else {
+      const j = await res.json().catch(() => ({}));
+      setAssignMsg(j.error ?? 'Alınmadı');
+    }
+  }
 
   return (
     <div>
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
         <PageTitle
           title={client.fullName}
-          subtitle={`${SOURCE_LABELS[client.source]} · ${travelersText}`}
+          subtitle={`${sourceLabel(client.source)} · ${travelersText}`}
           back={{ href: '/dashboard/clients', label: 'Müştərilər' }}
           actions={
             <>
@@ -325,8 +355,18 @@ export default function ClientProfilePage() {
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 mt-5 pt-4 border-t border-slate-100 text-xs">
                 <div>
                   <dt className="text-slate-500">Müraciət kanalı</dt>
-                  <dd className="text-ink mt-0.5">{SOURCE_LABELS[client.source]}</dd>
+                  <dd className="text-ink mt-0.5">{sourceLabel(client.source)}</dd>
                 </div>
+                <div>
+                  <dt className="text-slate-500">Məsul menecer</dt>
+                  <dd className="text-ink mt-0.5">{assignedName ?? 'Təyin olunmayıb'}</dd>
+                </div>
+                {interest && (
+                  <div className="col-span-2">
+                    <dt className="text-slate-500">Maraq</dt>
+                    <dd className="text-ink mt-0.5">{interest}</dd>
+                  </div>
+                )}
                 <div>
                   <dt className="text-slate-500">Səyahətçilər</dt>
                   <dd className="text-ink mt-0.5">{travelersText}</dd>
@@ -361,6 +401,28 @@ export default function ClientProfilePage() {
                 <div className="mt-4 pt-4 border-t border-slate-100">
                   <p className="text-xs text-slate-500">Qısa məlumat</p>
                   <p className="text-xs text-slate-700 mt-0.5 leading-relaxed">{client.notes}</p>
+                </div>
+              )}
+
+              {/* Owner: hand the client to another manager */}
+              {isOwner && team.length > 1 && (
+                <div className="mt-4 pt-4 border-t border-slate-100">
+                  <label className="text-xs font-medium text-ink" htmlFor="reassign">Meneceri dəyiş</label>
+                  <div className="flex gap-2 mt-1.5">
+                    <select id="reassign" value={reassignTo} onChange={e => setReassignTo(e.target.value)} className={`${inputCls} flex-1 min-w-0`}>
+                      {!client.assignedManagerId && <option value="">Təyin olunmayıb</option>}
+                      {team.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={saveAssignment}
+                      disabled={savingAssign || !reassignTo || reassignTo === client.assignedManagerId}
+                      className="btn btn-sm btn-primary flex-shrink-0"
+                    >
+                      {savingAssign ? '…' : 'Təyin et'}
+                    </button>
+                  </div>
+                  {assignMsg && <p className="text-xs text-slate-500 mt-1.5">{assignMsg}</p>}
                 </div>
               )}
 
@@ -540,6 +602,11 @@ export default function ClientProfilePage() {
                             <p className="text-xs text-slate-500">
                               {ACTIVITY_LABELS[item.data.type]} · {timeAgo(item.date)}
                             </p>
+                            {item.data.type === 'assigned' && (item.data.payload as { manager_name?: string })?.manager_name && (
+                              <p className="text-sm text-slate-700 mt-0.5">
+                                {(item.data.payload as { by_name?: string }).by_name ?? 'Rəhbər'} → {(item.data.payload as { manager_name: string }).manager_name}
+                              </p>
+                            )}
                             {(item.data.payload as { text?: string })?.text && (
                               <p className="text-sm text-slate-700 mt-0.5">
                                 {(item.data.payload as { text: string }).text}
@@ -606,8 +673,9 @@ export default function ClientProfilePage() {
             <h2 className="font-semibold text-ink">Üstünlükləri redaktə et</h2>
             <div>
               <label className="label">Müraciət kanalı</label>
-              <select value={prefSource} onChange={e => setPrefSource(e.target.value as TFClient['source'])} className={inputCls}>
-                {(Object.keys(SOURCE_LABELS) as TFClient['source'][]).map(k => (
+              <select value={prefSource} onChange={e => setPrefSource(e.target.value as ClientSource | '')} className={inputCls}>
+                <option value="">Bilinmir</option>
+                {(Object.keys(SOURCE_LABELS) as ClientSource[]).map(k => (
                   <option key={k} value={k}>{SOURCE_LABELS[k]}</option>
                 ))}
               </select>

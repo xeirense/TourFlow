@@ -10,6 +10,8 @@ import TodayReminders from './TodayReminders';
 import Onboarding, { type OnboardingStep } from './Onboarding';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
+import AssignClient from './clients/AssignClient';
+import { formatPhone } from '@/lib/phone';
 
 // ─── Row type from offers table ───────────────────────────────────────────────
 interface OfferRow {
@@ -58,7 +60,12 @@ function timeAgo(iso: string): string {
   return formatDate(iso);
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string>>;
+}) {
+  const sp = await searchParams;
   const { supabase, user } = await getAuth();
   if (!user) redirect('/login');
 
@@ -106,12 +113,15 @@ export default async function DashboardPage() {
     if (m.member_user_id) senderName[m.member_user_id] = m.display_name?.trim() || m.invited_email;
   }
   const showSender = memberIds.length > 0;
+  // Owner: show one manager's offers (?m=<id>)
+  const mgr = showSender && sp.m && allIds.includes(sp.m) ? sp.m : '';
+  const offerIds = mgr ? [mgr] : allIds;
 
   const [{ data: offersData }, { data: todayRemindersData }] = await Promise.all([
     supabase
       .from('offers')
       .select('id, client_name, destination, date_range, nights, hotels, created_at, views_count, selected_hotel, status, customer_response, expires_at, last_viewed_at, parent_offer_id, customer_note, created_by, agency_id, client_phone')
-      .in('agency_id', allIds)
+      .in('agency_id', offerIds)
       .order('created_at', { ascending: false })
       .limit(100),
     supabase
@@ -125,6 +135,27 @@ export default async function DashboardPage() {
   ]);
 
   const offers: OfferRow[] = (offersData ?? []) as OfferRow[];
+
+  // Manager: leads the owner has just handed over
+  const isMember = !!membershipResult.data;
+  const { data: newLeadsData } = isMember
+    ? await supabase
+        .from('clients')
+        .select('id, full_name, phone, interest, travelers, assigned_at')
+        .eq('assigned_manager_id', user.id)
+        .eq('is_new_assignment', true)
+        .order('assigned_at', { ascending: false })
+        .limit(10)
+    : { data: [] };
+  const newLeads = (newLeadsData ?? []) as {
+    id: string; full_name: string; phone: string; interest: string | null;
+    travelers: { adults: number; children: number } | null; assigned_at: string | null;
+  }[];
+  const ownerTeam = [
+    { id: user.id, name: 'Siz (rəhbər)' },
+    ...teamMembers.filter(m => m.member_user_id && m.status === 'active')
+      .map(m => ({ id: m.member_user_id as string, name: m.display_name?.trim() || m.invited_email })),
+  ];
 
   const viewedCount    = offers.filter(o => (o.views_count ?? 0) > 0).length;
   const respondedCount = offers.filter(o => o.customer_response).length;
@@ -151,12 +182,24 @@ export default async function DashboardPage() {
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <PageTitle
-        title="Təkliflər"
+        title={isTeamMember ? 'Təkliflərim' : 'Təkliflər'}
         subtitle={isTeamMember
           ? 'Sizin göndərdiyiniz təkliflər və müştərilərin reaksiyası'
           : showSender
           ? 'Komandanın bütün təklifləri və müştərilərin reaksiyası'
           : 'Göndərdiyiniz təkliflər və müştərilərin reaksiyası'}
+        actions={!isTeamMember && showSender ? (
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            <form method="GET" className="flex items-center gap-2">
+              <select name="m" defaultValue={mgr} aria-label="Menecer" className="input h-8 text-xs w-auto pr-8 max-w-[160px] sm:max-w-none">
+                <option value="">Bütün menecerlər</option>
+                {ownerTeam.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+              <button type="submit" className="btn btn-sm btn-secondary">Göstər</button>
+            </form>
+            <AssignClient team={ownerTeam} compact />
+          </div>
+        ) : undefined}
       />
 
       {!isTeamMember && <Onboarding steps={onboarding} userId={user.id} />}
@@ -168,6 +211,38 @@ export default async function DashboardPage() {
         <Kpi label="Rəy bildirib" value={respondedCount} />
         <Kpi label="Otel seçib"   value={selectedCount}  hint={offers.length ? `${conversion}% dönüşüm` : undefined} accent />
       </div>
+
+      {/* ── Manager: newly assigned leads ────────────────────────────── */}
+      {newLeads.length > 0 && (
+        <section className="card border-brand-200">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+              <span className="pill pill-strong">Yeni</span>
+              Sizə təyin olunan müştərilər
+            </h2>
+            <span className="text-xs text-slate-500">{newLeads.length}</span>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {newLeads.map(l => {
+              const t = l.travelers ?? { adults: 2, children: 0 };
+              const href = `/create?clientId=${encodeURIComponent(l.id)}&clientName=${encodeURIComponent(l.full_name)}&clientPhone=${encodeURIComponent(l.phone)}&adults=${t.adults}&children=${t.children}${l.interest ? `&destination=${encodeURIComponent(l.interest)}` : ''}`;
+              return (
+                <li key={l.id} className="px-4 sm:px-5 py-3 flex items-center gap-3">
+                  <Link href={`/dashboard/clients/${l.id}`} className="flex-1 min-w-0 group">
+                    <p className="text-sm font-medium text-ink group-hover:underline truncate">{l.full_name}</p>
+                    <p className="text-xs text-slate-500 truncate">
+                      <span className="tabular-nums">{formatPhone(l.phone)}</span>
+                      {l.interest && <> · {l.interest}</>}
+                      {l.assigned_at && <> · {timeAgo(l.assigned_at)}</>}
+                    </p>
+                  </Link>
+                  <Link href={href} className="btn btn-sm btn-primary flex-shrink-0">Təklif hazırla</Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* ── Today's reminders ────────────────────────────────────────── */}
       <TodayReminders reminders={(todayRemindersData ?? []) as unknown as Parameters<typeof TodayReminders>[0]['reminders']} />

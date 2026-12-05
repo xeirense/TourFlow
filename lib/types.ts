@@ -103,16 +103,22 @@ export type OfferInput = Omit<Offer, 'id' | 'createdAt' | 'viewsCount' | 'select
 
 // ─── CRM types ────────────────────────────────────────────────────────────────
 
-export type ClientSource = 'whatsapp' | 'instagram' | 'referral' | 'walk-in' | 'other';
-export type ActivityType = 'offer_sent' | 'viewed' | 'responded' | 'selected' | 'note' | 'call' | 'paid' | 'trip_done' | 'document';
+export type ClientSource = 'whatsapp' | 'instagram' | 'call' | 'referral' | 'walk-in' | 'other';
+export type ActivityType = 'offer_sent' | 'viewed' | 'responded' | 'selected' | 'note' | 'call' | 'paid' | 'trip_done' | 'document' | 'assigned';
 
 export const SOURCE_LABELS: Record<ClientSource, string> = {
   whatsapp:  'WhatsApp',
   instagram: 'Instagram',
+  call:      'Zəng edib',
   referral:  'Tövsiyə ilə',
   'walk-in': 'Ofisə gəlib',
   other:     'Digər kanal',
 };
+
+/** Label for a client's source; NULL means nobody knew it ("Bilinmir"). */
+export function sourceLabel(source: ClientSource | null | undefined): string {
+  return source ? SOURCE_LABELS[source] : 'Bilinmir';
+}
 
 export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   offer_sent: 'Təklif göndərildi',
@@ -124,6 +130,7 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   paid:       'Ödədi',
   trip_done:  'Səfər tamamlandı',
   document:   'Sənəd hazırlandı',
+  assigned:   'Menecerə təyin edildi',
 };
 
 export interface TFClient {
@@ -143,7 +150,7 @@ export interface TFClient {
   preferredDestinations: string[];
   preferredStars: number | null;
   preferredMeal: MealType | null;
-  source: ClientSource;
+  source: ClientSource | null;
   createdAt: string;
   // Joined fields (optional)
   lastActivityAt?: string | null;
