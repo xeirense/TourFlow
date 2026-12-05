@@ -15,6 +15,7 @@ import { PageTitle } from '@/app/components/AppHeader';
 import AssignClient from './clients/AssignClient';
 import { formatPhone } from '@/lib/phone';
 import { personLabel } from '@/lib/people';
+import FilterSelect from '@/app/components/FilterSelect';
 
 // ─── Row type from offers table ───────────────────────────────────────────────
 interface OfferRow {
@@ -57,19 +58,39 @@ function timeAgo(iso: string): string {
 }
 
 // Offer status filter (owner): one signal per offer, same order as the pill
-type OfferStatusKey = '' | 'waiting' | 'viewed' | 'responded' | 'selected';
+type OfferStatusKey = '' | 'contact' | 'waiting' | 'viewed' | 'responded' | 'selected';
 const OFFER_STATUS: { key: OfferStatusKey; label: string }[] = [
   { key: '',          label: 'Hamısı' },
+  { key: 'contact',   label: 'Əlaqə gözləyir' },
   { key: 'waiting',   label: 'Açılmayıb' },
   { key: 'viewed',    label: 'Baxılıb' },
   { key: 'responded', label: 'Cavab verib' },
   { key: 'selected',  label: 'Otel seçib' },
 ];
-function offerStatus(o: Pick<OfferRow, 'status' | 'customer_response' | 'views_count'>): Exclude<OfferStatusKey, ''> {
+function offerStatus(o: Pick<OfferRow, 'status' | 'customer_response' | 'views_count'>): Exclude<OfferStatusKey, '' | 'contact'> {
   if (o.status === 'selected') return 'selected';
   if (o.customer_response)     return 'responded';
   if ((o.views_count ?? 0) > 0) return 'viewed';
   return 'waiting';
+}
+
+// Needs a call or message now: the client chose a hotel, or looked at the offer
+// and said nothing. Only recent activity on offers that are still valid.
+const CONTACT_WINDOW_MS = 7 * 86_400_000;
+type ContactReason = 'selected' | 'silent';
+function contactReason(o: OfferRow): ContactReason | null {
+  if (o.expires_at && new Date(o.expires_at) < new Date()) return null;
+  if (!o.last_viewed_at || Date.now() - new Date(o.last_viewed_at).getTime() > CONTACT_WINDOW_MS) return null;
+  if (o.status === 'selected') return 'selected';
+  if ((o.views_count ?? 0) > 0 && !o.customer_response) return 'silent';
+  return null;
+}
+function needsContact(offers: OfferRow[]): OfferRow[] {
+  return offers
+    .filter(o => contactReason(o))
+    .sort((a, b) =>
+      (contactReason(a) === 'selected' ? 0 : 1) - (contactReason(b) === 'selected' ? 0 : 1)
+      || new Date(b.last_viewed_at!).getTime() - new Date(a.last_viewed_at!).getTime());
 }
 
 function pct(part: number, total: number): string | undefined {
@@ -180,11 +201,13 @@ async function ManagerDashboard({ me, siteUrl }: { me: CurrentUserRole; siteUrl:
         )}
       </section>
 
-      {/* ── Today ────────────────────────────────────────────────────── */}
-      <TodayReminders reminders={(remindersData ?? []) as unknown as Parameters<typeof TodayReminders>[0]['reminders']} />
-
       {/* ── My numbers ───────────────────────────────────────────────── */}
       <KpiRow sent={offers.length} viewed={viewed} responded={offers.filter(o => o.customer_response).length} selected={selected} />
+
+      <ContactNow offers={needsContact(offers)} />
+
+      {/* ── Today ────────────────────────────────────────────────────── */}
+      <TodayReminders reminders={(remindersData ?? []) as unknown as Parameters<typeof TodayReminders>[0]['reminders']} />
 
       <OffersList
         title="Son təkliflərim"
@@ -210,11 +233,10 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
 
   const mgr    = sp.m && allIds.includes(sp.m) ? sp.m : '';
   const status = (OFFER_STATUS.some(s => s.key === sp.s) ? sp.s : '') as OfferStatusKey;
-  const since  = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
   const [
     { data: profile }, { data: offersData }, { data: remindersData },
-    { data: clientLoad }, { data: offerLoad }, { count: memberCount }, canAltOffer,
+    { data: clientLoad }, { count: memberCount }, canAltOffer,
   ] = await Promise.all([
     supabase.from('agency_profiles').select('whatsapp, agency_logo, agency_name, telegram_chat_id').eq('id', me.userId)
       .maybeSingle<{ whatsapp: string | null; agency_logo: string | null; agency_name: string | null; telegram_chat_id: number | null }>(),
@@ -223,31 +245,26 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
     supabase.from('reminders').select('id, text, kind, due_at, client_id, clients(full_name, phone)')
       .eq('manager_id', me.userId).lte('due_at', new Date().toISOString()).is('done_at', null)
       .order('due_at', { ascending: true }).limit(10),
-    // Workload: who holds how many cards, how many not opened yet
+    // For the assign dialog: who holds how many cards, how many not opened yet
     hasTeam
       ? supabase.from('clients').select('assigned_manager_id, is_new_assignment').eq('agency_owner_id', me.userId).limit(5000)
-      : Promise.resolve({ data: [] }),
-    hasTeam
-      ? supabase.from('offers').select('agency_id, status').in('agency_id', allIds).gte('created_at', since).limit(5000)
       : Promise.resolve({ data: [] }),
     supabase.from('agency_members').select('id', { count: 'exact', head: true }).eq('owner_id', me.userId),
     agencyHasFeature(me.userId, 'alternativeOffer'),
   ]);
 
   const allOffers = (offersData ?? []) as OfferRow[];
-  const offers    = status ? allOffers.filter(o => offerStatus(o) === status) : allOffers;
+  const contact   = needsContact(allOffers);
+  const offers    = status === 'contact' ? contact
+                  : status ? allOffers.filter(o => offerStatus(o) === status) : allOffers;
 
-  const load: Record<string, { clients: number; unopened: number; offers: number; selected: number }> = {};
-  for (const t of team) load[t.id] = { clients: 0, unopened: 0, offers: 0, selected: 0 };
+  const load: Record<string, { clients: number; unopened: number }> = {};
+  for (const t of team) load[t.id] = { clients: 0, unopened: 0 };
   let unassigned = 0;
   for (const c of (clientLoad ?? []) as { assigned_manager_id: string | null; is_new_assignment: boolean }[]) {
     if (!c.assigned_manager_id) { unassigned++; continue; }
     const l = load[c.assigned_manager_id]; if (!l) continue;
     l.clients++; if (c.is_new_assignment) l.unopened++;
-  }
-  for (const o of (offerLoad ?? []) as { agency_id: string; status: string | null }[]) {
-    const l = load[o.agency_id]; if (!l) continue;
-    l.offers++; if (o.status === 'selected') l.selected++;
   }
 
   const viewedCount    = allOffers.filter(o => (o.views_count ?? 0) > 0).length;
@@ -284,7 +301,16 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
       <PageTitle
         title="Təkliflər"
         subtitle={hasTeam ? `${me.agencyName} · bütün komandanın işi` : 'Göndərdiyiniz təkliflər və müştərilərin reaksiyası'}
-        actions={hasTeam ? <AssignClient team={assignTeam} /> : undefined}
+        actions={hasTeam ? (
+          <div className="flex items-center gap-3">
+            {unassigned > 0 && (
+              <Link href="/dashboard/clients?m=none" className="text-xs text-brand-700 hover:underline whitespace-nowrap">
+                {unassigned} təyin olunmayıb
+              </Link>
+            )}
+            <AssignClient team={assignTeam} />
+          </div>
+        ) : undefined}
       />
 
       <Onboarding steps={onboarding} userId={me.userId} />
@@ -292,65 +318,28 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
       {/* ── Team KPIs ────────────────────────────────────────────────── */}
       <KpiRow sent={allOffers.length} viewed={viewedCount} responded={respondedCount} selected={selectedCount} />
 
-      {/* ── Workload per manager ─────────────────────────────────────── */}
-      {hasTeam && (
-        <section className="card">
-          <div className="card-head">
-            <h2 className="card-title">Komandanın yükü</h2>
-            {unassigned > 0
-              ? <Link href="/dashboard/clients?m=none" className="text-xs text-brand-700 hover:underline flex-shrink-0">{unassigned} təyin olunmayıb</Link>
-              : <span className="text-xs text-slate-500 truncate hidden sm:block">Ada basın — həmin menecerin təklifləri</span>}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
-                  <th className="font-medium pl-4 pr-2 sm:px-5 py-2">Menecer</th>
-                  <th className="font-medium px-2 py-2 text-right"><span className="sm:hidden">Müştəri</span><span className="hidden sm:inline">Aktiv müştəri</span></th>
-                  <th className="font-medium px-2 py-2 text-right whitespace-nowrap"><span className="sm:hidden">Təklif</span><span className="hidden sm:inline">Təklif · 30 gün</span></th>
-                  <th className="font-medium pl-2 pr-4 sm:px-5 py-2 text-right"><span className="sm:hidden">Otel</span><span className="hidden sm:inline">Otel seçib</span></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {team.map(t => {
-                  const l = load[t.id];
-                  const dash = <span className="text-slate-300">—</span>;
-                  return (
-                    <tr key={t.id} className={`hover:bg-slate-50/70 ${mgr === t.id ? 'bg-brand-50/60' : ''}`}>
-                      <td className="pl-4 pr-2 sm:px-5 py-2.5">
-                        <Link href={filterHref('m', mgr === t.id ? '' : t.id)} className={`hover:underline ${mgr === t.id ? 'text-brand-700 font-medium' : 'text-ink'}`}>
-                          {nameOf[t.id]}
-                        </Link>
-                      </td>
-                      <td className="px-2 py-2.5 text-right tabular-nums whitespace-nowrap">
-                        {l.clients
-                          ? <Link href={`/dashboard/clients?m=${t.id}`} className="hover:underline">{l.clients}</Link>
-                          : dash}
-                        {l.unopened > 0 && <span className="block sm:inline sm:ml-1.5 text-[11px] text-brand-700" title="Hələ açılmayıb">+{l.unopened} yeni</span>}
-                      </td>
-                      <td className="px-2 py-2.5 text-right tabular-nums">{l.offers || dash}</td>
-                      <td className="pl-2 pr-4 sm:px-5 py-2.5 text-right tabular-nums">{l.selected ? <span className="font-medium">{l.selected}</span> : dash}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      <ContactNow offers={contact} moreHref={contact.length > CONTACT_SHOWN ? filterHref('s', 'contact') : undefined} sender={hasTeam ? (o => nameOf[o.created_by ?? o.agency_id] ?? null) : undefined} />
 
       <TodayReminders reminders={(remindersData ?? []) as unknown as Parameters<typeof TodayReminders>[0]['reminders']} />
 
-      {/* ── One filter row: status chips; the manager comes from the table above ── */}
-      <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
-        {OFFER_STATUS.map(s => (
-          <Link key={s.key || 'all'} href={filterHref('s', s.key)} className={`chip ${status === s.key ? 'chip-active' : ''}`}>{s.label}</Link>
-        ))}
-        {mgr && (
-          <Link href={filterHref('m', '')} className="chip border-brand-200 bg-brand-50 text-brand-700 hover:text-brand-800" title="Menecer filtrini götür">
-            {nameOf[mgr]}
-            <Icon name="x" className="w-3.5 h-3.5" />
-          </Link>
+      {/* ── One filter row: status chips + manager ─────────────────────── */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap flex-1">
+          {OFFER_STATUS.map(s => (
+            <Link key={s.key || 'all'} href={filterHref('s', s.key)} className={`chip ${status === s.key ? 'chip-active' : ''}`}>
+              {s.label}
+              {s.key === 'contact' && contact.length > 0 && <span className="tabular-nums opacity-70">{contact.length}</span>}
+            </Link>
+          ))}
+        </div>
+        {hasTeam && (
+          <form action="/dashboard" method="get" className="sm:w-52 flex-shrink-0">
+            {status && <input type="hidden" name="s" value={status} />}
+            <FilterSelect name="m" defaultValue={mgr} label="Menecer" className="w-full">
+              <option value="">Bütün menecerlər</option>
+              {team.map(t => <option key={t.id} value={t.id}>{nameOf[t.id]}</option>)}
+            </FilterSelect>
+          </form>
         )}
       </div>
 
@@ -361,7 +350,7 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
         waNumber={(profile?.whatsapp ?? '').replace(/\D/g, '')}
         canAltOffer={canAltOffer}
         senderOf={hasTeam && !mgr ? (o => nameOf[o.created_by ?? o.agency_id] ?? null) : undefined}
-        emptyText={status || mgr ? 'Bu filtrə uyğun təklif yoxdur' : undefined}
+        emptyText={status === 'contact' ? 'Hazırda əlaqə gözləyən müştəri yoxdur' : status || mgr ? 'Bu filtrə uyğun təklif yoxdur' : undefined}
       />
     </main>
   );
@@ -494,6 +483,65 @@ function OffersList({
             );
           })}
         </ul>
+      )}
+    </section>
+  );
+}
+
+// ─── Clients to contact now (both views) ─────────────────────────────────────
+const CONTACT_SHOWN = 5;
+function ContactNow({ offers, moreHref, sender }: {
+  offers: OfferRow[];
+  moreHref?: string;
+  sender?: (o: OfferRow) => string | null;
+}) {
+  if (offers.length === 0) return null;
+  return (
+    <section className="card border-brand-200">
+      <div className="card-head">
+        <h2 className="card-title flex items-center gap-2">
+          <Icon name="phone" className="w-4 h-4 text-brand-600" />
+          İndi əlaqə saxlayın
+        </h2>
+        <span className="text-xs text-slate-500 tabular-nums">{offers.length}</span>
+      </div>
+      <ul className="divide-y divide-slate-100">
+        {offers.slice(0, CONTACT_SHOWN).map(o => {
+          const selected = o.status === 'selected';
+          const phone = (o.client_phone ?? '').replace(/\D/g, '');
+          const who = sender?.(o);
+          return (
+            <li key={o.id} className="flex items-center gap-3 px-4 sm:px-5 py-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-ink truncate">
+                  <span className="font-medium">{o.client_name}</span>
+                  <span className="text-slate-400"> · {o.destination}</span>
+                </p>
+                <p className="text-xs mt-0.5 truncate">
+                  {selected
+                    ? <span className="font-medium text-brand-700">Otel seçib: {o.selected_hotel}</span>
+                    : <span className="text-amber-700">Baxıb, cavab verməyib{(o.views_count ?? 0) > 1 ? ` · ${o.views_count} dəfə` : ''}</span>}
+                  <span className="text-slate-400"> · {timeAgo(o.last_viewed_at!)}{who ? ` · ${who}` : ''}</span>
+                </p>
+              </div>
+              {phone ? (
+                <a href={`https://wa.me/${phone}`} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-secondary flex-shrink-0">
+                  <Icon name="message" className="w-3.5 h-3.5" />
+                  Yaz
+                </a>
+              ) : (
+                <a href={`/offer/${o.id}?preview=1`} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost flex-shrink-0">
+                  Təklif
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {moreHref && (
+        <Link href={moreHref} className="block px-4 sm:px-5 py-2.5 text-xs text-brand-700 hover:underline border-t border-slate-100">
+          Hamısına bax ({offers.length}) →
+        </Link>
       )}
     </section>
   );
