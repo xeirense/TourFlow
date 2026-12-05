@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import type { Currency, MealType, Stars, OfferTemplate } from '@/lib/types';
-import { INCLUDES_META, MEAL_LABELS, CURRENCY_SYMBOLS } from '@/lib/types';
+import { INCLUDES_META, MEAL_LABELS, CURRENCY_SYMBOLS, SOURCE_LABELS, type ClientSource } from '@/lib/types';
 import ClientCombobox, { type ClientHit } from '@/app/dashboard/clients/ClientCombobox';
 import HotelCombobox, { type HotelHit } from '@/app/create/HotelCombobox';
 import { normalizePhone } from '@/lib/phone';
@@ -186,6 +186,9 @@ function CreatePageContent() {
   const [clientName,     setClientName]     = useState('');
   const [clientPhone,    setClientPhone]    = useState('');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  // Where a NEW client came from — feeds the channel analytics, so the manager
+  // picks it; an existing card keeps the source it was first saved with.
+  const [clientSource, setClientSource] = useState<ClientSource | ''>('');
   const [dupClient, setDupClient] = useState<{ id: string; name: string; assignedName: string | null; canOpen: boolean } | null>(null);
   const dupTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [destination, setDestination] = useState('');
@@ -311,6 +314,9 @@ function CreatePageContent() {
 
       // ── Azerbaijani client-side validation ────────────────────────────────
       if (!clientName.trim())      { setSubmitErr('Müştərinin adı tələb olunur');    setLoading(false); return; }
+      if (!selectedClientId && !dupClient && !clientSource) {
+        setSubmitErr('Müştərinin haradan gəldiyini seçin (Instagram, WhatsApp və s.)'); setLoading(false); return;
+      }
       if (!destination.trim())     { setSubmitErr('İstiqamət tələb olunur');          setLoading(false); return; }
       if (!managerWhatsapp.trim()) { setSubmitErr('Menecerin WhatsApp nömrəsi tələb olunur'); setLoading(false); return; }
       for (const h of hotels) {
@@ -334,7 +340,7 @@ function CreatePageContent() {
               fullName:  clientName.trim(),
               phone:     clientPhone.trim() || '',
               travelers: { adults, children, child_ages: [] },
-              source:    'whatsapp',
+              source:    clientSource || 'other',
             }),
           });
           if (clientRes.ok) {
@@ -414,7 +420,7 @@ function CreatePageContent() {
     },
     [agencyName, agencyLogo, managerName, managerWhatsapp, clientName, clientPhone,
      destination, startDate, endDate, nights, adults, children, passengers, expiryDays,
-     includes, hotels, isAlt, duplicateId],
+     includes, hotels, isAlt, duplicateId, clientSource, dupClient, selectedClientId],
   );
 
   function copyLink() {
@@ -794,6 +800,30 @@ function CreatePageContent() {
               />
             </Field>
           </div>
+
+          {/* Source of a new client */}
+          {!selectedClientId && !dupClient && (
+            <div>
+              <p className="label">Müştəri haradan gəlib? <span className="text-red-500">*</span></p>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(SOURCE_LABELS) as ClientSource[]).map(src => (
+                  <button
+                    key={src}
+                    type="button"
+                    onClick={() => setClientSource(src)}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                      clientSource === src
+                        ? 'bg-ink border-ink text-white'
+                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                    }`}
+                  >
+                    {SOURCE_LABELS[src]}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500 mt-1.5">Analitikada hansı kanalın daha çox satdığı buna görə hesablanır.</p>
+            </div>
+          )}
 
           {/* Duplicate phone notice */}
           {dupClient && !selectedClientId && (
