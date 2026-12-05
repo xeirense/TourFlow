@@ -213,6 +213,7 @@ export default function DocumentsPage() {
 
       {ORDER.some(t => allowed[t] === false) && (
         <UpgradeSection
+          canUpgrade={isOwner}
           items={ORDER.filter(t => allowed[t] === false).map(t => ({ icon: META[t].icon, title: META[t].title, desc: META[t].desc }))}
         />
       )}

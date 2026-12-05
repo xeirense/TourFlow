@@ -8,6 +8,7 @@ import { PageTitle } from '@/app/components/AppHeader';
 import { getPinRow, isUnlocked } from '@/lib/owner-pin';
 import PinGate from './PinGate';
 import LockButton from './LockButton';
+import { personLabel } from '@/lib/people';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface OfferRow {
@@ -112,10 +113,10 @@ export default async function OwnerPanelPage({
   // ── People in the agency ─────────────────────────────────────────────────
   const members = ((membersRes.data ?? []) as MemberRow[]).filter(m => m.member_user_id && m.status === 'active');
   const people  = [
-    { id: user.id, name: profileRes.data?.manager_name?.trim() || 'Rəhbər', isOwner: true },
+    { id: user.id, name: personLabel(profileRes.data?.manager_name?.trim() || 'Rəhbər', true), isOwner: true },
     ...members.map(m => ({
       id: m.member_user_id as string,
-      name: m.display_name?.trim() || m.invited_email.split('@')[0],
+      name: personLabel(m.display_name?.trim() || m.invited_email),
       isOwner: false,
     })),
   ];
@@ -195,44 +196,26 @@ export default async function OwnerPanelPage({
   });
   const maxWeek = Math.max(1, ...weeks.map(w => w.sent));
 
-  // ── Destinations ─────────────────────────────────────────────────────────
-  const destMap = new Map<string, { sent: number; selected: number }>();
-  for (const o of cur) {
-    const k = o.destination?.trim() || 'Digər';
-    const v = destMap.get(k) ?? { sent: 0, selected: 0 };
-    destMap.set(k, { sent: v.sent + 1, selected: v.selected + (o.status === 'selected' ? 1 : 0) });
-  }
-  const dests = Array.from(destMap.entries())
-    .map(([name, v]) => ({ name, ...v, rate: pct(v.selected, v.sent) }))
-    .sort((a, b) => b.sent - a.sent)
-    .slice(0, 8);
-
   const kpis = [
     { label: 'Göndərilən təklif', cur: sCur.sent,      prev: sPrev.sent },
     { label: 'Baxılıb',           cur: sCur.viewed,    prev: sPrev.viewed },
-    { label: 'Rəy bildirib',      cur: sCur.responded, prev: sPrev.responded },
+    { label: 'Cavab verib',       cur: sCur.responded, prev: sPrev.responded },
     { label: 'Otel seçib',        cur: sCur.selected,  prev: sPrev.selected },
   ];
 
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <div className="rounded-xl bg-ink text-white px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center flex-shrink-0">
-            <Icon name="shield" className="w-4 h-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold">Yalnız rəhbər üçün</p>
-            <p className="text-xs text-white/60 truncate">Bu bölmə PIN ilə qorunur — menecerlər görmür</p>
-          </div>
-        </div>
-        <LockButton />
-      </div>
-
       <PageTitle
         title="Rəhbər paneli"
-        subtitle={`Komanda: ${people.length} nəfər · son ${days} gün, əvvəlki ${days} günlə müqayisədə`}
+        subtitle={
+          <span className="inline-flex items-center gap-1.5">
+            <Icon name="shield" className="w-3.5 h-3.5 text-slate-400" />
+            PIN ilə qorunur · son {days} gün, əvvəlki {days} günlə müqayisə
+          </span>
+        }
         actions={
+          <div className="flex items-center gap-2">
+          <LockButton />
           <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
             {PERIODS.map(p => (
               <Link
@@ -245,6 +228,7 @@ export default async function OwnerPanelPage({
                 {p.label}
               </Link>
             ))}
+          </div>
           </div>
         }
       />
@@ -270,52 +254,38 @@ export default async function OwnerPanelPage({
 
       {/* ── Managers table ──────────────────────────────────────────────── */}
       <section className="card overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-ink">Menecerlər üzrə nəticələr</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Son {days} gün · otel seçiminə görə sıralanıb</p>
+        <div className="card-head">
+          <div className="min-w-0">
+            <h2 className="card-title">Menecerlərin müqayisəsi</h2>
+            <p className="text-xs text-slate-500 mt-0.5">Son {days} gün · otel seçiminə görə</p>
           </div>
-          <Link href="/dashboard/team" className="btn btn-sm btn-ghost">
-            <Icon name="users" className="w-3.5 h-3.5" />
-            Komanda
-          </Link>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[680px]">
+          <table className="w-full text-sm min-w-[520px]">
             <thead>
-              <tr className="text-left text-xs text-slate-500 border-b border-slate-100">
-                <th className="font-medium px-5 py-2.5">Menecer</th>
+              <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500 border-b border-slate-100">
+                <th className="font-medium px-4 sm:px-5 py-2.5">Menecer</th>
                 <th className="font-medium px-3 py-2.5 text-right">Təklif</th>
                 <th className="font-medium px-3 py-2.5 text-right">Baxılıb</th>
-                <th className="font-medium px-3 py-2.5 text-right">Rəy</th>
-                <th className="font-medium px-3 py-2.5 text-right">Seçim</th>
+                <th className="font-medium px-3 py-2.5 text-right">Otel seçib</th>
                 <th className="font-medium px-3 py-2.5 text-right">Dönüşüm</th>
-                <th className="font-medium px-5 py-2.5 text-right">Gecikmiş xatırlatma</th>
+                <th className="font-medium px-4 sm:px-5 py-2.5 text-right">Gecikən iş</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map(r => (
                 <tr key={r.id} className="hover:bg-slate-50/60">
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-7 h-7 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold flex items-center justify-center uppercase flex-shrink-0">
-                        {r.name.charAt(0)}
-                      </span>
-                      <span className="text-ink">{r.name}</span>
-                      {r.isOwner && <span className="pill pill-neutral">Rəhbər</span>}
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">{r.sent}</td>
-                  <td className="px-3 py-3 text-right tabular-nums text-slate-600">{r.viewed}</td>
-                  <td className="px-3 py-3 text-right tabular-nums text-slate-600">{r.responded}</td>
-                  <td className="px-3 py-3 text-right tabular-nums font-medium text-ink">{r.selected}</td>
+                  <td className="px-4 sm:px-5 py-3 text-ink whitespace-nowrap">{r.name}</td>
+                  <Num v={r.sent} />
+                  <Num v={r.viewed} muted />
+                  <Num v={r.selected} strong />
                   <td className="px-3 py-3 text-right tabular-nums">
-                    <span className={r.conversion === best && r.sent > 0 ? 'text-brand-700 font-medium' : 'text-slate-600'}>
-                      {r.conversion}%
-                    </span>
+                    {r.sent === 0 ? <span className="text-slate-300">—</span> : (
+                      <span className={r.conversion === best ? 'text-brand-700 font-medium' : 'text-slate-600'}>{r.conversion}%</span>
+                    )}
                   </td>
-                  <td className="px-5 py-3 text-right tabular-nums">
-                    {r.overdue > 0 ? <span className="pill pill-danger">{r.overdue}</span> : <span className="text-slate-400">0</span>}
+                  <td className="px-4 sm:px-5 py-3 text-right tabular-nums">
+                    {r.overdue > 0 ? <span className="pill pill-danger">{r.overdue}</span> : <span className="text-slate-300">—</span>}
                   </td>
                 </tr>
               ))}
@@ -330,90 +300,71 @@ export default async function OwnerPanelPage({
         )}
       </section>
 
-      <div className="grid lg:grid-cols-[1.2fr_1fr] gap-6 items-start">
-        {/* ── Attention ──────────────────────────────────────────────────── */}
+      <div className="grid lg:grid-cols-2 gap-6 items-start">
+        {/* ── Attention: a short summary, the full list lives in Analitika ── */}
         <section className="card">
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Diqqət tələb edən satışlar</h2>
+          <div className="card-head">
+            <div className="min-w-0">
+              <h2 className="card-title">Diqqət tələb edən satışlar</h2>
               <p className="text-xs text-slate-500 mt-0.5">İndi addım atılmasa itirilə bilər</p>
             </div>
-            <span className="pill pill-neutral">{attention.length}</span>
+            <span className="text-xs text-slate-500 tabular-nums">{attention.length}</span>
           </div>
           {attention.length === 0 ? (
             <p className="px-5 py-8 text-sm text-slate-500 text-center">Hazırda təcili addım tələb edən təklif yoxdur.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {attention.map(a => (
-                <li key={`${a.icon}-${a.id}`} className="flex items-center gap-3 px-5 py-3">
-                  <span className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${a.danger ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-600'}`}>
-                    <Icon name={a.icon} className="w-4 h-4" />
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-ink truncate">{a.title}</p>
-                    <p className={`text-xs mt-0.5 ${a.danger ? 'text-red-600' : 'text-slate-500'}`}>
-                      {a.note} · <span className="text-slate-400">{a.who}</span>
-                    </p>
-                  </div>
-                  {a.href ? (
-                    <Link href={a.href} className="btn btn-sm btn-secondary">Alternativ</Link>
-                  ) : (
-                    <a href={`/offer/${a.id}?preview=1`} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost px-2" aria-label="Təklifə bax">
-                      <Icon name="eye" className="w-4 h-4" />
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <div className="space-y-6">
-          {/* ── Trend ──────────────────────────────────────────────────────── */}
-          <section className="card p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-ink">Son 8 həftə</h2>
-              <div className="flex items-center gap-3 text-[11px] text-slate-500">
-                <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-slate-300" />Təklif</span>
-                <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-brand-600" />Seçim</span>
-              </div>
-            </div>
-            <div className="mt-5 flex items-end gap-2 h-32">
-              {weeks.map(w => (
-                <div key={w.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end" title={`${w.label}: ${w.sent} təklif, ${w.selected} seçim`}>
-                  <div className="w-full flex items-end gap-0.5 h-full">
-                    <div className="flex-1 bg-slate-200 rounded-t" style={{ height: `${(w.sent / maxWeek) * 100}%`, minHeight: w.sent ? 3 : 0 }} />
-                    <div className="flex-1 bg-brand-600 rounded-t" style={{ height: `${(w.selected / maxWeek) * 100}%`, minHeight: w.selected ? 3 : 0 }} />
-                  </div>
-                  <span className="text-[10px] text-slate-400 tabular-nums">{w.label}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* ── Destinations ───────────────────────────────────────────────── */}
-          <section className="card">
-            <div className="px-5 py-3.5 border-b border-slate-100">
-              <h2 className="text-sm font-semibold text-ink">İstiqamətlər</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Təklif sayı və seçim faizi</p>
-            </div>
-            {dests.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-slate-500">Bu dövrdə məlumat yoxdur.</p>
-            ) : (
+            <>
               <ul className="divide-y divide-slate-100">
-                {dests.map(d => (
-                  <li key={d.name} className="px-5 py-2.5 flex items-center justify-between gap-3 text-sm">
-                    <span className="text-ink truncate">{d.name}</span>
-                    <span className="text-xs text-slate-500 flex-shrink-0 tabular-nums">
-                      {d.sent} təklif · <span className={d.rate > 0 ? 'text-brand-700 font-medium' : ''}>{d.rate}% seçim</span>
+                {attention.slice(0, 3).map(a => (
+                  <li key={`${a.icon}-${a.id}`} className="flex items-center gap-3 px-4 sm:px-5 py-3">
+                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${a.danger ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-600'}`}>
+                      <Icon name={a.icon} className="w-4 h-4" />
                     </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-ink truncate">{a.title}</p>
+                      <p className="text-xs text-slate-500 mt-0.5 truncate">{a.note} · {a.who}</p>
+                    </div>
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
-        </div>
+              <Link href="/dashboard/analytics" className="block px-4 sm:px-5 py-3 border-t border-slate-100 text-xs font-medium text-brand-700 hover:bg-slate-50">
+                {attention.length > 3 ? `Hamısına bax (${attention.length}) →` : 'Analitikada aç →'}
+              </Link>
+            </>
+          )}
+        </section>
+
+        {/* ── Trend ──────────────────────────────────────────────────────── */}
+        <section className="card p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="card-title">Son 8 həftə</h2>
+            <div className="flex items-center gap-3 text-[11px] text-slate-500">
+              <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-slate-300" />Təklif</span>
+              <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-brand-600" />Otel seçimi</span>
+            </div>
+          </div>
+          <div className="mt-5 flex items-end gap-2 h-32">
+            {weeks.map(w => (
+              <div key={w.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end" title={`${w.label}: ${w.sent} təklif, ${w.selected} seçim`}>
+                <div className="w-full flex items-end gap-0.5 h-full">
+                  <div className="flex-1 bg-slate-200 rounded-t" style={{ height: `${(w.sent / maxWeek) * 100}%`, minHeight: w.sent ? 3 : 0 }} />
+                  <div className="flex-1 bg-brand-600 rounded-t" style={{ height: `${(w.selected / maxWeek) * 100}%`, minHeight: w.selected ? 3 : 0 }} />
+                </div>
+                <span className="text-[10px] text-slate-400 tabular-nums">{w.label}</span>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
     </main>
+  );
+}
+
+/** A number cell: zero is a quiet dash so real workload stands out. */
+function Num({ v, muted, strong }: { v: number; muted?: boolean; strong?: boolean }) {
+  return (
+    <td className={`px-3 py-3 text-right tabular-nums ${v === 0 ? 'text-slate-300' : strong ? 'font-medium text-ink' : muted ? 'text-slate-600' : 'text-ink'}`}>
+      {v === 0 ? '—' : v}
+    </td>
   );
 }

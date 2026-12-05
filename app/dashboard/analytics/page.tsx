@@ -448,6 +448,7 @@ export default async function AnalyticsPage({
 
       {!hasFullAnalytics && (
         <UpgradeSection
+          canUpgrade={!membership}
           items={[
             { icon: 'chart',   title: 'Satış hunisi və itki səbəbləri', desc: 'Təklif harada itir: açılmayıb, cavabsız, “bahadır”' },
             { icon: 'users',   title: 'Kanallar üzrə dönüşüm',          desc: 'Instagram, WhatsApp, tövsiyə — hansı daha çox satır' },

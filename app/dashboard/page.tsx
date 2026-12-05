@@ -306,15 +306,15 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
                   <th className="font-medium px-4 sm:px-5 py-2">Menecer</th>
-                  <th className="font-medium px-2 py-2 text-right">Müştəri</th>
-                  <th className="font-medium px-2 py-2 text-right">Açılmayıb</th>
-                  <th className="font-medium px-2 py-2 text-right hidden sm:table-cell">Təklif · 30 gün</th>
-                  <th className="font-medium px-4 sm:px-5 py-2 text-right hidden sm:table-cell">Otel seçib</th>
+                  <th className="font-medium px-2 py-2 text-right">Aktiv müştəri</th>
+                  <th className="font-medium px-2 py-2 text-right whitespace-nowrap">Təklif · 30 gün</th>
+                  <th className="font-medium px-4 sm:px-5 py-2 text-right">Otel seçib</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {team.map(t => {
                   const l = load[t.id];
+                  const dash = <span className="text-slate-300">—</span>;
                   return (
                     <tr key={t.id} className={`hover:bg-slate-50/70 ${mgr === t.id ? 'bg-brand-50/60' : ''}`}>
                       <td className="px-4 sm:px-5 py-2.5">
@@ -322,12 +322,14 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
                           {nameOf[t.id]}
                         </Link>
                       </td>
-                      <td className="px-2 py-2.5 text-right tabular-nums">
-                        <Link href={`/dashboard/clients?m=${t.id}`} className="hover:underline">{l.clients}</Link>
+                      <td className="px-2 py-2.5 text-right tabular-nums whitespace-nowrap">
+                        {l.clients
+                          ? <Link href={`/dashboard/clients?m=${t.id}`} className="hover:underline">{l.clients}</Link>
+                          : dash}
+                        {l.unopened > 0 && <span className="ml-1.5 text-[11px] text-brand-700" title="Hələ açılmayıb">+{l.unopened} yeni</span>}
                       </td>
-                      <td className={`px-2 py-2.5 text-right tabular-nums ${l.unopened ? 'text-brand-700 font-medium' : 'text-slate-400'}`}>{l.unopened}</td>
-                      <td className="px-2 py-2.5 text-right tabular-nums hidden sm:table-cell">{l.offers}</td>
-                      <td className="px-4 sm:px-5 py-2.5 text-right tabular-nums hidden sm:table-cell">{l.selected}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums">{l.offers || dash}</td>
+                      <td className="px-4 sm:px-5 py-2.5 text-right tabular-nums">{l.selected ? <span className="font-medium">{l.selected}</span> : dash}</td>
                     </tr>
                   );
                 })}

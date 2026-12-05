@@ -78,6 +78,7 @@ function CreatePageContent() {
   const [profileLoaded,   setProfileLoaded]   = useState(false);
   // The agency block comes from the profile: shown as one line, opened only to change it
   const [editAgency, setEditAgency] = useState(false);
+  const [canUpgrade, setCanUpgrade] = useState(false);
 
   // Load agency profile on mount
   useEffect(() => {
@@ -103,6 +104,7 @@ function CreatePageContent() {
     fetch('/api/plan-status')
       .then(r => r.json())
       .then(d => {
+        setCanUpgrade(d?.isOwner !== false);
         if (d.features) setPlanFeatures({
           templates:        d.features.templates,
           alternativeOffer: d.features.alternativeOffer,
@@ -1007,6 +1009,7 @@ function CreatePageContent() {
         {!planFeatures.templates && (
           <div className="pt-4">
             <UpgradeSection
+              canUpgrade={canUpgrade}
               items={[
                 { icon: 'file',    title: 'Hazır tur şablonları', desc: 'İstiqamət, gecə sayı və xidmətlər bir kliklə dolur' },
                 { icon: 'repeat',  title: 'Alternativ təklif',    desc: '"Qiymət yüksəkdir" deyən müştəriyə 1 kliklə ucuz variant' },

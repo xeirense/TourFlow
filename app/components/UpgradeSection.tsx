@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import Icon, { type IconName } from './Icon';
+import type { IconName } from './Icon';
+import Icon from './Icon';
 
 export interface UpgradeItem {
   icon:  IconName;
@@ -8,37 +9,27 @@ export interface UpgradeItem {
 }
 
 /**
- * One calm block at the bottom of a page listing what a higher plan adds,
- * instead of lock cards scattered between the features the agency does have.
+ * One quiet line at the bottom of a page naming what a higher plan adds —
+ * no grid of locked cards. Only the owner gets the "Planı yüksəlt" button;
+ * a manager is told that the owner changes the plan.
  */
 export default function UpgradeSection(
-  { items, plan = 'Growth', title }: { items: UpgradeItem[]; plan?: string; title?: string },
+  { items, plan = 'Growth', canUpgrade = true }: { items: UpgradeItem[]; plan?: string; title?: string; canUpgrade?: boolean },
 ) {
   if (!items.length) return null;
   return (
-    <section className="card overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-sm font-semibold text-ink">{title ?? `${plan} planında əlavə olaraq`}</h2>
-          <p className="text-xs text-slate-500 mt-0.5">Bu bölmələr cari planınıza daxil deyil</p>
-        </div>
-        <Link href="/dashboard/plan" className="btn btn-sm btn-primary flex-shrink-0">
-          Planı yüksəlt
+    <section className="rounded-xl border border-dashed border-slate-300 bg-white/60 px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+      <Icon name="lock" className="w-4 h-4 text-slate-400 flex-shrink-0 hidden sm:block" />
+      <p className="flex-1 min-w-0 text-xs text-slate-600 leading-relaxed">
+        <span className="font-medium text-ink">{plan} planında: </span>
+        {items.map(i => i.title).join(', ')}.
+        {!canUpgrade && <span className="text-slate-500"> Planı agentlik rəhbəri dəyişir.</span>}
+      </p>
+      {canUpgrade && (
+        <Link href="/dashboard/plan" className="btn btn-sm btn-secondary flex-shrink-0 self-start sm:self-auto">
+          Planlara bax
         </Link>
-      </div>
-      <ul className="grid sm:grid-cols-3 gap-px bg-slate-100">
-        {items.map(it => (
-          <li key={it.title} className="bg-white px-5 py-4 flex items-start gap-3">
-            <span className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-500 flex items-center justify-center flex-shrink-0">
-              <Icon name={it.icon} className="w-4 h-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-ink">{it.title}</p>
-              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{it.desc}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      )}
     </section>
   );
 }
