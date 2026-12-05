@@ -1809,3 +1809,6 @@ CREATE POLICY "Owner deletes team offers" ON public.offers
   FOR DELETE TO authenticated
   USING (EXISTS (SELECT 1 FROM public.agency_members m
                   WHERE m.owner_id = auth.uid() AND m.member_user_id = offers.agency_id AND m.status = 'active'));
+
+-- ── 5. The server (service key) must be able to read the team ────────────────
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.agency_members, public.offer_templates TO service_role;
