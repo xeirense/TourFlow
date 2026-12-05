@@ -121,7 +121,7 @@ test('sources: unknown clients are counted, labels are Azerbaijani', () => {
   assert.equal(by.instagram.conversion, 50);
   assert.equal(by.referral.conversion, 100);
   assert.equal(by.unknown.sent, 2);
-  assert.equal(by.unknown.label, 'Qeyd olunmayıb');
+  assert.equal(by.unknown.label, 'Bilinmir');
   assert.equal(by.referral.label, 'Tövsiyə');
 });
 
