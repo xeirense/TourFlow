@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getAuth } from '@/lib/auth';
 import { SOURCE_LABELS, type ClientSource } from '@/lib/types';
 import { formatPhone } from '@/lib/phone';
-import { agencyHasFeature } from '@/lib/plan-server';
+import { agencyHasFeature, resolveAgency } from '@/lib/plan-server';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 
@@ -62,10 +62,13 @@ export default async function ClientsPage({
   if (tag) query = query.contains('tags', [tag]);
   if (src) query = query.eq('source', src);
 
-  const [{ data: rawClients }, canExport] = await Promise.all([
+  const [{ data: rawClients }, canExportPlan, { isOwner }] = await Promise.all([
     query,
     agencyHasFeature(user.id, 'clientExport'),
+    resolveAgency(user.id),
   ]);
+  // Exporting the whole base is the owner's job
+  const canExport = canExportPlan && isOwner;
   let clients = (rawClients ?? []) as ClientRow[];
 
   // Enrich with views data from offers

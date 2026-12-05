@@ -1,10 +1,9 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { db } from '@/lib/db';
-import { supabase as adminClient } from '@/lib/supabase';
 import type { Hotel, Offer } from '@/lib/types';
 import { INCLUDES_META, MEAL_LABELS, CURRENCY_SYMBOLS } from '@/lib/types';
-import { PLANS, getEffectivePlan, DEFAULT_PLAN_DATA, type ProfilePlanData } from '@/lib/planConfig';
+import { agencyHasFeature } from '@/lib/plan-server';
 import WhatsAppButton from './WhatsAppButton';
 import OfferViewTracker from './OfferViewTracker';
 import CustomerResponse from './CustomerResponse';
@@ -62,17 +61,8 @@ export default async function OfferPage({
   // Check if agency plan allows customer favorites/notes
   let showCustomerNote = false;
   if (offer.agencyId) {
-    // Visitors are anonymous: RLS hides other agencies' profiles, so read the
-    // plan with the service key (only the plan columns are used here).
-    const { data: agencyProfile } = await adminClient
-      .from('agency_profiles')
-      .select('plan_tier, subscription_status, trial_ends_at')
-      .eq('id', offer.agencyId)
-      .maybeSingle<Pick<ProfilePlanData, 'plan_tier' | 'subscription_status' | 'trial_ends_at'>>();
-    if (agencyProfile) {
-      const tier = getEffectivePlan(agencyProfile);
-      showCustomerNote = PLANS[tier].features.customerFavorites;
-    }
+    // The agency's plan (resolves a manager's offer to the owner's plan)
+    showCustomerNote = await agencyHasFeature(offer.agencyId, 'customerFavorites');
   }
 
   // ── Expired state ──────────────────────────────────────────────────────────

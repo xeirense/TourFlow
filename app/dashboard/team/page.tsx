@@ -116,7 +116,8 @@ export default function TeamPage() {
       <section className="card p-5">
         <h2 className="text-sm font-semibold text-ink">Menecer dəvət et</h2>
         <p className="text-xs text-slate-500 mt-1 mb-4">
-          Menecer bu e-poçtla TourFlow-a daxil olduqda avtomatik komandanıza qoşulur.
+          Menecer bu e-poçtla qeydiyyatdan keçəndə avtomatik komandanıza qoşulur. Qeydiyyat linki:{' '}
+          <span className="font-medium text-ink select-all">{process.env.NEXT_PUBLIC_SITE_URL ?? ''}/register?invite=1</span>
         </p>
 
         {atLimit && (
@@ -239,9 +240,11 @@ export default function TeamPage() {
         </p>
         <ul className="text-xs text-slate-600 space-y-1.5 pl-5 list-disc marker:text-slate-300">
           <li>Menecerin e-poçtunu əlavə edin</li>
-          <li>Menecer həmin e-poçtla daxil olanda komandanıza avtomatik qoşulur</li>
-          <li>Onların göndərdiyi təkliflər sizin paneldə görünür</li>
-          <li>Hər menecer yalnız öz müştərilərini idarə edir</li>
+          <li>Menecerə qeydiyyat linkini göndərin — o, həmin e-poçtla qeydiyyatdan keçir və komandanıza avtomatik qoşulur</li>
+          <li>Agentliyi qeydiyyatdan keçirən siz rəhbərsiniz: plan, komanda və Rəhbər paneli yalnız sizdə görünür</li>
+          <li>Menecerlərin göndərdiyi bütün təkliflər sizin paneldə görünür</li>
+          <li>Hər menecer yalnız öz təkliflərini və ona təyin olunan müştəriləri görür</li>
+          <li>Menecerin əlavə etdiyi müştəri də ümumi bazaya düşür; bir nömrəyə bir kart olur</li>
         </ul>
       </section>
     </main>

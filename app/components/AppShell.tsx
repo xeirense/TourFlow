@@ -8,6 +8,7 @@ import {
   type ProfilePlanData,
 } from '@/lib/planConfig';
 import AppHeader from './AppHeader';
+import { getAgencyPlan } from '@/lib/plan-server';
 
 interface ProfileRow extends ProfilePlanData {
   agency_name: string | null;
@@ -19,26 +20,23 @@ export default async function AppShell({ children }: { children: React.ReactNode
   const { supabase, user } = await getAuth();
   if (!user) redirect('/login');
 
-  const [profileRes, teamRes, membershipRes] = await Promise.all([
+  // The agency's name and plan always come from the owner's profile (the person
+  // who registered the agency); a manager's own profile only holds their name.
+  const [profileRes, teamRes, agency] = await Promise.all([
     supabase
       .from('agency_profiles')
-      .select('agency_name, is_admin, plan_tier, subscription_status, trial_ends_at, monthly_offers_used, monthly_reset_at')
+      .select('agency_name, is_admin')
       .eq('id', user.id)
-      .maybeSingle<ProfileRow>(),
+      .maybeSingle<Pick<ProfileRow, 'agency_name' | 'is_admin'>>(),
     supabase
       .from('agency_members')
       .select('id', { count: 'exact', head: true })
       .eq('owner_id', user.id),
-    supabase
-      .from('agency_members')
-      .select('id')
-      .eq('member_user_id', user.id)
-      .eq('status', 'active')
-      .maybeSingle(),
+    getAgencyPlan(user.id),
   ]);
 
   const profile  = profileRes.data;
-  const planData = profile ?? DEFAULT_PLAN_DATA;
+  const planData = agency.planData ?? DEFAULT_PLAN_DATA;
   const tier     = getEffectivePlan(planData);
   const plan     = PLANS[tier];
   const daysLeft = getTrialDaysLeft(planData.trial_ends_at);
@@ -59,13 +57,13 @@ export default async function AppShell({ children }: { children: React.ReactNode
   return (
     <div className="min-h-screen bg-slate-50">
       <AppHeader
-        agencyName={profile?.agency_name || user.email || 'Agentlik'}
+        agencyName={(agency.isOwner ? profile?.agency_name : agency.agencyName) || user.email || 'Agentlik'}
         planLabel={plan.name}
         planNote={planNote}
         planUrgent={planUrgent}
         isAdmin={!!profile?.is_admin}
         teamCount={teamRes.count ?? 0}
-        isOwner={!membershipRes.data}
+        isOwner={agency.isOwner}
         hasOwnerPanel={plan.features.adminPanel}
       />
       {children}

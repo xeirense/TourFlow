@@ -29,12 +29,15 @@ interface OfferRow {
   parent_offer_id: string | null;
   customer_note: string | null;
   created_by: string | null;
+  agency_id: string;
   client_phone: string | null;
 }
 
 interface TeamMember {
   member_user_id: string | null;
   status: string;
+  display_name: string | null;
+  invited_email: string;
 }
 
 function formatDate(iso: string): string {
@@ -77,7 +80,7 @@ export default async function DashboardPage() {
       .maybeSingle<{ whatsapp: string | null; agency_logo: string | null; agency_name: string | null; telegram_chat_id: number | null }>(),
     supabase
       .from('agency_members')
-      .select('member_user_id, status')
+      .select('member_user_id, status, display_name, invited_email')
       .eq('owner_id', user.id),
     autoLink,
     supabase
@@ -97,11 +100,17 @@ export default async function DashboardPage() {
     .filter(m => m.member_user_id && m.status === 'active')
     .map(m => m.member_user_id as string);
   const allIds = [user.id, ...memberIds];
+  // The owner sees the whole team's offers, so each row names who sent it
+  const senderName: Record<string, string> = { [user.id]: 'Siz' };
+  for (const m of teamMembers) {
+    if (m.member_user_id) senderName[m.member_user_id] = m.display_name?.trim() || m.invited_email;
+  }
+  const showSender = memberIds.length > 0;
 
   const [{ data: offersData }, { data: todayRemindersData }] = await Promise.all([
     supabase
       .from('offers')
-      .select('id, client_name, destination, date_range, nights, hotels, created_at, views_count, selected_hotel, status, customer_response, expires_at, last_viewed_at, parent_offer_id, customer_note, created_by, client_phone')
+      .select('id, client_name, destination, date_range, nights, hotels, created_at, views_count, selected_hotel, status, customer_response, expires_at, last_viewed_at, parent_offer_id, customer_note, created_by, agency_id, client_phone')
       .in('agency_id', allIds)
       .order('created_at', { ascending: false })
       .limit(100),
@@ -143,7 +152,11 @@ export default async function DashboardPage() {
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <PageTitle
         title="Təkliflər"
-        subtitle="Göndərdiyiniz təkliflər və müştərilərin reaksiyası"
+        subtitle={isTeamMember
+          ? 'Sizin göndərdiyiniz təkliflər və müştərilərin reaksiyası'
+          : showSender
+          ? 'Komandanın bütün təklifləri və müştərilərin reaksiyası'
+          : 'Göndərdiyiniz təkliflər və müştərilərin reaksiyası'}
       />
 
       {!isTeamMember && <Onboarding steps={onboarding} userId={user.id} />}
@@ -199,6 +212,13 @@ export default async function DashboardPage() {
                         <span className="text-sm text-slate-600">{offer.destination}</span>
                         {offer.parent_offer_id && <span className="pill pill-neutral">Alternativ</span>}
                       </div>
+
+                      {showSender && senderName[offer.created_by ?? offer.agency_id] && (
+                        <p className="mt-1 text-xs text-slate-500 inline-flex items-center gap-1">
+                          <Icon name="user" className="w-3.5 h-3.5 text-slate-400" />
+                          {senderName[offer.created_by ?? offer.agency_id]}
+                        </p>
+                      )}
 
                       <div className="flex items-center gap-x-4 gap-y-1 mt-1.5 flex-wrap text-xs text-slate-500">
                         {offer.date_range && (

@@ -38,6 +38,9 @@ function RegisterForm() {
   const searchParams = useSearchParams();
   const planFromUrl  = (searchParams.get('plan') ?? '') as PlanTier | '';
   const planInfo     = planFromUrl && planFromUrl in PLANS ? PLANS[planFromUrl as PlanTier] : null;
+  // A manager invited by the owner: no agency of their own, just their name.
+  // Whoever signs up without this link registers the agency and is its owner (rəhbər).
+  const isInvite     = searchParams.get('invite') === '1';
 
   const [email,      setEmail]      = useState('');
   const [password,   setPassword]   = useState('');
@@ -72,7 +75,7 @@ function RegisterForm() {
     setError('');
 
     if (!agencyName.trim()) {
-      setError('Agentlik adı tələb olunur');
+      setError(isInvite ? 'Adınızı yazın' : 'Agentlik adı tələb olunur');
       setLoading(false);
       return;
     }
@@ -100,7 +103,10 @@ function RegisterForm() {
         options: {
           // Kept on the user so /auth/confirm can fill the profile when
           // "Confirm email" is on and there is no session yet.
-          data: {
+          data: isInvite ? {
+            manager_name: agencyName.trim(),
+            whatsapp:     normalizeWa(whatsapp),
+          } : {
             agency_name: agencyName.trim(),
             whatsapp:    normalizeWa(whatsapp),
             // Read by the handle_new_user trigger (v16): the trial starts on this plan.
@@ -132,7 +138,9 @@ function RegisterForm() {
         await fetch('/api/auth/profile', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ agencyName, whatsapp: normalizeWa(whatsapp) }),
+          body: JSON.stringify(isInvite
+            ? { managerName: agencyName, whatsapp: normalizeWa(whatsapp) }
+            : { agencyName, whatsapp: normalizeWa(whatsapp) }),
         });
       }
       setSuccess(true);
@@ -190,11 +198,22 @@ function RegisterForm() {
             <span className="text-base font-bold text-white tracking-wide">TF</span>
           </div>
           <h1 className="text-xl font-semibold text-ink mt-4">TourFlow</h1>
-          <p className="text-slate-500 text-sm mt-1">Agentlik hesabınızı yaradın</p>
+          <p className="text-slate-500 text-sm mt-1">
+            {isInvite ? 'Agentliyinizin komandasına qoşulun' : 'Agentlik hesabınızı yaradın'}
+          </p>
         </div>
 
         {/* Selected plan badge */}
-        {planInfo && (
+        {isInvite && (
+          <div className="mb-5 flex items-start gap-2.5 bg-brand-50 border border-brand-200 rounded-lg px-3.5 py-2.5">
+            <Icon name="users" className="w-4 h-4 text-brand-700 flex-shrink-0 mt-px" />
+            <p className="text-ink text-xs leading-relaxed">
+              Rəhbərin dəvət etdiyi e-poçtla qeydiyyatdan keçin — hesabınız avtomatik agentliyin komandasına qoşulacaq.
+            </p>
+          </div>
+        )}
+
+        {!isInvite && planInfo && (
           <div className="mb-5 flex items-center gap-2.5 bg-brand-50 border border-brand-200 rounded-lg px-3.5 py-2.5">
             <Icon name="check" className="w-4 h-4 text-brand-700 flex-shrink-0" strokeWidth={2.25} />
             <div>
@@ -254,18 +273,18 @@ function RegisterForm() {
           {/* Agency info */}
           <div className="space-y-3">
             <p className="section-title">
-              Agentlik məlumatları
+              {isInvite ? 'Sizin məlumatlarınız' : 'Agentlik məlumatları'}
             </p>
             <div>
               <label className="label">
-                Agentlik adı
+                {isInvite ? 'Adınız və soyadınız' : 'Agentlik adı'}
               </label>
               <input
                 type="text"
                 required
                 value={agencyName}
                 onChange={e => setAgencyName(e.target.value)}
-                placeholder="Sunrise Travel"
+                placeholder={isInvite ? 'Lalə Məmmədova' : 'Sunrise Travel'}
                 className={inputCls}
               />
             </div>

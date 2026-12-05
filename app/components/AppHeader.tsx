@@ -104,7 +104,16 @@ export default function AppHeader(props: AppHeaderProps) {
             </Link>
           )}
 
-          {/* Plan pill */}
+          {/* Role / plan pill: the plan is the owner's business; a manager sees their role */}
+          {!props.isOwner ? (
+            <span
+              title="Siz bu agentlikdə menecersiniz"
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs rounded-full border border-slate-200 bg-slate-50 text-slate-600 px-2.5 py-1 whitespace-nowrap"
+            >
+              <Icon name="user" className="w-3.5 h-3.5" />
+              <span className="font-semibold">Menecer</span>
+            </span>
+          ) : (
           <Link
             href="/dashboard/plan"
             title="Plan və istifadə"
@@ -122,6 +131,7 @@ export default function AppHeader(props: AppHeaderProps) {
               </span>
             )}
           </Link>
+          )}
 
           <Link
             href="/create"

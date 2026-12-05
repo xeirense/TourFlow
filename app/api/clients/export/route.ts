@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
-import { PLANS, getEffectivePlan, DEFAULT_PLAN_DATA } from '@/lib/planConfig';
+import { agencyHasFeature, resolveAgency } from '@/lib/plan-server';
 
 function csvEscape(val: unknown): string {
   const s = val == null ? '' : String(val);
@@ -17,18 +17,12 @@ export async function GET() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: 'İcazə yoxdur' }, { status: 401 });
 
-    // Plan gating
-    const { data: profile } = await supabase
-      .from('agency_profiles')
-      .select('plan_tier, subscription_status, trial_ends_at')
-      .eq('id', user.id)
-      .single();
-
-    const planData   = profile ?? DEFAULT_PLAN_DATA;
-    const tier       = getEffectivePlan(planData);
-    const canExport  = PLANS[tier].features.clientExport;
-
-    if (!canExport) {
+    // Owner only, on a plan that includes it
+    const { isOwner } = await resolveAgency(user.id);
+    if (!isOwner) {
+      return NextResponse.json({ error: 'Müştəri bazasını yalnız rəhbər ixrac edə bilər' }, { status: 403 });
+    }
+    if (!(await agencyHasFeature(user.id, 'clientExport'))) {
       return NextResponse.json({ error: 'Bu funksiya Growth+ planı tələb edir' }, { status: 403 });
     }
 

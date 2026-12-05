@@ -5,9 +5,9 @@ import {
   PLANS,
   getEffectivePlan,
   DEFAULT_PLAN_DATA,
-  type ProfilePlanData,
 } from '@/lib/planConfig';
 import UpgradeSection from '@/app/components/UpgradeSection';
+import { getAgencyPlan } from '@/lib/plan-server';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 import {
@@ -54,12 +54,8 @@ export default async function AnalyticsPage({
   const days = period === 'all' ? null : parseInt(period);
 
   // ── Plan + team ────────────────────────────────────────────────────────────
-  const [{ data: profileData }, { data: members }, { data: membership }] = await Promise.all([
-    supabase
-      .from('agency_profiles')
-      .select('plan_tier, subscription_status, trial_ends_at, monthly_offers_used, monthly_reset_at')
-      .eq('id', user.id)
-      .maybeSingle<ProfilePlanData>(),
+  const [{ planData: profileData }, { data: members }, { data: membership }] = await Promise.all([
+    getAgencyPlan(user.id),  // the agency's (owner's) plan, also for managers
     supabase.from('agency_members').select('member_user_id').eq('owner_id', user.id).eq('status', 'active'),
     supabase.from('agency_members').select('id').eq('member_user_id', user.id).eq('status', 'active').maybeSingle(),
   ]);

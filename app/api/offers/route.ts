@@ -6,8 +6,8 @@ import {
   getEffectivePlan,
   nextMonthReset,
   DEFAULT_PLAN_DATA,
-  type ProfilePlanData,
 } from '@/lib/planConfig';
+import { getAgencyPlan } from '@/lib/plan-server';
 import type { OfferInput } from '@/lib/types';
 
 export async function POST(request: NextRequest) {
@@ -21,32 +21,33 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Plan / limit check ─────────────────────────────────────────────────────
-    const { data: profile } = await supabase
-      .from('agency_profiles')
-      .select('plan_tier, subscription_status, trial_ends_at, monthly_offers_used, monthly_reset_at')
-      .eq('id', user.id)
-      .maybeSingle<ProfilePlanData>();
-
-    const p             = profile ?? DEFAULT_PLAN_DATA;
+    // The agency's plan (the owner's), shared by every manager; the monthly
+    // offer limit counts the whole agency's offers.
+    const agency        = await getAgencyPlan(user.id);
+    const p             = agency.planData ?? DEFAULT_PLAN_DATA;
     const effectiveTier = getEffectivePlan(p);
     const plan          = PLANS[effectiveTier];
 
+    let monthlyUsed = p.monthly_offers_used ?? 0;
     if (plan.limits.monthlyOfferLimit !== null) {
       // Reset monthly counter if stale
-      let used = p.monthly_offers_used ?? 0;
+      let used = monthlyUsed;
       if (p.monthly_reset_at && new Date(p.monthly_reset_at) <= new Date()) {
         used = 0;
         // Plan/counter columns are protected from user writes (V13) — use the service key
         await adminClient
           .from('agency_profiles')
           .update({ monthly_offers_used: 0, monthly_reset_at: nextMonthReset() })
-          .eq('id', user.id);
+          .eq('id', agency.agencyId);
       }
 
+      monthlyUsed = used;
       if (used >= plan.limits.monthlyOfferLimit) {
         return NextResponse.json(
           {
-            error:        `Aylıq ${plan.limits.monthlyOfferLimit} təklif limitinə çatdınız. Limitsiz təklif üçün Growth paketinə keçin.`,
+            error:        agency.isOwner
+              ? `Aylıq ${plan.limits.monthlyOfferLimit} təklif limitinə çatdınız. Limitsiz təklif üçün Growth paketinə keçin.`
+              : `Agentliyin aylıq ${plan.limits.monthlyOfferLimit} təklif limiti dolub. Rəhbərə müraciət edin.`,
             limitReached: true,
             used,
             limit:        plan.limits.monthlyOfferLimit,
@@ -136,7 +137,7 @@ export async function POST(request: NextRequest) {
       const hotelsSnapshot = body.hotels as HotelPayload[];
       const clientIdSnapshot = patch.client_id as string | undefined;
       const monthlyLimited = plan.limits.monthlyOfferLimit !== null;
-      const monthlyUsedNow = p.monthly_offers_used ?? 0;
+      const monthlyUsedNow = monthlyUsed;
 
       after(async () => {
         // Log offer_sent activity for the client
@@ -170,7 +171,7 @@ export async function POST(request: NextRequest) {
           await adminClient
             .from('agency_profiles')
             .update({ monthly_offers_used: monthlyUsedNow + 1 })
-            .eq('id', user.id);
+            .eq('id', agency.agencyId);
         }
       });
     }

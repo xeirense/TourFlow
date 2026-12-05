@@ -68,6 +68,7 @@ export default function SettingsPage() {
   const [agencyLogo,   setAgencyLogo]   = useState('');
   const [whatsapp,     setWhatsapp]     = useState('');
   const [managerName,  setManagerName]  = useState('');
+  const [isOwner,      setIsOwner]      = useState(true);
   const [loading,      setLoading]      = useState(false);
   const [uploading,    setUploading]    = useState(false);
   const [saved,        setSaved]        = useState(false);
@@ -89,6 +90,7 @@ export default function SettingsPage() {
         if (p.agency_logo)  setAgencyLogo(p.agency_logo);
         if (p.whatsapp)     setWhatsapp(p.whatsapp);
         if (p.manager_name) setManagerName(p.manager_name);
+        setIsOwner(p.isOwner !== false);
         setPlanData({
           plan_tier:           p.plan_tier,
           subscription_status: p.subscription_status,
@@ -157,12 +159,12 @@ export default function SettingsPage() {
 
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <PageTitle title="Parametrlər" subtitle="Agentlik profili, plan və bildirişlər" />
+      <PageTitle title="Parametrlər" subtitle={isOwner ? 'Agentlik profili, plan və bildirişlər' : 'Profiliniz və bildirişlər'} />
 
       <div className="card p-6 sm:p-8">
 
         {/* ── Plan ─────────────────────────────────────────────────────────── */}
-        {planData.plan_tier && (
+        {isOwner && planData.plan_tier && (
           <SettingsRow title="Plan" description="Cari abunəniz və bu ayın istifadəsi.">
             <div className="rounded-lg border border-slate-200 p-4">
               <div className="flex items-start justify-between gap-4 flex-wrap">
@@ -201,15 +203,17 @@ export default function SettingsPage() {
 
         {/* ── Agency profile ───────────────────────────────────────────────── */}
         <SettingsRow
-          title="Agentlik profili"
-          description="Bu məlumatlar müştərinin gördüyü təklif səhifəsində göstərilir."
+          title={isOwner ? 'Agentlik profili' : 'Profiliniz'}
+          description={isOwner
+            ? 'Bu məlumatlar müştərinin gördüyü təklif səhifəsində göstərilir.'
+            : 'Adınız və WhatsApp nömrəniz təklif səhifəsində görünür. Agentlik adını və loqonu rəhbər dəyişir.'}
         >
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label className="label">Agentlik adı</label>
                 <input type="text" value={agencyName} onChange={e => setAgencyName(e.target.value)}
-                  placeholder="Sunrise Travel" className="input" />
+                  placeholder="Sunrise Travel" className="input" disabled={!isOwner} />
               </div>
               <div>
                 <label className="label">Menecerin adı</label>
@@ -224,6 +228,7 @@ export default function SettingsPage() {
                 placeholder="+994 50 000 00 00" className="input sm:max-w-xs" />
             </div>
 
+            {isOwner && (
             <div>
               <label className="label">Loqo</label>
               <div className="flex items-center gap-4">
@@ -247,6 +252,7 @@ export default function SettingsPage() {
               </div>
               <p className="text-xs text-slate-500 mt-2">PNG və ya JPG, maksimum 5 MB.</p>
             </div>
+            )}
 
             <div className="flex items-center gap-3 pt-2">
               <button type="submit" disabled={loading || uploading} className="btn btn-md btn-primary">
@@ -286,7 +292,7 @@ export default function SettingsPage() {
         </SettingsRow>
       </div>
 
-      {!planInfo.features.clientReminders && (
+      {isOwner && !planInfo.features.clientReminders && (
         <div className="mt-6">
           <UpgradeSection
             items={[
