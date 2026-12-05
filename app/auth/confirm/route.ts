@@ -31,8 +31,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${origin}${target}`);
   }
 
-  if (type === 'recovery') {
-    const res = NextResponse.redirect(`${origin}/reset-password`);
+  // Recovery: choose a new password. Team invitation: choose the first one.
+  if (type === 'recovery' || type === 'invite') {
+    if (type === 'invite' && data.user) {
+      const meta = (data.user.user_metadata ?? {}) as { manager_name?: string };
+      if (meta.manager_name) {
+        const { error: upErr } = await supabase.from('agency_profiles')
+          .update({ manager_name: meta.manager_name }).eq('id', data.user.id).is('manager_name', null);
+        if (upErr) console.error('[auth/confirm] invite profile', upErr.message);
+      }
+    }
+    const res = NextResponse.redirect(`${origin}/reset-password${type === 'invite' ? '?invite=1' : ''}`);
     res.cookies.set(RECOVERY_COOKIE, '1', {
       httpOnly: true,
       secure:   origin.startsWith('https'),

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
+import { sendTeamInvite } from '@/lib/invite';
 import {
   PLANS,
   getEffectivePlan,
@@ -103,7 +104,12 @@ export async function POST(request: NextRequest) {
 
     if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 });
 
-    return NextResponse.json(member, { status: 201 });
+    // E-mail the invitation (the row is saved even if the e-mail fails)
+    const invite = await sendTeamInvite({ email: normalizedEmail, displayName: displayName ?? null, ownerId: user.id });
+    return NextResponse.json(
+      { ...member, inviteSent: invite.sent, inviteMessage: invite.sent ? null : invite.message },
+      { status: 201 },
+    );
   } catch {
     return NextResponse.json({ error: 'Serverdə xəta' }, { status: 500 });
   }

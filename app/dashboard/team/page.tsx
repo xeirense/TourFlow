@@ -62,7 +62,9 @@ export default function TeamPage() {
     });
 
     if (res.ok) {
-      setSuccess(`${email} komandaya əlavə edildi.`);
+      const d = await res.json().catch(() => ({}));
+      if (d.inviteSent) setSuccess(`${email} ünvanına dəvət məktubu göndərildi.`);
+      else setError(d.inviteMessage ? `${email} komandaya əlavə edildi. ${d.inviteMessage}` : `${email} komandaya əlavə edildi.`);
       setInvEmail('');
       setInvName('');
       loadMembers();
@@ -71,6 +73,16 @@ export default function TeamPage() {
       setError(d.error || 'Əlavə etmək alınmadı.');
     }
     setInviting(false);
+  }
+
+  const [resendingId, setResendingId] = useState<string | null>(null);
+  async function handleResend(id: string, email: string) {
+    setResendingId(id); setError(''); setSuccess('');
+    const res = await fetch(`/api/team/${id}`, { method: 'POST' });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok) setSuccess(`${email} ünvanına dəvət yenidən göndərildi.`);
+    else setError(d.error || 'Göndərilmədi.');
+    setResendingId(null);
   }
 
   async function handleDelete(id: string, email: string, memberUserId: string | null) {
@@ -214,7 +226,20 @@ export default function TeamPage() {
                 <div className="flex items-center gap-2 flex-shrink-0">
                   {m.status === 'active'
                     ? <span className="pill pill-brand">Aktiv</span>
-                    : <span className="pill pill-neutral">Dəvət gözləyir</span>}
+                    : (
+                      <>
+                        <span className="pill pill-neutral hidden sm:inline-flex">Dəvət gözləyir</span>
+                        <button
+                          onClick={() => handleResend(m.id, m.invited_email)}
+                          disabled={resendingId === m.id}
+                          className="btn btn-sm btn-secondary"
+                          title="Dəvət məktubunu yenidən göndər"
+                        >
+                          <Icon name="mail" className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">{resendingId === m.id ? 'Göndərilir…' : 'Yenidən göndər'}</span>
+                        </button>
+                      </>
+                    )}
                   <span className="pill pill-neutral hidden sm:inline-flex">{m.role === 'owner' ? 'Sahib' : 'Menecer'}</span>
                   <button
                     onClick={() => handleDelete(m.id, m.invited_email, m.member_user_id ?? null)}
@@ -239,8 +264,9 @@ export default function TeamPage() {
           Necə işləyir
         </p>
         <ul className="text-xs text-slate-600 space-y-1.5 pl-5 list-disc marker:text-slate-300">
-          <li>Menecerin e-poçtunu əlavə edin</li>
-          <li>Menecerə qeydiyyat linkini göndərin — o, həmin e-poçtla qeydiyyatdan keçir və komandanıza avtomatik qoşulur</li>
+          <li>Menecerin adını və e-poçtunu əlavə edin — ona dəvət məktubu gedir</li>
+          <li>Menecer məktubdakı düymə ilə öz şifrəsini təyin edir və komandanıza avtomatik qoşulur</li>
+          <li>Məktub gəlməyibsə, “Spam” qovluğunu yoxlasın; “Yenidən göndər” ilə təkrar göndərə və ya qoşulma linkini özünüz göndərə bilərsiniz</li>
           <li>Agentliyi qeydiyyatdan keçirən siz rəhbərsiniz: plan, komanda və Rəhbər paneli yalnız sizdə görünür</li>
           <li>Menecerlərin göndərdiyi bütün təkliflər sizin paneldə görünür</li>
           <li>Hər menecer yalnız öz təkliflərini və ona təyin olunan müştəriləri görür</li>

@@ -20,6 +20,7 @@ function ResetPasswordForm() {
   const [password2, setPassword2] = useState('');
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState('');
+  const isInvite = params.get('invite') === '1'; // first password after a team invitation
 
   useEffect(() => {
     if (params.get('error')) { setState('invalid'); return; }
@@ -64,9 +65,11 @@ function ResetPasswordForm() {
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-ink mb-4">
             <span className="text-sm font-bold text-white tracking-wide">TF</span>
           </div>
-          <h1 className="text-ink font-semibold text-xl">Yeni şifrə</h1>
+          <h1 className="text-ink font-semibold text-xl">{isInvite ? 'Komandaya xoş gəldiniz' : 'Yeni şifrə'}</h1>
           <p className="text-slate-500 text-sm mt-1">
-            {email ? <>Hesab: <span className="text-ink">{email}</span></> : 'Yeni şifrənizi daxil edin'}
+            {isInvite
+              ? <>Hesabınız üçün şifrə təyin edin{email && <> · <span className="text-ink">{email}</span></>}</>
+              : email ? <>Hesab: <span className="text-ink">{email}</span></> : 'Yeni şifrənizi daxil edin'}
           </p>
         </div>
 
@@ -85,18 +88,22 @@ function ResetPasswordForm() {
               </div>
               <p className="text-ink font-semibold">Link etibarsızdır və ya müddəti bitib</p>
               <p className="text-slate-500 text-sm">
-                Şifrə bərpa linki 1 saat etibarlıdır və yalnız bir dəfə istifadə oluna bilər.
+                {isInvite
+                  ? 'Dəvət linki yalnız bir dəfə istifadə oluna bilər. Rəhbərdən dəvəti yenidən göndərməsini xahiş edin.'
+                  : 'Şifrə bərpa linki 1 saat etibarlıdır və yalnız bir dəfə istifadə oluna bilər.'}
               </p>
-              <Link href="/forgot-password" className="btn btn-md btn-dark">
-                Yeni link al
-              </Link>
+              {!isInvite && (
+                <Link href="/forgot-password" className="btn btn-md btn-dark">
+                  Yeni link al
+                </Link>
+              )}
             </div>
           )}
 
           {state === 'ready' && (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="label">Yeni şifrə</label>
+                <label className="label">{isInvite ? 'Şifrə' : 'Yeni şifrə'}</label>
                 <PasswordInput
                   value={password}
                   onChange={setPassword}
@@ -121,7 +128,7 @@ function ResetPasswordForm() {
               )}
 
               <button type="submit" disabled={loading} className="btn btn-lg btn-primary w-full">
-                {loading ? 'Yenilənir…' : 'Şifrəni yenilə'}
+                {loading ? 'Saxlanılır…' : isInvite ? 'Şifrəni təyin et və daxil ol' : 'Şifrəni yenilə'}
               </button>
             </form>
           )}
