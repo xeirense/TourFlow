@@ -297,11 +297,9 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
         <section className="card">
           <div className="card-head">
             <h2 className="card-title">Komandanın yükü</h2>
-            <span className="text-xs text-slate-500 truncate">
-              {unassigned > 0
-                ? <Link href="/dashboard/clients?m=none" className="text-brand-700 hover:underline">{unassigned} müştəri təyin olunmayıb</Link>
-                : 'Sətrə basın — həmin menecerin təklifləri'}
-            </span>
+            {unassigned > 0
+              ? <Link href="/dashboard/clients?m=none" className="text-xs text-brand-700 hover:underline flex-shrink-0">{unassigned} təyin olunmayıb</Link>
+              : <span className="text-xs text-slate-500 truncate hidden sm:block">Ada basın — həmin menecerin təklifləri</span>}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

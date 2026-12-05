@@ -76,6 +76,8 @@ function CreatePageContent() {
   const [managerName,     setManagerName]     = useState('');
   const [managerWhatsapp, setManagerWhatsapp] = useState('');
   const [profileLoaded,   setProfileLoaded]   = useState(false);
+  // The agency block comes from the profile: shown as one line, opened only to change it
+  const [editAgency, setEditAgency] = useState(false);
 
   // Load agency profile on mount
   useEffect(() => {
@@ -678,12 +680,29 @@ function CreatePageContent() {
 
         {/* ── 1. Agency / Manager ─────────────────────────────────────── */}
         <Section title="Agentlik və menecer" icon="building" description="Müştərinin görəcəyi əlaqə məlumatları">
-          {!profileLoaded && (
+          {!profileLoaded ? (
             <p className="text-xs text-slate-500 flex items-center gap-1.5">
               <span className="inline-block w-3 h-3 border-2 border-slate-300 border-t-ink rounded-full animate-spin" />
               Profil yüklənir...
             </p>
-          )}
+          ) : !editAgency && managerWhatsapp.trim() ? (
+            <div className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 font-semibold text-sm flex items-center justify-center flex-shrink-0" aria-hidden>
+                {(agencyName || 'S').charAt(0).toUpperCase()}
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-ink truncate">{agencyName || 'Səyahət Təklifi'}</p>
+                <p className="text-xs text-slate-500 truncate">
+                  {managerName ? `${managerName} · ` : ''}<span className="tabular-nums">{managerWhatsapp}</span>
+                </p>
+              </div>
+              <button type="button" onClick={() => setEditAgency(true)} className="btn btn-sm btn-ghost flex-shrink-0">
+                <Icon name="edit" className="w-3.5 h-3.5" />
+                Dəyiş
+              </button>
+            </div>
+          ) : (
+          <>
           <Field label="Agentliyin adı">
             <input
               type="text"
@@ -702,7 +721,7 @@ function CreatePageContent() {
               className={inputCls}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Menecerin adı">
               <input
                 type="text"
@@ -723,6 +742,8 @@ function CreatePageContent() {
               />
             </Field>
           </div>
+          </>
+          )}
         </Section>
 
         {/* ── 2. Client / Trip details ─────────────────────────────────── */}

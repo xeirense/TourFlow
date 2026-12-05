@@ -90,11 +90,6 @@ export default function AppHeader(props: AppHeaderProps) {
                 >
                   <Icon name={item.icon} className="w-4 h-4 hidden 2xl:block" />
                   {item.label}
-                  {item.href === '/dashboard/team' && props.teamCount > 0 && (
-                    <span className="ml-0.5 text-[10px] font-semibold text-slate-500 bg-slate-100 rounded-full px-1.5 py-px">
-                      {props.teamCount}
-                    </span>
-                  )}
                   {active && <span className="absolute left-2.5 right-2.5 bottom-0 h-0.5 bg-brand-600 rounded-full" />}
                 </Link>
               );
