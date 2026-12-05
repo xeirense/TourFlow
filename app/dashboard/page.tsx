@@ -305,10 +305,10 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
-                  <th className="font-medium px-4 sm:px-5 py-2">Menecer</th>
-                  <th className="font-medium px-2 py-2 text-right">Aktiv müştəri</th>
-                  <th className="font-medium px-2 py-2 text-right whitespace-nowrap">Təklif · 30 gün</th>
-                  <th className="font-medium px-4 sm:px-5 py-2 text-right">Otel seçib</th>
+                  <th className="font-medium pl-4 pr-2 sm:px-5 py-2">Menecer</th>
+                  <th className="font-medium px-2 py-2 text-right"><span className="sm:hidden">Müştəri</span><span className="hidden sm:inline">Aktiv müştəri</span></th>
+                  <th className="font-medium px-2 py-2 text-right whitespace-nowrap"><span className="sm:hidden">Təklif</span><span className="hidden sm:inline">Təklif · 30 gün</span></th>
+                  <th className="font-medium pl-2 pr-4 sm:px-5 py-2 text-right"><span className="sm:hidden">Otel</span><span className="hidden sm:inline">Otel seçib</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -317,7 +317,7 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
                   const dash = <span className="text-slate-300">—</span>;
                   return (
                     <tr key={t.id} className={`hover:bg-slate-50/70 ${mgr === t.id ? 'bg-brand-50/60' : ''}`}>
-                      <td className="px-4 sm:px-5 py-2.5">
+                      <td className="pl-4 pr-2 sm:px-5 py-2.5">
                         <Link href={filterHref('m', mgr === t.id ? '' : t.id)} className={`hover:underline ${mgr === t.id ? 'text-brand-700 font-medium' : 'text-ink'}`}>
                           {nameOf[t.id]}
                         </Link>
@@ -326,10 +326,10 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
                         {l.clients
                           ? <Link href={`/dashboard/clients?m=${t.id}`} className="hover:underline">{l.clients}</Link>
                           : dash}
-                        {l.unopened > 0 && <span className="ml-1.5 text-[11px] text-brand-700" title="Hələ açılmayıb">+{l.unopened} yeni</span>}
+                        {l.unopened > 0 && <span className="block sm:inline sm:ml-1.5 text-[11px] text-brand-700" title="Hələ açılmayıb">+{l.unopened} yeni</span>}
                       </td>
                       <td className="px-2 py-2.5 text-right tabular-nums">{l.offers || dash}</td>
-                      <td className="px-4 sm:px-5 py-2.5 text-right tabular-nums">{l.selected ? <span className="font-medium">{l.selected}</span> : dash}</td>
+                      <td className="pl-2 pr-4 sm:px-5 py-2.5 text-right tabular-nums">{l.selected ? <span className="font-medium">{l.selected}</span> : dash}</td>
                     </tr>
                   );
                 })}
