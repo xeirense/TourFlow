@@ -5,17 +5,14 @@ import { getAuth } from '@/lib/auth';
 import { linkPendingInvite, getCurrentUserRole, getTeam, type CurrentUserRole } from '@/lib/role';
 import { SOURCE_LABELS, type ClientSource } from '@/lib/types';
 import { agencyHasFeature } from '@/lib/plan-server';
-import CopyButton from './CopyButton';
-import WhatsAppMsgButton from './WhatsAppMsgButton';
-import OfferMenu from './OfferMenu';
 import TodayReminders from './TodayReminders';
+import OffersBoard, { OFFER_STATUS, type OfferStatusKey, type BoardOffer } from './OffersBoard';
 import Onboarding, { type OnboardingStep } from './Onboarding';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 import AssignClient from './clients/AssignClient';
 import { formatPhone } from '@/lib/phone';
 import { personLabel } from '@/lib/people';
-import FilterSelect from '@/app/components/FilterSelect';
 
 // ─── Row type from offers table ───────────────────────────────────────────────
 interface OfferRow {
@@ -57,17 +54,8 @@ function timeAgo(iso: string): string {
   return formatDate(iso);
 }
 
-// Offer status filter (owner): one signal per offer, same order as the pill
-type OfferStatusKey = '' | 'contact' | 'waiting' | 'viewed' | 'responded' | 'selected';
-const OFFER_STATUS: { key: OfferStatusKey; label: string }[] = [
-  { key: '',          label: 'Hamısı' },
-  { key: 'contact',   label: 'Əlaqə gözləyir' },
-  { key: 'waiting',   label: 'Açılmayıb' },
-  { key: 'viewed',    label: 'Baxılıb' },
-  { key: 'responded', label: 'Cavab verib' },
-  { key: 'selected',  label: 'Otel seçib' },
-];
-function offerStatus(o: Pick<OfferRow, 'status' | 'customer_response' | 'views_count'>): Exclude<OfferStatusKey, '' | 'contact'> {
+// One status per offer, same order as the filter chips
+function offerStatus(o: Pick<OfferRow, 'status' | 'customer_response' | 'views_count'>): BoardOffer['status'] {
   if (o.status === 'selected') return 'selected';
   if (o.customer_response)     return 'responded';
   if ((o.views_count ?? 0) > 0) return 'viewed';
@@ -77,24 +65,48 @@ function offerStatus(o: Pick<OfferRow, 'status' | 'customer_response' | 'views_c
 // Needs a call or message now: the client chose a hotel, or looked at the offer
 // and said nothing. Only recent activity on offers that are still valid.
 const CONTACT_WINDOW_MS = 14 * 86_400_000;
-type ContactReason = 'selected' | 'silent';
-function contactReason(o: OfferRow): ContactReason | null {
-  if (o.expires_at && new Date(o.expires_at) < new Date()) return null;
-  if (!o.last_viewed_at || Date.now() - new Date(o.last_viewed_at).getTime() > CONTACT_WINDOW_MS) return null;
-  if (o.status === 'selected') return 'selected';
-  if ((o.views_count ?? 0) > 0 && !o.customer_response) return 'silent';
-  return null;
-}
-function needsContact(offers: OfferRow[]): OfferRow[] {
-  return offers
-    .filter(o => contactReason(o))
-    .sort((a, b) =>
-      (contactReason(a) === 'selected' ? 0 : 1) - (contactReason(b) === 'selected' ? 0 : 1)
-      || new Date(b.last_viewed_at!).getTime() - new Date(a.last_viewed_at!).getTime());
+function needsContact(o: OfferRow): boolean {
+  if (o.expires_at && new Date(o.expires_at) < new Date()) return false;
+  if (!o.last_viewed_at || Date.now() - new Date(o.last_viewed_at).getTime() > CONTACT_WINDOW_MS) return false;
+  return o.status === 'selected' || ((o.views_count ?? 0) > 0 && !o.customer_response);
 }
 
-function pct(part: number, total: number): string | undefined {
-  return total ? `${Math.round((part / total) * 100)}%` : undefined;
+function pillOf(o: OfferRow): BoardOffer['pill'] {
+  if (o.status === 'selected') return { label: `Seçdi: ${o.selected_hotel ?? ''}`, tone: 'strong' };
+  switch (o.customer_response) {
+    case 'interested':     return { label: 'Maraqlanır', tone: 'brand' };
+    case 'price_high':     return { label: 'Qiymət yüksəkdir', tone: 'neutral' };
+    case 'not_interested': return { label: 'Maraqlanmır', tone: 'muted' };
+  }
+  if ((o.views_count ?? 0) > 0) return { label: `Baxılıb · ${o.views_count}`, tone: 'neutral' };
+  return { label: 'Gözlənilir', tone: 'muted' };
+}
+
+/** Server-side shaping: the client list gets ready strings, so nothing differs on hydration. */
+function toBoard(o: OfferRow, sender: string | null): BoardOffer {
+  const expired = o.expires_at ? new Date(o.expires_at) < new Date() : false;
+  const daysLeft = o.expires_at ? Math.ceil((new Date(o.expires_at).getTime() - Date.now()) / 86_400_000) : null;
+  return {
+    id: o.id,
+    clientName: o.client_name,
+    destination: o.destination,
+    dateRange: o.date_range,
+    nights: o.nights,
+    hotelsCount: o.hotels?.length ?? 0,
+    hotelLabel: o.hotels?.length ? (o.hotels.length === 1 ? o.hotels[0].name : `${o.hotels.length} otel variantı`) : null,
+    created: formatDate(o.created_at),
+    seen: expired ? 'Müddəti bitib' : o.last_viewed_at ? `Son baxış ${timeAgo(o.last_viewed_at)}` : 'Hələ açılmayıb',
+    seenMuted: expired,
+    expiresSoon: !expired && daysLeft !== null && daysLeft <= 7 ? `${daysLeft} gün qalıb` : null,
+    isAlternative: !!o.parent_offer_id,
+    customerNote: o.customer_note,
+    sender,
+    clientPhone: o.client_phone,
+    status: offerStatus(o),
+    contact: needsContact(o),
+    pill: pillOf(o),
+    priceHigh: o.customer_response === 'price_high',
+  };
 }
 
 export default async function DashboardPage({
@@ -117,7 +129,7 @@ export default async function DashboardPage({
 
   return me.role === 'owner'
     ? <OwnerDashboard me={me} sp={sp} siteUrl={siteUrl} />
-    : <ManagerDashboard me={me} siteUrl={siteUrl} />;
+    : <ManagerDashboard me={me} sp={sp} siteUrl={siteUrl} />;
 }
 
 const OFFER_COLUMNS = 'id, client_name, destination, date_range, nights, hotels, created_at, views_count, selected_hotel, status, customer_response, expires_at, last_viewed_at, parent_offer_id, customer_note, created_by, agency_id, client_phone';
@@ -125,7 +137,8 @@ const OFFER_COLUMNS = 'id, client_name, destination, date_range, nights, hotels,
 // ═════════════════════════════════════════════════════════════════════════════
 //  MANAGER — personal workspace: new leads first, today's work, own offers
 // ═════════════════════════════════════════════════════════════════════════════
-async function ManagerDashboard({ me, siteUrl }: { me: CurrentUserRole; siteUrl: string }) {
+async function ManagerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Record<string, string>; siteUrl: string }) {
+  const status = (OFFER_STATUS.some(s => s.key === sp.s) ? sp.s : '') as OfferStatusKey;
   const { supabase } = await getAuth();
 
   const [{ data: profile }, { data: offersData }, { data: remindersData }, { data: newLeadsData }, canAltOffer] = await Promise.all([
@@ -145,8 +158,6 @@ async function ManagerDashboard({ me, siteUrl }: { me: CurrentUserRole; siteUrl:
   const newLeads = (newLeadsData ?? []) as {
     id: string; full_name: string; phone: string; interest: string | null; source: ClientSource | null; assigned_at: string | null;
   }[];
-  const viewed   = offers.filter(o => (o.views_count ?? 0) > 0).length;
-  const selected = offers.filter(o => o.status === 'selected').length;
   const firstName = me.fullName.includes('@') ? '' : me.fullName.split(/\s+/)[0];
 
   return (
@@ -201,20 +212,16 @@ async function ManagerDashboard({ me, siteUrl }: { me: CurrentUserRole; siteUrl:
         )}
       </section>
 
-      {/* ── My numbers ───────────────────────────────────────────────── */}
-      <KpiRow sent={offers.length} viewed={viewed} responded={offers.filter(o => o.customer_response).length} selected={selected} />
-
-      <ContactNow offers={needsContact(offers)} />
-
       {/* ── Today ────────────────────────────────────────────────────── */}
       <TodayReminders reminders={(remindersData ?? []) as unknown as Parameters<typeof TodayReminders>[0]['reminders']} />
 
-      <OffersList
+      <OffersBoard
         title="Son təkliflərim"
-        offers={offers}
+        offers={offers.map(o => toBoard(o, null))}
         siteUrl={siteUrl}
         waNumber={(profile?.whatsapp ?? '').replace(/\D/g, '')}
         canAltOffer={canAltOffer}
+        initialStatus={status}
       />
     </main>
   );
@@ -254,9 +261,6 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
   ]);
 
   const allOffers = (offersData ?? []) as OfferRow[];
-  const contact   = needsContact(allOffers);
-  const offers    = status === 'contact' ? contact
-                  : status ? allOffers.filter(o => offerStatus(o) === status) : allOffers;
 
   const load: Record<string, { clients: number; unopened: number }> = {};
   for (const t of team) load[t.id] = { clients: 0, unopened: 0 };
@@ -267,9 +271,6 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
     l.clients++; if (c.is_new_assignment) l.unopened++;
   }
 
-  const viewedCount    = allOffers.filter(o => (o.views_count ?? 0) > 0).length;
-  const respondedCount = allOffers.filter(o => o.customer_response).length;
-  const selectedCount  = allOffers.filter(o => o.status === 'selected').length;
 
   const prof = profile;
   const onboarding: OnboardingStep[] = [
@@ -286,15 +287,6 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
     clients: load[t.id]?.clients ?? 0,
     unopened: load[t.id]?.unopened ?? 0,
   }));
-
-  function filterHref(key: 'm' | 's', val: string) {
-    const p = new URLSearchParams();
-    const next = { m: mgr, s: status, [key]: val };
-    if (next.m) p.set('m', next.m);
-    if (next.s) p.set('s', next.s);
-    const q = p.toString();
-    return q ? `/dashboard?${q}` : '/dashboard';
-  }
 
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
@@ -315,280 +307,18 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
 
       <Onboarding steps={onboarding} userId={me.userId} />
 
-      {/* ── Team KPIs ────────────────────────────────────────────────── */}
-      <KpiRow sent={allOffers.length} viewed={viewedCount} responded={respondedCount} selected={selectedCount} />
-
-      <ContactNow offers={contact} moreHref={contact.length > CONTACT_SHOWN ? filterHref('s', 'contact') : undefined} sender={hasTeam ? (o => nameOf[o.created_by ?? o.agency_id] ?? null) : undefined} />
-
       <TodayReminders reminders={(remindersData ?? []) as unknown as Parameters<typeof TodayReminders>[0]['reminders']} />
 
-      {/* ── One filter row: status chips + manager ─────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap flex-1">
-          {OFFER_STATUS.map(s => (
-            <Link key={s.key || 'all'} href={filterHref('s', s.key)} className={`chip ${status === s.key ? 'chip-active' : ''}`}>
-              {s.label}
-              {s.key === 'contact' && contact.length > 0 && <span className="tabular-nums opacity-70">{contact.length}</span>}
-            </Link>
-          ))}
-        </div>
-        {hasTeam && (
-          <form action="/dashboard" method="get" className="sm:w-52 flex-shrink-0">
-            {status && <input type="hidden" name="s" value={status} />}
-            <FilterSelect name="m" defaultValue={mgr} label="Menecer" className="w-full">
-              <option value="">Bütün menecerlər</option>
-              {team.map(t => <option key={t.id} value={t.id}>{nameOf[t.id]}</option>)}
-            </FilterSelect>
-          </form>
-        )}
-      </div>
-
-      <OffersList
+      <OffersBoard
         title="Son təkliflər"
-        offers={offers}
+        offers={allOffers.map(o => toBoard(o, hasTeam && !mgr ? nameOf[o.created_by ?? o.agency_id] ?? null : null))}
         siteUrl={siteUrl}
         waNumber={(profile?.whatsapp ?? '').replace(/\D/g, '')}
         canAltOffer={canAltOffer}
-        senderOf={hasTeam && !mgr ? (o => nameOf[o.created_by ?? o.agency_id] ?? null) : undefined}
-        emptyText={status === 'contact' ? 'Hazırda əlaqə gözləyən müştəri yoxdur' : status || mgr ? 'Bu filtrə uyğun təklif yoxdur' : undefined}
+        initialStatus={status}
+        team={hasTeam ? team.map(t => ({ id: t.id, name: nameOf[t.id] })) : undefined}
+        manager={mgr}
       />
     </main>
   );
-}
-
-// ─── Offers list (both views) ─────────────────────────────────────────────────
-function OffersList({
-  title, offers, siteUrl, waNumber, canAltOffer, senderOf, emptyText,
-}: {
-  title: string;
-  offers: OfferRow[];
-  siteUrl: string;
-  waNumber: string;
-  canAltOffer: boolean;
-  senderOf?: (o: OfferRow) => string | null;
-  emptyText?: string;
-}) {
-  return (
-    <section className="card">
-      <div className="card-head">
-        <h2 className="card-title">{title}</h2>
-        <span className="text-xs text-slate-500 tabular-nums">{offers.length}</span>
-      </div>
-
-      {offers.length === 0 ? (
-        emptyText ? (
-          <p className="px-5 py-10 text-center text-sm text-slate-500">{emptyText}</p>
-        ) : (
-          <div className="px-5 py-16 text-center">
-            <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-              <Icon name="inbox" className="w-6 h-6" />
-            </div>
-            <p className="text-ink font-medium text-sm mt-4">Hələ təklif göndərməmisiniz</p>
-            <p className="text-slate-500 text-sm mt-1">İlk təklifi yaradın və linki müştəriyə WhatsApp-la göndərin.</p>
-            <Link href="/create" className="btn btn-md btn-primary mt-5">
-              <Icon name="plus" className="w-4 h-4" strokeWidth={2} />
-              Yeni təklif
-            </Link>
-          </div>
-        )
-      ) : (
-        <ul className="divide-y divide-slate-100">
-          {offers.map(offer => {
-            const offerUrl      = `${siteUrl}/offer/${offer.id}`;
-            const isExpired     = offer.expires_at ? new Date(offer.expires_at) < new Date() : false;
-            const expiresInDays = offer.expires_at
-              ? Math.ceil((new Date(offer.expires_at).getTime() - Date.now()) / 86_400_000)
-              : null;
-            const sender = senderOf?.(offer) ?? null;
-
-            return (
-              <li key={offer.id} className="px-4 sm:px-5 py-4 hover:bg-slate-50/60 transition-colors">
-                <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-ink text-sm">{offer.client_name}</span>
-                      <span className="text-slate-300">/</span>
-                      <span className="text-sm text-slate-600">{offer.destination}</span>
-                      {offer.parent_offer_id && <span className="pill pill-neutral">Alternativ</span>}
-                    </div>
-
-                    <div className="flex items-center gap-x-4 gap-y-1 mt-1.5 flex-wrap text-xs text-slate-500">
-                      {offer.date_range && (
-                        <span className="inline-flex items-center gap-1">
-                          <Icon name="calendar" className="w-3.5 h-3.5 text-slate-400" />
-                          {offer.date_range}
-                        </span>
-                      )}
-                      {offer.hotels?.length > 0 && (
-                        <span className="inline-flex items-center gap-1 min-w-0">
-                          <Icon name="bed" className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                          <span className="truncate max-w-[220px] sm:max-w-[260px]">
-                            {offer.hotels.length === 1 ? offer.hotels[0].name : `${offer.hotels.length} otel variantı`}
-                          </span>
-                        </span>
-                      )}
-                      <span>{formatDate(offer.created_at)}</span>
-                      {sender && (
-                        <span className="inline-flex items-center gap-1 min-w-0">
-                          <Icon name="user" className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                          <span className="truncate max-w-[180px]">{sender}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {offer.customer_note && (
-                      <p className="mt-2 text-xs text-slate-600 border-l-2 border-brand-300 pl-2.5 max-w-lg line-clamp-2">
-                        <span className="text-slate-400">Müştərinin qeydi: </span>
-                        {offer.customer_note}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="md:w-56 flex-shrink-0 min-w-0">
-                    <StatusPill offer={offer} />
-                    <p className="text-xs text-slate-500 mt-1">
-                      {isExpired ? (
-                        <span className="text-slate-400">Müddəti bitib</span>
-                      ) : (
-                        <>
-                          {offer.last_viewed_at ? `Son baxış ${timeAgo(offer.last_viewed_at)}` : 'Hələ açılmayıb'}
-                          {expiresInDays !== null && expiresInDays <= 7 && (
-                            <span className="text-slate-400"> · {expiresInDays} gün qalıb</span>
-                          )}
-                        </>
-                      )}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <WhatsAppMsgButton
-                      clientName={offer.client_name}
-                      destination={offer.destination}
-                      dateRange={offer.date_range}
-                      nights={offer.nights}
-                      hotelsCount={offer.hotels?.length ?? 0}
-                      offerLink={offerUrl}
-                      clientPhone={offer.client_phone ?? undefined}
-                      waNumber={waNumber}
-                    />
-                    <CopyButton url={offerUrl} />
-                    <OfferMenu
-                      offerId={offer.id}
-                      previewUrl={`${offerUrl}?preview=1`}
-                      showAlternative={canAltOffer && offer.customer_response === 'price_high'}
-                    />
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-// ─── Clients to contact now (both views) ─────────────────────────────────────
-const CONTACT_SHOWN = 5;
-function ContactNow({ offers, moreHref, sender }: {
-  offers: OfferRow[];
-  moreHref?: string;
-  sender?: (o: OfferRow) => string | null;
-}) {
-  if (offers.length === 0) return null;
-  return (
-    <section className="card border-brand-200">
-      <div className="card-head">
-        <h2 className="card-title flex items-center gap-2">
-          <Icon name="phone" className="w-4 h-4 text-brand-600" />
-          İndi əlaqə saxlayın
-        </h2>
-        <span className="text-xs text-slate-500 tabular-nums">{offers.length}</span>
-      </div>
-      <ul className="divide-y divide-slate-100">
-        {offers.slice(0, CONTACT_SHOWN).map(o => {
-          const selected = o.status === 'selected';
-          const phone = (o.client_phone ?? '').replace(/\D/g, '');
-          const who = sender?.(o);
-          return (
-            <li key={o.id} className="flex items-center gap-3 px-4 sm:px-5 py-3">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-ink truncate">
-                  <span className="font-medium">{o.client_name}</span>
-                  <span className="text-slate-400"> · {o.destination}</span>
-                </p>
-                <p className="text-xs mt-0.5 truncate">
-                  {selected
-                    ? <span className="font-medium text-brand-700">Otel seçib: {o.selected_hotel}</span>
-                    : <span className="text-amber-700">Baxıb, cavab verməyib{(o.views_count ?? 0) > 1 ? ` · ${o.views_count} dəfə` : ''}</span>}
-                  <span className="text-slate-400"> · {timeAgo(o.last_viewed_at!)}{who ? ` · ${who}` : ''}</span>
-                </p>
-              </div>
-              {phone ? (
-                <a href={`https://wa.me/${phone}`} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-secondary flex-shrink-0">
-                  <Icon name="message" className="w-3.5 h-3.5" />
-                  Yaz
-                </a>
-              ) : (
-                <a href={`/offer/${o.id}?preview=1`} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost flex-shrink-0">
-                  Təklif
-                </a>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {moreHref && (
-        <Link href={moreHref} className="block px-4 sm:px-5 py-2.5 text-xs text-brand-700 hover:underline border-t border-slate-100">
-          Hamısına bax ({offers.length}) →
-        </Link>
-      )}
-    </section>
-  );
-}
-
-// ─── The same 4 numbers for owner and manager ───────────────────────────────
-function KpiRow({ sent, viewed, responded, selected }: { sent: number; viewed: number; responded: number; selected: number }) {
-  return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <Kpi label="Göndərilib"  value={sent} />
-      <Kpi label="Baxılıb"     value={viewed}    hint={pct(viewed, sent)} />
-      <Kpi label="Cavab verib" value={responded} hint={pct(responded, sent)} />
-      <Kpi label="Otel seçib"  value={selected}  hint={pct(selected, sent)} accent />
-    </div>
-  );
-}
-
-// ─── KPI card ─────────────────────────────────────────────────────────────────
-function Kpi({ label, value, hint, accent }: { label: string; value: number; hint?: string; accent?: boolean }) {
-  return (
-    <div className="card px-4 py-4">
-      <p className="section-title">{label}</p>
-      <div className="flex items-baseline gap-2 mt-2">
-        <p className={`text-2xl font-semibold tracking-tight ${accent ? 'text-brand-700' : 'text-ink'}`}>{value}</p>
-        {hint && <p className="text-xs text-slate-500">{hint}</p>}
-      </div>
-    </div>
-  );
-}
-
-// ─── Status pill: one clear signal per offer ─────────────────────────────────
-function StatusPill({ offer }: { offer: OfferRow }) {
-  if (offer.status === 'selected') {
-    return (
-      <span className="pill pill-strong max-w-full">
-        <Icon name="check" className="w-3 h-3 flex-shrink-0" strokeWidth={2.5} />
-        <span className="truncate">Seçdi: {offer.selected_hotel}</span>
-      </span>
-    );
-  }
-  switch (offer.customer_response) {
-    case 'interested':     return <span className="pill pill-brand">Maraqlanır</span>;
-    case 'price_high':     return <span className="pill pill-neutral">Qiymət yüksəkdir</span>;
-    case 'not_interested': return <span className="pill pill-neutral text-slate-400">Maraqlanmır</span>;
-  }
-  if ((offer.views_count ?? 0) > 0) {
-    return <span className="pill pill-neutral">Baxılıb · {offer.views_count}</span>;
-  }
-  return <span className="pill pill-neutral text-slate-400">Gözlənilir</span>;
 }
