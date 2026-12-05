@@ -8,16 +8,7 @@ import CopyButton from './CopyButton';
 import WhatsAppMsgButton from './WhatsAppMsgButton';
 import OfferMenu from './OfferMenu';
 
-export type OfferStatusKey = '' | 'contact' | 'waiting' | 'viewed' | 'responded' | 'selected';
-
-export const OFFER_STATUS: { key: OfferStatusKey; label: string }[] = [
-  { key: '',          label: 'Hamısı' },
-  { key: 'contact',   label: 'Əlaqə gözləyir' },
-  { key: 'waiting',   label: 'Açılmayıb' },
-  { key: 'viewed',    label: 'Baxılıb' },
-  { key: 'responded', label: 'Cavab verib' },
-  { key: 'selected',  label: 'Otel seçib' },
-];
+import { OFFER_STATUS, type OfferStatusKey } from './offer-status';
 
 /** One offer as the list shows it; dates are formatted on the server. */
 export interface BoardOffer {

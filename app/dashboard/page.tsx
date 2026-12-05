@@ -6,7 +6,8 @@ import { linkPendingInvite, getCurrentUserRole, getTeam, type CurrentUserRole } 
 import { SOURCE_LABELS, type ClientSource } from '@/lib/types';
 import { agencyHasFeature } from '@/lib/plan-server';
 import TodayReminders from './TodayReminders';
-import OffersBoard, { OFFER_STATUS, type OfferStatusKey, type BoardOffer } from './OffersBoard';
+import OffersBoard, { type BoardOffer } from './OffersBoard';
+import { OFFER_STATUS, type OfferStatusKey } from './offer-status';
 import Onboarding, { type OnboardingStep } from './Onboarding';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
