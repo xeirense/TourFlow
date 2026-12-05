@@ -71,7 +71,7 @@ export default function AppHeader(props: AppHeaderProps) {
             </span>
             <span className="hidden sm:block lg:hidden 2xl:block font-semibold text-ink text-sm">TourFlow</span>
             <span className="hidden sm:block lg:hidden 2xl:block w-px h-5 bg-slate-200" />
-            <span className="text-sm font-medium text-slate-700 truncate max-w-[140px] sm:max-w-[200px] lg:max-w-[120px] xl:max-w-[200px]">
+            <span className="text-sm font-medium text-slate-700 truncate max-w-[140px] sm:max-w-[200px] lg:max-w-[130px] 2xl:max-w-[200px]">
               {props.agencyName}
             </span>
           </Link>
@@ -114,7 +114,7 @@ export default function AppHeader(props: AppHeaderProps) {
               }`}
             >
               <Icon name="shield" className="w-4 h-4" />
-              <span className="hidden md:inline lg:hidden xl:inline">Rəhbər paneli</span>
+              <span className="hidden md:inline lg:hidden 2xl:inline">Rəhbər paneli</span>
             </Link>
           )}
 
@@ -122,7 +122,7 @@ export default function AppHeader(props: AppHeaderProps) {
           {!props.isOwner ? (
             <span
               title="Siz bu agentlikdə menecersiniz"
-              className="hidden sm:inline-flex lg:hidden xl:inline-flex items-center gap-1.5 text-xs rounded-full border border-slate-200 bg-slate-50 text-slate-600 px-2.5 py-1 whitespace-nowrap"
+              className="hidden sm:inline-flex lg:hidden 2xl:inline-flex items-center gap-1.5 text-xs rounded-full border border-slate-200 bg-slate-50 text-slate-600 px-2.5 py-1 whitespace-nowrap"
             >
               <Icon name="user" className="w-3.5 h-3.5" />
               <span className="font-semibold">Menecer</span>
@@ -131,7 +131,7 @@ export default function AppHeader(props: AppHeaderProps) {
           <Link
             href="/dashboard/plan"
             title="Plan və istifadə"
-            className={`hidden sm:inline-flex lg:hidden xl:inline-flex items-center gap-1.5 text-xs rounded-full border px-2.5 py-1 whitespace-nowrap transition-colors ${
+            className={`hidden sm:inline-flex lg:hidden 2xl:inline-flex items-center gap-1.5 text-xs rounded-full border px-2.5 py-1 whitespace-nowrap transition-colors ${
               props.planUrgent
                 ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'
                 : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
