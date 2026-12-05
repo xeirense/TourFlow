@@ -186,7 +186,7 @@ function CreatePageContent() {
   const [clientName,     setClientName]     = useState('');
   const [clientPhone,    setClientPhone]    = useState('');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
-  const [dupClient, setDupClient] = useState<{ id: string; name: string } | null>(null);
+  const [dupClient, setDupClient] = useState<{ id: string; name: string; assignedName: string | null; canOpen: boolean } | null>(null);
   const dupTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [destination, setDestination] = useState('');
   const [startDate,   setStartDate]   = useState('');
@@ -230,7 +230,7 @@ function CreatePageContent() {
         const res  = await fetch(`/api/clients?phone_exact=${encodeURIComponent(norm)}`);
         const data = await res.json();
         if (data?.id) {
-          setDupClient({ id: data.id, name: data.full_name });
+          setDupClient({ id: data.id, name: data.full_name, assignedName: data.assigned_name ?? null, canOpen: !!data.can_open });
         } else {
           setDupClient(null);
         }
@@ -800,7 +800,11 @@ function CreatePageContent() {
             <div className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-2.5 flex items-center justify-between gap-3 flex-wrap">
               <p className="text-xs text-ink flex items-start gap-1.5">
                 <Icon name="info" className="w-4 h-4 text-brand-600 flex-shrink-0" />
-                <span>Bu nömrə artıq <strong className="font-medium">{dupClient.name}</strong> kartında var. Təklif bu karta bağlanacaq.</span>
+                <span>
+                  Bu nömrə artıq <strong className="font-medium">{dupClient.name}</strong> kartında var
+                  {dupClient.assignedName && <> (məsul menecer: <strong className="font-medium">{dupClient.assignedName}</strong>)</>}.
+                  {' '}Yeni kart yaradılmayacaq — təklif bu karta bağlanacaq.
+                </span>
               </p>
               <div className="flex gap-2 flex-shrink-0">
                 <button
@@ -814,6 +818,7 @@ function CreatePageContent() {
                 >
                   Bu kartı istifadə et
                 </button>
+                {dupClient.canOpen && (
                 <a
                   href={`/dashboard/clients/${dupClient.id}`}
                   target="_blank"
@@ -822,6 +827,7 @@ function CreatePageContent() {
                 >
                   Kartı aç
                 </a>
+                )}
               </div>
             </div>
           )}

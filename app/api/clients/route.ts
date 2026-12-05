@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
-import { normalizePhone } from '@/lib/phone';
 import type { ClientSource } from '@/lib/types';
 
 // ── GET /api/clients — list clients for current agency ──────────────────────
@@ -17,15 +16,11 @@ export async function GET(request: NextRequest) {
     const source      = searchParams.get('source')              ?? '';
     const limit       = Math.min(200, parseInt(searchParams.get('limit') ?? '100', 10));
 
-    // Exact phone match check (used by create page for duplicate detection)
+    // Exact phone match check (create page): looks in the whole agency base,
+    // so a manager also learns that a number is already someone else's card.
     if (phoneExact) {
-      const norm = normalizePhone(phoneExact);
-      const { data: match } = await supabase
-        .from('clients')
-        .select('id, full_name')
-        .eq('agency_owner_id', user.id)
-        .eq('normalized_phone', norm)
-        .maybeSingle();
+      const { data: match, error } = await supabase.rpc('find_agency_client', { p_phone: phoneExact });
+      if (error) throw error;
       return NextResponse.json(match ?? null);
     }
 
@@ -65,7 +60,11 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// ── POST /api/clients — create a new client ────────────────────────────────
+// ── POST /api/clients — add a client to the agency's base ──────────────────
+// The card always belongs to the agency (the owner), whoever adds it; a
+// manager's new card is assigned to that manager. One card per phone number:
+// if the number is already in the base, nothing new is created and 409 returns
+// the existing card so the offer can be linked to it.
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -73,73 +72,42 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'İcazə yoxdur' }, { status: 401 });
 
     const body = await request.json();
-    const {
-      fullName, phone, email, birthday, notes, tags, source,
-      budgetMin, budgetMax, currency, travelers,
-      preferredDestinations, preferredStars, preferredMeal,
-      assignedManagerId,
-    } = body as {
-      fullName: string;
-      phone?: string;
-      email?: string;
-      birthday?: string;
-      notes?: string;
-      tags?: string[];
-      source?: ClientSource;
-      budgetMin?: number;
-      budgetMax?: number;
-      currency?: string;
+    const { fullName, phone, source, travelers } = body as {
+      fullName:   string;
+      phone?:     string;
+      source?:    ClientSource;
       travelers?: { adults: number; children: number; child_ages: number[] };
-      preferredDestinations?: string[];
-      preferredStars?: number;
-      preferredMeal?: string;
-      assignedManagerId?: string;
     };
 
     if (!fullName?.trim()) {
       return NextResponse.json({ error: 'Müştərinin adı tələb olunur' }, { status: 400 });
     }
 
-    const normalizedPhone = phone?.trim() ? normalizePhone(phone.trim()) : '';
-
-    // Duplicate phone check: if a client with this normalized phone already exists for this agency, return 409
-    if (normalizedPhone) {
-      const { data: existing } = await supabase
-        .from('clients')
-        .select('id, full_name')
-        .eq('agency_owner_id', user.id)
-        .eq('normalized_phone', normalizedPhone)
-        .maybeSingle();
-
-      if (existing) {
-        return NextResponse.json(
-          { error: 'duplicate_phone', existingId: existing.id, existingName: existing.full_name },
-          { status: 409 },
-        );
-      }
-    }
-
-    const { data, error } = await supabase.from('clients').insert({
-      agency_owner_id:        user.id,
-      assigned_manager_id:    assignedManagerId ?? null,
-      full_name:              fullName.trim(),
-      phone:                  normalizedPhone || phone?.trim() || '',
-      email:                  email?.trim()   || null,
-      birthday:               birthday        || null,
-      notes:                  notes?.trim()   || null,
-      tags:                   tags            ?? [],
-      source:                 source          ?? 'whatsapp',
-      budget_min:             budgetMin       ?? null,
-      budget_max:             budgetMax       ?? null,
-      currency:               currency        ?? 'AZN',
-      travelers:              travelers       ?? { adults: 2, children: 0, child_ages: [] },
-      preferred_destinations: preferredDestinations ?? [],
-      preferred_stars:        preferredStars  ?? null,
-      preferred_meal:         preferredMeal   ?? null,
-    }).select().single();
-
+    const { data, error } = await supabase.rpc('save_agency_client', {
+      p_full_name: fullName.trim(),
+      p_phone:     phone?.trim() ?? '',
+      p_travelers: travelers ?? { adults: 2, children: 0, child_ages: [] },
+      p_source:    source ?? 'whatsapp',
+    });
     if (error) throw error;
-    return NextResponse.json(data, { status: 201 });
+
+    const saved = data as {
+      id: string; full_name: string; existed: boolean;
+      assigned_name?: string | null; can_open?: boolean;
+    };
+    if (saved.existed) {
+      return NextResponse.json(
+        {
+          error:        'duplicate_phone',
+          existingId:   saved.id,
+          existingName: saved.full_name,
+          assignedName: saved.assigned_name ?? null,
+          canOpen:      !!saved.can_open,
+        },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json(saved, { status: 201 });
   } catch (err) {
     console.error('[POST /api/clients]', err);
     return NextResponse.json({ error: 'Serverdə xəta' }, { status: 500 });

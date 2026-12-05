@@ -90,6 +90,13 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     if (body.doNotContact          !== undefined) patch.do_not_contact         = !!body.doNotContact;
 
     const { data, error } = await supabase.from('clients').update(patch).eq('id', id).select().single();
+    if (error?.code === '23505') {
+      // idx_clients_agency_phone: one card per phone number in the agency
+      return NextResponse.json(
+        { error: 'Bu nömrə artıq başqa müştəri kartında var. Bir nömrəyə bir kart olur.' },
+        { status: 409 },
+      );
+    }
     if (error) throw error;
     return NextResponse.json(data);
   } catch (err) {
