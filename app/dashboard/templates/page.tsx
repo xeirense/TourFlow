@@ -1,0 +1,97 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import Icon from '@/app/components/Icon';
+import { PageTitle } from '@/app/components/AppHeader';
+import { SEED_TEMPLATES, INCLUDE_LABELS } from '@/lib/seed-templates';
+
+interface Tpl { id: string; name: string; destination: string; nights: number; includes: string[] }
+
+/**
+ * Tour templates: the built-in ones and the user's own (saved from the offer
+ * form with "Şablon kimi saxla"). Each opens the offer form pre-filled.
+ */
+export default function TemplatesPage() {
+  const [own,      setOwn]      = useState<Tpl[]>([]);
+  const [enabled,  setEnabled]  = useState<boolean | null>(null);
+  const [isOwner,  setIsOwner]  = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/plan-status').then(r => r.json())
+      .then(d => { setEnabled(!!d?.features?.templates); setIsOwner(d?.isOwner !== false); })
+      .catch(() => setEnabled(false));
+    fetch('/api/templates').then(r => r.json())
+      .then(d => { if (Array.isArray(d)) setOwn(d); })
+      .catch(() => {});
+  }, []);
+
+  async function remove(id: string) {
+    setDeleting(id);
+    const r = await fetch(`/api/templates/${id}`, { method: 'DELETE' });
+    if (r.ok) setOwn(prev => prev.filter(t => t.id !== id));
+    setDeleting(null);
+  }
+
+  const row = (t: Tpl, deletable: boolean) => (
+    <li key={t.id} className="flex items-center gap-3 px-4 sm:px-5 py-3.5">
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-ink truncate">{t.name}</p>
+        <p className="text-xs text-slate-500 truncate mt-0.5">
+          {t.destination || 'İstiqamət yoxdur'} · {t.nights} gecə
+          {t.includes.length > 0 && <> · {t.includes.map(i => INCLUDE_LABELS[i] ?? i).join(', ')}</>}
+        </p>
+      </div>
+      {deletable && (
+        <button type="button" onClick={() => remove(t.id)} disabled={deleting === t.id}
+          className="btn btn-sm btn-ghost px-2" title="Sil" aria-label={`${t.name}: sil`}>
+          <Icon name="trash" className="w-4 h-4" />
+        </button>
+      )}
+      <Link href={`/create?template=${encodeURIComponent(t.id)}`} className="btn btn-sm btn-secondary flex-shrink-0">
+        Təklif yarat →
+      </Link>
+    </li>
+  );
+
+  return (
+    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-5">
+      <PageTitle title="Şablonlar" subtitle="Tez-tez satılan turları bir kliklə təklifə çevirin" />
+
+      {enabled === false ? (
+        <div className="card p-6 text-sm text-slate-600">
+          <p className="font-medium text-ink">Şablonlar Growth planından aktivdir.</p>
+          <p className="mt-1">
+            {isOwner
+              ? <>Planı <Link href="/dashboard/plan" className="text-brand-700 hover:underline">buradan</Link> dəyişə bilərsiniz.</>
+              : 'Agentliyin planını rəhbər dəyişir.'}
+          </p>
+        </div>
+      ) : (
+        <>
+          <section className="card">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-ink">Mənim şablonlarım</h2>
+              <span className="text-xs text-slate-500">{own.length}</span>
+            </div>
+            {own.length === 0 ? (
+              <p className="px-4 sm:px-5 py-5 text-sm text-slate-500">
+                Hələ öz şablonunuz yoxdur. Təklif formunda “Şablon kimi yadda saxla” düyməsi ilə istiqaməti, gecə sayını və daxil olanları saxlayın.
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100">{own.map(t => row(t, true))}</ul>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100">
+              <h2 className="text-sm font-semibold text-ink">Hazır şablonlar</h2>
+            </div>
+            <ul className="divide-y divide-slate-100">{SEED_TEMPLATES.map(t => row(t, false))}</ul>
+          </section>
+        </>
+      )}
+    </main>
+  );
+}

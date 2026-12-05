@@ -7,7 +7,7 @@ import { notifyAssignment } from '@/lib/assign';
 type Params = { params: Promise<{ id: string }> };
 
 // ── GET /api/clients/[id] — get client + recent offers + activities ──────────
-export async function GET(_req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const supabase = await createSupabaseServerClient();
@@ -47,7 +47,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
       .order('due_at', { ascending: true });
 
     // The assigned manager has now seen a lead the owner handed over
-    if (client.is_new_assignment && client.assigned_manager_id === user.id) {
+    const peek = req.nextUrl.searchParams.get('peek') === '1';
+    if (!peek && client.is_new_assignment && client.assigned_manager_id === user.id) {
       await supabase.from('clients').update({ is_new_assignment: false }).eq('id', id);
       client.is_new_assignment = false;
     }
@@ -80,10 +81,10 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     // Verify ownership/assignment
     const { data: existing } = await supabase
       .from('clients')
-      .select('id')
+      .select('id, assigned_manager_id')
       .eq('id', id)
       .or(`agency_owner_id.eq.${user.id},assigned_manager_id.eq.${user.id}`)
-      .single();
+      .single<{ id: string; assigned_manager_id: string | null }>();
 
     if (!existing) return NextResponse.json({ error: 'İcazə yoxdur' }, { status: 403 });
 
@@ -125,7 +126,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     }
     if (error) throw error;
 
-    if (reassignTo && reassignTo !== user.id) {
+    if (reassignTo && reassignTo !== existing.assigned_manager_id) {
       await notifyAssignment(supabase, { clientId: id, managerId: reassignTo, assignedBy: user.id });
     }
     return NextResponse.json(data);

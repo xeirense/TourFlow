@@ -1,9 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import type { Currency, MealType, Stars, OfferTemplate } from '@/lib/types';
 import { INCLUDES_META, MEAL_LABELS, CURRENCY_SYMBOLS, SOURCE_LABELS, type ClientSource } from '@/lib/types';
 import ClientCombobox, { type ClientHit } from '@/app/dashboard/clients/ClientCombobox';
@@ -14,16 +13,8 @@ import Icon, { INCLUDE_ICON, type IconName } from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 import { WaIcon } from '@/app/dashboard/WhatsAppMsgButton';
 import { SUPPORT_WA } from '@/lib/contact';
+import { SEED_TEMPLATES } from '@/lib/seed-templates';
 
-
-// ─── Built-in seed templates (Growth+, non-deletable) ────────────────────────
-const SEED_TEMPLATES = [
-  { id: 'seed-antalya',  name: 'Antalya 7 gecə',  destination: 'Antalya, Türkiyə',   nights: 7, includes: ['flight', 'hotel', 'meal', 'transfer'] },
-  { id: 'seed-dubai',    name: 'Dubai 5 gecə',    destination: 'Dubai, BƏƏ',         nights: 5, includes: ['flight', 'hotel', 'meal'] },
-  { id: 'seed-georgia',  name: 'Gürcüstan 3 gecə', destination: 'Tbilisi, Gürcüstan', nights: 3, includes: ['hotel', 'transfer'] },
-  { id: 'seed-egypt',    name: 'Misir 7 gecə',    destination: 'Hurgada, Misir',      nights: 7, includes: ['flight', 'hotel', 'meal', 'transfer'] },
-  { id: 'seed-maldives', name: 'Maldiv 7 gecə',   destination: 'Maldiv adaları',     nights: 7, includes: ['flight', 'hotel', 'meal', 'transfer', 'insurance'] },
-];
 
 // ─── Preset hotel images ──────────────────────────────────────────────────────
 const PRESET_IMAGES = [
@@ -75,7 +66,6 @@ export default function CreatePage() {
 }
 
 function CreatePageContent() {
-  const router       = useRouter();
   const searchParams = useSearchParams();
   const duplicateId  = searchParams.get('from');
   const isAlt        = searchParams.get('alt') === '1'; // alternative offer mode
@@ -138,6 +128,17 @@ function CreatePageContent() {
     setNights(String(t.nights));
     setIncludes(t.includes as string[]);
   }
+
+  // /create?template=<id> from the "Şablonlar" page
+  const templateParam = searchParams.get('template');
+  const templateApplied = useRef(false);
+  useEffect(() => {
+    if (!templateParam || templateApplied.current) return;
+    const t = SEED_TEMPLATES.find(x => x.id === templateParam) ?? templates.find(x => x.id === templateParam);
+    if (!t) return;
+    templateApplied.current = true;
+    applyTemplate(t);
+  }, [templateParam, templates]);
 
   async function handleSaveTemplate() {
     if (!templateNameInput.trim()) return;
@@ -222,20 +223,36 @@ function CreatePageContent() {
     setPassengers(parts.join(', '));
   }, [adults, children]);
 
-  // Prefill from a client card / "Təklif hazırla": /create?clientId=…&clientName=…
+  // Prefill from a client card / "Təklif hazırla": /create?clientId=…
+  // The card is read from the server (name, phone, travellers, source,
+  // interest); ?peek=1 keeps the "Yeni" flag until the offer is actually sent.
+  const [clientInterest, setClientInterest] = useState<string | null>(null);
+  const [linkedSource,   setLinkedSource]   = useState<ClientSource | null>(null);
   useEffect(() => {
     const cid = searchParams.get('clientId');
-    const nm  = searchParams.get('clientName');
-    const ph  = searchParams.get('clientPhone');
-    const dst = searchParams.get('destination');
-    const ad  = parseInt(searchParams.get('adults') ?? '', 10);
-    const ch  = parseInt(searchParams.get('children') ?? '', 10);
-    if (nm)  setClientName(nm);
-    if (ph)  setClientPhone(ph);
-    if (cid) setSelectedClientId(cid);
-    if (dst) setDestination(dst);
-    if (ad > 0)  setAdults(ad);
-    if (ch >= 0 && !Number.isNaN(ch)) setChildren(ch);
+    if (!cid) return;
+    setSelectedClientId(cid);
+    // Older links still carry the fields in the URL
+    const nm = searchParams.get('clientName'); if (nm) setClientName(nm);
+    const ph = searchParams.get('clientPhone'); if (ph) setClientPhone(ph);
+    fetch(`/api/clients/${encodeURIComponent(cid)}?peek=1`)
+      .then(r => (r.ok ? r.json() : null))
+      .then((d: { client?: { full_name: string; phone: string; source: ClientSource | null; interest: string | null; travelers: { adults?: number; children?: number } | null } } | null) => {
+        const c = d?.client;
+        if (!c) { setSelectedClientId(null); return; }
+        setClientName(c.full_name);
+        setClientPhone(c.phone ?? '');
+        setLinkedSource(c.source ?? null);
+        if (c.travelers?.adults)   setAdults(c.travelers.adults);
+        if (c.travelers?.children !== undefined) setChildren(c.travelers.children);
+        if (c.interest) {
+          setClientInterest(c.interest);
+          // "Antalya · 15–22 iyun · 2 böyük" → destination "Antalya"
+          const first = c.interest.split(/[·,;|\n]/)[0].trim();
+          if (first) setDestination(d => d || first);
+        }
+      })
+      .catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -257,7 +274,6 @@ function CreatePageContent() {
       } catch { setDupClient(null); }
     }, 600);
     return () => clearTimeout(dupTimer.current);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientPhone, selectedClientId]);
 
   // Load duplicate offer data if ?from=ID is set
@@ -839,6 +855,14 @@ function CreatePageContent() {
                 ))}
               </div>
               <p className="text-xs text-slate-500 mt-1.5">Analitikada hansı kanalın daha çox satdığı buna görə hesablanır.</p>
+            </div>
+          )}
+
+          {/* Linked to an existing card: its source and what the client asked for */}
+          {selectedClientId && (linkedSource || clientInterest) && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600 space-y-1">
+              {linkedSource && <p>Mənbə: <span className="text-ink font-medium">{SOURCE_LABELS[linkedSource]}</span></p>}
+              {clientInterest && <p>Müştərinin istəyi: <span className="text-ink">{clientInterest}</span></p>}
             </div>
           )}
 

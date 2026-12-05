@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase as adminClient } from './supabase';
 import { notify } from './notify';
+import { formatPhone } from './phone';
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -24,7 +25,10 @@ export async function notifyAssignment(
     ]);
     if (!client) return;
 
-    const managerName = member?.display_name?.trim() || member?.invited_email || 'Menecer';
+    const self        = managerId === assignedBy;
+    const managerName = self
+      ? (ownerProfile?.manager_name?.trim() || 'Rəhbər')
+      : (member?.display_name?.trim() || member?.invited_email || 'Menecer');
     await supabase.from('client_activities').insert({
       client_id: clientId,
       type:      'assigned',
@@ -33,18 +37,21 @@ export async function notifyAssignment(
         manager_name: managerName,
         by_name:      ownerProfile?.manager_name?.trim() || 'Rəhbər',
         interest:     client.interest ?? null,
+        text:         self ? 'Rəhbər müştərini öz üzərinə götürdü' : `Rəhbər müştərini ${managerName} menecerinə təyin etdi`,
       },
     });
+    if (self) return; // the owner doesn't notify themselves
 
     const email = managerUser?.user?.email ?? member?.invited_email ?? null;
     if (!email) return;
-    const what  = client.interest ? ` (${client.interest})` : '';
+    const phone = formatPhone(client.phone);
+    const what  = `${phone ? ` (${phone})` : ''}${client.interest ? ` — ${client.interest}` : ''}`;
     const site  = process.env.NEXT_PUBLIC_SITE_URL ?? '';
     await notify({
       to:        email,
       subject:   `Yeni müştəri təyin olundu: ${client.full_name}${what}`,
       body: `
-        <p>Sizə yeni müştəri təyin olundu: <strong>${esc(client.full_name)}</strong>${client.interest ? ` — <em>${esc(client.interest)}</em>` : ''}.</p>
+        <p>Sizə yeni müştəri təyin olundu: <strong>${esc(client.full_name)}</strong>${phone ? ` (${esc(phone)})` : ''}${client.interest ? ` — <em>${esc(client.interest)}</em>` : ''}.</p>
         <p style="color:#64748b;font-size:13px">Müştəri kartı TourFlow-da “Müştərilərim” bölməsindədir.${site ? ` <a href="${site}/dashboard/clients/${clientId}">Kartı açın</a>.` : ''}</p>
       `,
       managerId,

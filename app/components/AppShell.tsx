@@ -27,9 +27,9 @@ export default async function AppShell({ children }: { children: React.ReactNode
   const [profileRes, teamRes, agency] = await Promise.all([
     supabase
       .from('agency_profiles')
-      .select('agency_name, is_admin')
+      .select('agency_name, is_admin, manager_name')
       .eq('id', user.id)
-      .maybeSingle<Pick<ProfileRow, 'agency_name' | 'is_admin'>>(),
+      .maybeSingle<Pick<ProfileRow, 'agency_name' | 'is_admin'> & { manager_name: string | null }>(),
     supabase
       .from('agency_members')
       .select('id', { count: 'exact', head: true })
@@ -67,6 +67,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
         teamCount={teamRes.count ?? 0}
         isOwner={agency.isOwner}
         hasOwnerPanel={plan.features.adminPanel}
+        userName={profile?.manager_name?.trim() || user.email || 'Hesab'}
       />
       {children}
     </div>

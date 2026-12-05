@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import Icon, { type IconName } from './Icon';
@@ -14,20 +15,26 @@ export interface AppHeaderProps {
   teamCount:  number;
   isOwner:    boolean;        // agency owner (not an invited manager)
   hasOwnerPanel: boolean;     // plan includes the owner panel (Pro and above)
+  userName:   string;         // shown in the account menu
 }
 
+// Owner / dispatcher: the whole agency
 const NAV: { href: string; label: string; icon: IconName; exact?: boolean }[] = [
-  { href: '/dashboard',           label: 'Təkliflər',   icon: 'file', exact: true },
-  { href: '/dashboard/clients',   label: 'Müştərilər',  icon: 'user' },
-  { href: '/dashboard/analytics', label: 'Analitika',   icon: 'chart' },
-  { href: '/dashboard/team',      label: 'Komanda',     icon: 'users' },
-  { href: '/dashboard/settings',  label: 'Parametrlər', icon: 'settings' },
+  { href: '/dashboard',           label: 'Təkliflər',  icon: 'file', exact: true },
+  { href: '/dashboard/clients',   label: 'Müştərilər', icon: 'user' },
+  { href: '/dashboard/documents', label: 'Sənədlər',   icon: 'briefcase' },
+  { href: '/dashboard/templates', label: 'Şablonlar',  icon: 'copy' },
+  { href: '/dashboard/analytics', label: 'Analitika',  icon: 'chart' },
+  { href: '/dashboard/team',      label: 'Komanda',    icon: 'users' },
+  { href: '/dashboard/settings',  label: 'Ayarlar',    icon: 'settings' },
 ];
 
+// Manager: only their own work; profile and sign-out live in the account menu
 const MANAGER_NAV: typeof NAV = [
-  { href: '/dashboard',          label: 'Təkliflərim',  icon: 'file', exact: true },
-  { href: '/dashboard/clients',  label: 'Müştərilərim', icon: 'user' },
-  { href: '/dashboard/settings', label: 'Profilim',     icon: 'settings' },
+  { href: '/dashboard',           label: 'Təkliflərim',  icon: 'file', exact: true },
+  { href: '/dashboard/clients',   label: 'Müştərilərim', icon: 'user' },
+  { href: '/dashboard/documents', label: 'Sənədlər',     icon: 'briefcase' },
+  { href: '/dashboard/templates', label: 'Şablonlar',    icon: 'copy' },
 ];
 
 export default function AppHeader(props: AppHeaderProps) {
@@ -64,7 +71,7 @@ export default function AppHeader(props: AppHeaderProps) {
             </span>
             <span className="hidden sm:block lg:hidden 2xl:block font-semibold text-ink text-sm">TourFlow</span>
             <span className="hidden sm:block lg:hidden 2xl:block w-px h-5 bg-slate-200" />
-            <span className="text-sm font-medium text-slate-700 truncate max-w-[140px] sm:max-w-[200px]">
+            <span className="text-sm font-medium text-slate-700 truncate max-w-[140px] sm:max-w-[200px] lg:max-w-[120px] xl:max-w-[200px]">
               {props.agencyName}
             </span>
           </Link>
@@ -107,7 +114,7 @@ export default function AppHeader(props: AppHeaderProps) {
               }`}
             >
               <Icon name="shield" className="w-4 h-4" />
-              <span className="hidden md:inline">Rəhbər paneli</span>
+              <span className="hidden md:inline lg:hidden xl:inline">Rəhbər paneli</span>
             </Link>
           )}
 
@@ -115,7 +122,7 @@ export default function AppHeader(props: AppHeaderProps) {
           {!props.isOwner ? (
             <span
               title="Siz bu agentlikdə menecersiniz"
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs rounded-full border border-slate-200 bg-slate-50 text-slate-600 px-2.5 py-1 whitespace-nowrap"
+              className="hidden sm:inline-flex lg:hidden xl:inline-flex items-center gap-1.5 text-xs rounded-full border border-slate-200 bg-slate-50 text-slate-600 px-2.5 py-1 whitespace-nowrap"
             >
               <Icon name="user" className="w-3.5 h-3.5" />
               <span className="font-semibold">Menecer</span>
@@ -124,7 +131,7 @@ export default function AppHeader(props: AppHeaderProps) {
           <Link
             href="/dashboard/plan"
             title="Plan və istifadə"
-            className={`hidden sm:inline-flex items-center gap-1.5 text-xs rounded-full border px-2.5 py-1 whitespace-nowrap transition-colors ${
+            className={`hidden sm:inline-flex lg:hidden xl:inline-flex items-center gap-1.5 text-xs rounded-full border px-2.5 py-1 whitespace-nowrap transition-colors ${
               props.planUrgent
                 ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'
                 : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -149,14 +156,7 @@ export default function AppHeader(props: AppHeaderProps) {
             <span className="sm:hidden">Yeni</span>
           </Link>
 
-          <button
-            onClick={logout}
-            title="Çıxış"
-            aria-label="Çıxış"
-            className="p-2 rounded-lg text-slate-400 hover:text-ink hover:bg-slate-100 transition-colors"
-          >
-            <Icon name="logout" className="w-[18px] h-[18px]" />
-          </button>
+          <AccountMenu name={props.userName} isOwner={props.isOwner} onLogout={logout} />
         </div>
 
         {/* Mobile / tablet nav */}
@@ -180,6 +180,50 @@ export default function AppHeader(props: AppHeaderProps) {
         </nav>
       </div>
     </header>
+  );
+}
+
+// ─── Account menu: who is signed in, profile & password, sign out ───────────
+function AccountMenu({ name, isOwner, onLogout }: { name: string; isOwner: boolean; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  const initial = (name.trim().charAt(0) || '?').toUpperCase();
+
+  return (
+    <div ref={ref} className="relative flex-shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-label="Hesab menyusu"
+        aria-expanded={open}
+        className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center hover:bg-slate-200 transition-colors"
+      >
+        {initial}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-10 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-30">
+          <div className="px-3.5 py-2 border-b border-slate-100">
+            <p className="text-sm font-medium text-ink truncate">{name}</p>
+            <p className="text-xs text-slate-500">{isOwner ? 'Rəhbər' : 'Menecer'}</p>
+          </div>
+          <Link href="/dashboard/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50">
+            <Icon name="user" className="w-4 h-4 text-slate-400" /> {isOwner ? 'Ayarlar' : 'Profilim'}
+          </Link>
+          <Link href="/dashboard/settings#sifre" onClick={() => setOpen(false)} className="flex items-center gap-2 px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50">
+            <Icon name="lock" className="w-4 h-4 text-slate-400" /> Şifrə dəyiş
+          </Link>
+          <button type="button" onClick={onLogout} className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50">
+            <Icon name="logout" className="w-4 h-4 text-slate-400" /> Çıxış
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

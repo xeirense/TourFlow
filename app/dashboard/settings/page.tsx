@@ -159,7 +159,7 @@ export default function SettingsPage() {
 
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <PageTitle title="Parametrlər" subtitle={isOwner ? 'Agentlik profili, plan və bildirişlər' : 'Profiliniz və bildirişlər'} />
+      <PageTitle title={isOwner ? 'Ayarlar' : 'Profilim'} subtitle={isOwner ? 'Agentlik profili, plan və bildirişlər' : 'Adınız, əlaqə nömrəniz, bildirişlər və şifrə'} />
 
       <div className="card p-6 sm:p-8">
 
@@ -206,17 +206,19 @@ export default function SettingsPage() {
           title={isOwner ? 'Agentlik profili' : 'Profiliniz'}
           description={isOwner
             ? 'Bu məlumatlar müştərinin gördüyü təklif səhifəsində göstərilir.'
-            : 'Adınız və WhatsApp nömrəniz təklif səhifəsində görünür. Agentlik adını və loqonu rəhbər dəyişir.'}
+            : 'Adınız və WhatsApp nömrəniz müştərinin gördüyü təklif səhifəsində görünür.'}
         >
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-4">
+              {isOwner && (
               <div>
                 <label className="label">Agentlik adı</label>
                 <input type="text" value={agencyName} onChange={e => setAgencyName(e.target.value)}
-                  placeholder="Sunrise Travel" className="input" disabled={!isOwner} />
+                  placeholder="Sunrise Travel" className="input" />
               </div>
+              )}
               <div>
-                <label className="label">Menecerin adı</label>
+                <label className="label">{isOwner ? 'Menecerin adı' : 'Adınız və soyadınız'}</label>
                 <input type="text" value={managerName} onChange={e => setManagerName(e.target.value)}
                   placeholder="Əli Əliyev" className="input" />
               </div>
@@ -281,12 +283,13 @@ export default function SettingsPage() {
         </SettingsRow>
 
         {/* ── Legal details for documents ─────────────────────────────────── */}
-        <LegalDocsRow />
+        {isOwner && <LegalDocsRow />}
 
         {/* ── Owner panel PIN (Pro owners only) ────────────────────────────── */}
         <OwnerPinRow />
 
         {/* ── Password ─────────────────────────────────────────────────────── */}
+        <div id="sifre" className="scroll-mt-24" />
         <SettingsRow title="Şifrə və təhlükəsizlik" description="Şifrəni dəyişmək üçün hesabın e-poçtuna təsdiq linki göndərilir.">
           <ChangePasswordSection />
         </SettingsRow>

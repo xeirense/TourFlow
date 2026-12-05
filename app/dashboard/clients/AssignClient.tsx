@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import Icon from '@/app/components/Icon';
 import { SOURCE_LABELS, type ClientSource } from '@/lib/types';
 
-interface Person { id: string; name: string }
+interface Person { id: string; name: string; clients?: number; unopened?: number }
 
 interface Existing {
   id: string;
@@ -42,7 +42,13 @@ export default function AssignClient({
   }
   function close() { setOpen(false); reset(); }
 
-  const managerName = (id: string) => team.find(t => t.id === id)?.name ?? '';
+  const managerName = (id: string) => (team.find(t => t.id === id)?.name ?? '').replace(/ \(siz\)$/, '');
+  const isSelf = (id: string) => /\(siz\)$/.test(team.find(t => t.id === id)?.name ?? '');
+  const doneText = (id: string) => isSelf(id) ? 'Müştəri sizin üzərinizə götürüldü' : `Müştəri ${managerName(id)} menecerinə təyin edildi`;
+  const optionText = (t: Person) => {
+    if (t.clients === undefined) return t.name;
+    return `${t.name} (${t.clients} müştəri${t.unopened ? `, ${t.unopened} açılmayıb` : ''})`;
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,7 +69,7 @@ export default function AssignClient({
       return;
     }
     if (!res.ok) { setError(j.error ?? 'Saxlanılmadı'); return; }
-    setDone(`${fullName.trim()} → ${managerName(managerId)}`);
+    setDone(doneText(managerId));
     close();
     router.refresh();
   }
@@ -79,7 +85,7 @@ export default function AssignClient({
     });
     setSaving(false);
     if (!res.ok) { const j = await res.json().catch(() => ({})); setError(j.error ?? 'Alınmadı'); return; }
-    setDone(`${existing.name} → ${managerName(managerId)}`);
+    setDone(doneText(managerId));
     close();
     router.refresh();
   }
@@ -92,7 +98,7 @@ export default function AssignClient({
       </button>
       {done && (
         <span className="text-xs text-slate-600 inline-flex items-center gap-1">
-          <Icon name="check" className="w-3.5 h-3.5 text-brand-600" /> Təyin olundu: {done}
+          <Icon name="check" className="w-3.5 h-3.5 text-brand-600" /> {done}
         </span>
       )}
 
@@ -115,18 +121,19 @@ export default function AssignClient({
                 <input id="ac-name" className="input" value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Leyla Həsənova" autoFocus />
               </div>
               <div>
-                <label className="label" htmlFor="ac-phone">Telefon *</label>
-                <input id="ac-phone" type="tel" className="input" value={phone} onChange={e => { setPhone(e.target.value); setExisting(null); }} placeholder="+994 50 000 00 00" />
+                <label className="label" htmlFor="ac-phone">Telefon nömrəsi *</label>
+                <input id="ac-phone" type="tel" className="input" value={phone} onChange={e => { setPhone(e.target.value); setExisting(null); }} placeholder="050 123 45 67" />
+                <p className="text-[11px] text-slate-400 mt-1">+994 avtomatik əlavə olunur</p>
               </div>
             </div>
 
             <div>
-              <label className="label" htmlFor="ac-interest">İstiqamət / maraq</label>
-              <input id="ac-interest" className="input" value={interest} onChange={e => setInterest(e.target.value)} placeholder="Antalya, 2 böyük 1 uşaq, iyul" />
+              <label className="label" htmlFor="ac-interest">İstiqamət və qeyd</label>
+              <input id="ac-interest" className="input" value={interest} onChange={e => setInterest(e.target.value)} placeholder="Antalya · 15–22 iyun · 2 böyük, 1 uşaq" />
             </div>
 
             <div>
-              <p className="label">Haradan gəlib?</p>
+              <p className="label">Mənbə</p>
               <div className="flex flex-wrap gap-1.5">
                 {(Object.keys(SOURCE_LABELS) as ClientSource[]).map(s => (
                   <button key={s} type="button" onClick={() => setSource(source === s ? '' : s)}
@@ -143,12 +150,12 @@ export default function AssignClient({
               <label className="label" htmlFor="ac-manager">Məsul menecer *</label>
               <select id="ac-manager" className="input" value={managerId} onChange={e => setManagerId(e.target.value)}>
                 <option value="">Seçin</option>
-                {team.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                {team.map(t => <option key={t.id} value={t.id}>{optionText(t)}</option>)}
               </select>
             </div>
 
             <div>
-              <label className="label" htmlFor="ac-note">Qeyd</label>
+              <label className="label" htmlFor="ac-note">Əlavə qeyd</label>
               <textarea id="ac-note" rows={2} className="input h-auto py-2.5 resize-none" value={note} onChange={e => setNote(e.target.value)} placeholder="Axşam saatlarında zəng edin" />
             </div>
 
@@ -157,17 +164,23 @@ export default function AssignClient({
                 <p className="flex items-start gap-1.5">
                   <Icon name="info" className="w-4 h-4 text-brand-600 flex-shrink-0" />
                   <span>
-                    Bu nömrə artıq <strong className="font-medium">{existing.name}</strong> kartında var
-                    {existing.assignedName ? <> (məsul menecer: <strong className="font-medium">{existing.assignedName}</strong>)</> : ' (menecer təyin olunmayıb)'}.
+                    Bu nömrə artıq bazada var: <strong className="font-medium">{existing.name}</strong>
+                    {existing.assignedName
+                      ? <> — hazırda <strong className="font-medium">{existing.assignedName}</strong> üzərindədir.</>
+                      : ' — heç bir menecerə təyin olunmayıb.'}
                     {' '}Yeni kart yaradılmır.
                   </span>
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <Link href={`/dashboard/clients/${existing.id}`} className="btn btn-sm btn-secondary">Kartı aç</Link>
+                  <Link href={`/dashboard/clients/${existing.id}`} className="btn btn-sm btn-secondary">Mövcud profili aç</Link>
                   {managerId && managerId !== existing.assignedTo && (
-                    <button type="button" onClick={reassignExisting} disabled={saving} className="btn btn-sm btn-primary">
-                      {managerName(managerId)} menecerinə ötür
+                    <button type="button" onClick={reassignExisting} disabled={saving} className="btn btn-sm btn-primary"
+                      title={`${managerName(managerId)} menecerinə ötürüləcək`}>
+                      Seçilmiş menecerə ötür
                     </button>
+                  )}
+                  {managerId && managerId === existing.assignedTo && (
+                    <span className="text-slate-500 self-center">Seçilmiş menecer artıq bu müştəri ilə işləyir.</span>
                   )}
                 </div>
               </div>

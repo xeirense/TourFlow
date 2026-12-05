@@ -19,6 +19,8 @@ export interface CurrentUserRole {
   agencyOwnerId: string;
   role:          Role;
   email:         string | null;
+  fullName:      string;
+  agencyName:    string;
 }
 
 /**
@@ -49,9 +51,36 @@ export async function getCurrentUserRole(): Promise<CurrentUserRole> {
   const { user } = await getAuth();
   if (!user) redirect('/login');
   await linkPendingInvite();
-  const { agencyId, isOwner } = await resolveAgency(user.id);
-  return { userId: user.id, agencyOwnerId: agencyId, role: isOwner ? 'owner' : 'manager', email: user.email };
+  return resolveRole(user.id, user.email ?? null);
 }
+
+/**
+ * Role, name and agency of a user. Cached per request. Fail-closed: if the
+ * membership or profile can't be read, the user is sent to /login instead of
+ * being treated as an owner.
+ */
+const resolveRole = cache(async (userId: string, email: string | null): Promise<CurrentUserRole> => {
+  let agencyId: string, isOwner: boolean;
+  try {
+    ({ agencyId, isOwner } = await resolveAgency(userId));
+  } catch (err) {
+    console.error('[getCurrentUserRole]', err);
+    redirect('/login');
+  }
+  const [{ data: me, error: meErr }, { data: agency }, { data: membership }] = await Promise.all([
+    adminClient.from('agency_profiles').select('manager_name').eq('id', userId).maybeSingle<{ manager_name: string | null }>(),
+    adminClient.from('agency_profiles').select('agency_name').eq('id', agencyId).maybeSingle<{ agency_name: string | null }>(),
+    isOwner
+      ? Promise.resolve({ data: null })
+      : adminClient.from('agency_members').select('display_name').eq('owner_id', agencyId).eq('member_user_id', userId).maybeSingle<{ display_name: string | null }>(),
+  ]);
+  if (meErr) { console.error('[getCurrentUserRole]', meErr.message); redirect('/login'); }
+  const fullName = me?.manager_name?.trim() || membership?.display_name?.trim() || email || '';
+  return {
+    userId, agencyOwnerId: agencyId, role: isOwner ? 'owner' : 'manager', email,
+    fullName, agencyName: agency?.agency_name?.trim() || 'Agentlik',
+  };
+});
 
 /** Owner-only pages: a manager is sent back to their offers. */
 export async function requireOwner(): Promise<CurrentUserRole> {
@@ -90,4 +119,21 @@ export async function getTeam(agencyOwnerId: string): Promise<TeamPerson[]> {
     team.push({ id: m.member_user_id, name: m.display_name?.trim() || m.invited_email, email: m.invited_email, isOwner: false });
   }
   return team;
+}
+
+/** Cards per person in the agency: all assigned, and the ones not opened yet. */
+export async function getTeamLoad(agencyOwnerId: string): Promise<Record<string, { clients: number; unopened: number }>> {
+  const { data } = await adminClient
+    .from('clients')
+    .select('assigned_manager_id, is_new_assignment')
+    .eq('agency_owner_id', agencyOwnerId)
+    .not('assigned_manager_id', 'is', null)
+    .limit(10000);
+  const load: Record<string, { clients: number; unopened: number }> = {};
+  for (const c of (data ?? []) as { assigned_manager_id: string; is_new_assignment: boolean }[]) {
+    const l = (load[c.assigned_manager_id] ??= { clients: 0, unopened: 0 });
+    l.clients++;
+    if (c.is_new_assignment) l.unopened++;
+  }
+  return load;
 }

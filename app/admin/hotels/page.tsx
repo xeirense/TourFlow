@@ -58,12 +58,14 @@ export default function AdminHotelsPage() {
 
       setIsAdmin(profile?.is_admin === true);
     })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, []);
 
   // ── Load hotels ───────────────────────────────────────────────────────────────
   useEffect(() => {
     if (isAdmin !== true) return;
     loadHotels();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the filter changes
   }, [isAdmin, filter]);
 
   async function loadHotels() {

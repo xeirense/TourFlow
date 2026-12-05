@@ -43,9 +43,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (managerId !== user.id) {
-      await notifyAssignment(supabase, { clientId: saved.id, managerId, assignedBy: user.id });
-    }
+    // History entry always; e-mail/Telegram only when it goes to someone else
+    await notifyAssignment(supabase, { clientId: saved.id, managerId, assignedBy: user.id });
     return NextResponse.json({ id: saved.id }, { status: 201 });
   } catch (err) {
     console.error('[POST /api/clients/assign]', err);

@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     // Build query: look for recent offers by this agency that contain this hotel
     // The hotels are stored as JSONB array inside offers.hotels
     // We use the offer's agency_id to scope to this agency only
-    let query = supabase
+    const query = supabase
       .from('offers')
       .select('hotels, created_at')
       .eq('agency_id', user.id)

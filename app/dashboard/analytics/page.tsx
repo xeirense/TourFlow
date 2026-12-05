@@ -15,7 +15,7 @@ import {
   type AOffer, kpis as calcKpis, losses as calcLosses, byDestination, bySource, byPriceBand,
   topHotels, viewTiming, repeatClients, insights as calcInsights, delta,
 } from '@/lib/analytics';
-import { countChangeSignificant, rateChangeSignificant, RULES } from '@/lib/stats';
+import { countChangeSignificant, rateChangeSignificant } from '@/lib/stats';
 
 // ─── Period helpers ───────────────────────────────────────────────────────────
 const PERIODS = [
@@ -604,27 +604,3 @@ function AttentionItem({
   );
 }
 
-function ResponseRow({
-  label,
-  count,
-  total,
-  color,
-}: {
-  label: string;
-  count: number;
-  total: number;
-  color: string;
-}) {
-  const p = total > 0 ? Math.round((count / total) * 100) : 0;
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-1.5">
-        <span className="text-sm text-slate-700">{label}</span>
-        <span className="text-sm font-medium text-ink">
-          {count} <span className="text-slate-400 font-normal text-xs">· {p}%</span>
-        </span>
-      </div>
-      <Bar pct={p} color={color} />
-    </div>
-  );
-}

@@ -16,7 +16,7 @@ import {
  * profile from managers.
  */
 export async function resolveAgency(userId: string): Promise<{ agencyId: string; isOwner: boolean }> {
-  const { data } = await adminClient
+  const { data, error } = await adminClient
     .from('agency_members')
     .select('owner_id')
     .eq('member_user_id', userId)
@@ -24,6 +24,8 @@ export async function resolveAgency(userId: string): Promise<{ agencyId: string;
     .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle<{ owner_id: string }>();
+  // Fail closed: never fall back to "owner" when the team can't be read
+  if (error) throw new Error(`[resolveAgency] ${error.message}`);
   return data?.owner_id
     ? { agencyId: data.owner_id, isOwner: false }
     : { agencyId: userId, isOwner: true };
@@ -56,7 +58,13 @@ export async function getAgencyPlan(userId: string): Promise<AgencyPlan> {
  * Use this in API routes — the UI hiding a button is not enough on its own.
  */
 export async function agencyHasFeature(agencyOrMemberId: string, feature: keyof PlanFeatures): Promise<boolean> {
-  const { agencyId } = await resolveAgency(agencyOrMemberId);
+  let agencyId: string;
+  try {
+    ({ agencyId } = await resolveAgency(agencyOrMemberId));
+  } catch (err) {
+    console.error('[agencyHasFeature]', err);
+    return false; // fail closed
+  }
   const { data, error } = await adminClient
     .from('agency_profiles')
     .select('plan_tier, subscription_status, trial_ends_at, monthly_offers_used, monthly_reset_at')

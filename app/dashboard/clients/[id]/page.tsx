@@ -282,7 +282,7 @@ export default function ClientProfilePage() {
       .map(a => ({ kind: 'activity' as const, data: a, date: a.createdAt })),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  const newOfferHref = `/create?clientId=${encodeURIComponent(client.id)}&clientName=${encodeURIComponent(client.fullName)}&clientPhone=${encodeURIComponent(client.phone)}&adults=${travelers.adults}&children=${travelers.children}${interest ? `&destination=${encodeURIComponent(interest)}` : ''}`;
+  const newOfferHref = `/create?clientId=${encodeURIComponent(client.id)}`;
 
   async function saveAssignment() {
     if (!reassignTo || reassignTo === client?.assignedManagerId) return;
@@ -294,7 +294,13 @@ export default function ClientProfilePage() {
       body:    JSON.stringify({ assignedManagerId: reassignTo }),
     });
     setSavingAssign(false);
-    if (res.ok) { setAssignMsg('Menecer dəyişdi'); load(); }
+    if (res.ok) {
+      const nm = (team.find(t => t.id === reassignTo)?.name ?? '').replace(/ \(siz\)$/, '');
+      setAssignMsg(/\(siz\)$/.test(team.find(t => t.id === reassignTo)?.name ?? '')
+        ? 'Müştəri sizin üzərinizə götürüldü'
+        : `Müştəri ${nm} menecerinə təyin edildi`);
+      load();
+    }
     else {
       const j = await res.json().catch(() => ({}));
       setAssignMsg(j.error ?? 'Alınmadı');
@@ -602,7 +608,7 @@ export default function ClientProfilePage() {
                             <p className="text-xs text-slate-500">
                               {ACTIVITY_LABELS[item.data.type]} · {timeAgo(item.date)}
                             </p>
-                            {item.data.type === 'assigned' && (item.data.payload as { manager_name?: string })?.manager_name && (
+                            {item.data.type === 'assigned' && !(item.data.payload as { text?: string })?.text && (item.data.payload as { manager_name?: string })?.manager_name && (
                               <p className="text-sm text-slate-700 mt-0.5">
                                 {(item.data.payload as { by_name?: string }).by_name ?? 'Rəhbər'} → {(item.data.payload as { manager_name: string }).manager_name}
                               </p>
