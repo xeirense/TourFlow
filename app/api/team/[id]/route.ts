@@ -50,7 +50,7 @@ export async function POST(
 
     const invite = await sendTeamInvite({ email: member.invited_email, displayName: member.display_name, ownerId: user.id });
     if (!invite.sent) return NextResponse.json({ error: invite.message, reason: invite.reason }, { status: invite.reason === 'exists' ? 409 : 502 });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, existing: !!invite.existing });
   } catch {
     return NextResponse.json({ error: 'Serverdə xəta' }, { status: 500 });
   }

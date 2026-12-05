@@ -1,7 +1,7 @@
 import { supabase as adminClient } from './supabase';
 
 export type InviteResult =
-  | { sent: true }
+  | { sent: true; existing?: boolean }
   | { sent: false; reason: 'exists' | 'error'; message: string };
 
 /**
@@ -11,8 +11,9 @@ export type InviteResult =
  * choose a password; on their first page the pending invite is accepted and
  * they land in the agency as a manager.
  *
- * If the address already has a TourFlow account Supabase can't invite it;
- * that person joins the team automatically the next time they sign in.
+ * If the address already has a TourFlow account Supabase can't invite it, so
+ * a one-time sign-in link ("Magic link" template) is sent instead: the person
+ * signs in with it and joins the team on their first page.
  */
 export async function sendTeamInvite(
   { email, displayName, ownerId }: { email: string; displayName: string | null; ownerId: string },
@@ -36,9 +37,17 @@ export async function sendTeamInvite(
 
   const msg = error.message ?? '';
   if (/already (been )?registered|already exists|email_exists/i.test(msg) || (error as { code?: string }).code === 'email_exists') {
+    const { error: otpErr } = await adminClient.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false },
+    });
+    if (!otpErr) return { sent: true, existing: true };
+    console.error('[sendTeamInvite] magic link', otpErr.message);
     return {
       sent: false, reason: 'exists',
-      message: 'Bu e-poçtla TourFlow hesabı artıq var. Həmin şəxs öz hesabına daxil olanda avtomatik komandanıza qoşulacaq.',
+      message: /rate|seconds|security purposes/i.test(otpErr.message)
+        ? 'Məktub bir az əvvəl göndərilib. Bir dəqiqə sonra yenidən yoxlayın.'
+        : 'Bu e-poçtla TourFlow hesabı artıq var. Həmin şəxs öz hesabına daxil olanda avtomatik komandanıza qoşulacaq.',
     };
   }
   console.error('[sendTeamInvite]', msg);

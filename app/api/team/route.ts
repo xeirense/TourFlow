@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
     // E-mail the invitation (the row is saved even if the e-mail fails)
     const invite = await sendTeamInvite({ email: normalizedEmail, displayName: displayName ?? null, ownerId: user.id });
     return NextResponse.json(
-      { ...member, inviteSent: invite.sent, inviteMessage: invite.sent ? null : invite.message },
+      { ...member, inviteSent: invite.sent, inviteExisting: invite.sent && !!invite.existing, inviteMessage: invite.sent ? null : invite.message },
       { status: 201 },
     );
   } catch {

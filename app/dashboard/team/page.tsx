@@ -63,7 +63,8 @@ export default function TeamPage() {
 
     if (res.ok) {
       const d = await res.json().catch(() => ({}));
-      if (d.inviteSent) setSuccess(`${email} ünvanına dəvət məktubu göndərildi.`);
+      if (d.inviteSent && d.inviteExisting) setSuccess(`${email} ilə TourFlow hesabı artıq var — ona giriş linki göndərildi. Linklə daxil olan kimi komandanıza qoşulacaq.`);
+      else if (d.inviteSent) setSuccess(`${email} ünvanına dəvət məktubu göndərildi.`);
       else setError(d.inviteMessage ? `${email} komandaya əlavə edildi. ${d.inviteMessage}` : `${email} komandaya əlavə edildi.`);
       setInvEmail('');
       setInvName('');
@@ -80,7 +81,9 @@ export default function TeamPage() {
     setResendingId(id); setError(''); setSuccess('');
     const res = await fetch(`/api/team/${id}`, { method: 'POST' });
     const d = await res.json().catch(() => ({}));
-    if (res.ok) setSuccess(`${email} ünvanına dəvət yenidən göndərildi.`);
+    if (res.ok) setSuccess(d.existing
+      ? `${email} ünvanına giriş linki göndərildi. Linklə daxil olan kimi komandanıza qoşulacaq.`
+      : `${email} ünvanına dəvət yenidən göndərildi.`);
     else setError(d.error || 'Göndərilmədi.');
     setResendingId(null);
   }
