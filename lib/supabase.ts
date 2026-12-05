@@ -31,7 +31,7 @@ interface OfferRow {
   last_viewed_at: string | null;
 }
 
-function rowToOffer(row: OfferRow): Offer {
+export function rowToOffer(row: OfferRow): Offer {
   return {
     id:               row.id,
     agencyId:         row.agency_id    ?? undefined,

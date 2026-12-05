@@ -25,6 +25,16 @@ function wrapHtml(body: string): string {
 </html>`;
 }
 
+export type SendResult = { ok: true; id?: string } | { ok: false; error: string };
+
+/**
+ * Sends one e-mail through Resend. Never throws, but never pretends either:
+ * the result says whether Resend accepted it, and every failure is logged
+ * (missing key, unverified sender domain, invalid address, rate limit…).
+ * Note: with the default test sender (onboarding@resend.dev) Resend only
+ * delivers to the Resend account's own address — set RESEND_FROM_EMAIL to a
+ * sender on a verified domain for real customers.
+ */
 export async function sendNotification({
   to,
   subject,
@@ -34,12 +44,15 @@ export async function sendNotification({
   subject: string;
   /** Raw inner HTML (will be wrapped in branded template) */
   body: string;
-}) {
+}): Promise<SendResult> {
   const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return; // skip silently — notifications are non-critical
+  if (!apiKey) {
+    console.error('[email] RESEND_API_KEY is not set — e-mail not sent:', subject);
+    return { ok: false, error: 'RESEND_API_KEY is not set' };
+  }
 
   try {
-    await fetch('https://api.resend.com/emails', {
+    const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -52,7 +65,15 @@ export async function sendNotification({
         html: wrapHtml(body),
       }),
     });
+    const data = await res.json().catch(() => ({})) as { id?: string; message?: string; name?: string };
+    if (!res.ok) {
+      const error = `${res.status} ${data.name ?? ''} ${data.message ?? ''}`.trim();
+      console.error('[email] Resend refused:', error, '| from:', FROM, '| subject:', subject);
+      return { ok: false, error };
+    }
+    return { ok: true, id: data.id };
   } catch (err) {
     console.error('[email] sendNotification failed:', err);
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }

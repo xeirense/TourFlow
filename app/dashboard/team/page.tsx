@@ -54,6 +54,7 @@ export default function TeamPage() {
     setInviting(true);
     setError('');
     setSuccess('');
+    setInviteLink(null);
 
     const res = await fetch('/api/team', {
       method:  'POST',
@@ -65,7 +66,7 @@ export default function TeamPage() {
       const d = await res.json().catch(() => ({}));
       if (d.inviteSent && d.inviteExisting) setSuccess(`${email} ilə TourFlow hesabı artıq var — ona giriş linki göndərildi. Linklə daxil olan kimi komandanıza qoşulacaq.`);
       else if (d.inviteSent) setSuccess(`${email} ünvanına dəvət məktubu göndərildi.`);
-      else setError(d.inviteMessage ? `${email} komandaya əlavə edildi. ${d.inviteMessage}` : `${email} komandaya əlavə edildi.`);
+      else { setError(d.emailError ? `${email} komandaya əlavə edildi, amma ${d.emailError.charAt(0).toLowerCase()}${d.emailError.slice(1)}` : `${email} komandaya əlavə edildi, amma məktub göndərilmədi.`); setInviteLink(d.inviteLink ?? null); }
       setInvEmail('');
       setInvName('');
       loadMembers();
@@ -77,31 +78,33 @@ export default function TeamPage() {
   }
 
   const [resendingId, setResendingId] = useState<string | null>(null);
+  const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   async function handleResend(id: string, email: string) {
-    setResendingId(id); setError(''); setSuccess('');
+    setResendingId(id); setError(''); setSuccess(''); setInviteLink(null);
     const res = await fetch(`/api/team/${id}`, { method: 'POST' });
     const d = await res.json().catch(() => ({}));
     if (res.ok) setSuccess(d.existing
       ? `${email} ünvanına giriş linki göndərildi. Linklə daxil olan kimi komandanıza qoşulacaq.`
       : `${email} ünvanına dəvət yenidən göndərildi.`);
-    else setError(d.error || 'Göndərilmədi.');
+    else { setError(d.error || 'Göndərilmədi.'); setInviteLink(d.inviteLink ?? null); }
     setResendingId(null);
   }
 
   async function handleDelete(id: string, email: string, memberUserId: string | null) {
     if (!confirm(`"${email}" üzvünü komandadan çıxarmaq istəyirsiniz?`)) return;
     setDeletingId(id);
+    setError(''); setSuccess('');
+    // The server returns the manager's clients to the owner
     const res = await fetch(`/api/team/${id}`, { method: 'DELETE' });
+    const d = await res.json().catch(() => ({}));
     if (res.ok) {
       setMembers(prev => prev.filter(m => m.id !== id));
-      // Reassign their clients to owner
-      if (memberUserId) {
-        await fetch('/api/clients/reassign', {
-          method:  'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body:    JSON.stringify({ fromManagerId: memberUserId, toManagerId: null }),
-        }).catch(() => {/* non-critical */});
-      }
+      setSuccess(memberUserId && d.clientsReturned
+        ? `${email} komandadan çıxarıldı. Onun ${d.clientsReturned} müştərisi sizin üzərinizə keçdi.`
+        : `${email} komandadan çıxarıldı.`);
+    } else {
+      setError(d.error || 'Silmək alınmadı.');
     }
     setDeletingId(null);
   }
@@ -183,6 +186,18 @@ export default function TeamPage() {
         </form>
 
         {error   && <p className="text-xs text-red-600 mt-3">{error}</p>}
+        {inviteLink && (
+          <div className="mt-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <input readOnly value={inviteLink} aria-label="Qoşulma linki" className="flex-1 min-w-0 bg-transparent text-xs text-slate-700 outline-none" onFocus={e => e.currentTarget.select()} />
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary flex-shrink-0"
+              onClick={() => { navigator.clipboard?.writeText(inviteLink).then(() => { setLinkCopied(true); setTimeout(() => setLinkCopied(false), 2000); }).catch(() => {}); }}
+            >
+              {linkCopied ? 'Kopyalandı' : 'Kopyala'}
+            </button>
+          </div>
+        )}
         {success && (
           <p className="text-xs text-brand-700 mt-3 inline-flex items-center gap-1">
             <Icon name="check" className="w-3.5 h-3.5" />

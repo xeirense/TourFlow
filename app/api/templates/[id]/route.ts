@@ -13,13 +13,18 @@ export async function DELETE(
 
     const { id } = await params;
 
-    const { error } = await supabase
+    const { data: gone, error } = await supabase
       .from('offer_templates')
       .delete()
       .eq('id', id)
-      .eq('agency_id', user.id); // RLS: users can only delete their own
+      .eq('agency_id', user.id) // only their own
+      .select('id');
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      console.error('[DELETE /api/templates]', error.message);
+      return NextResponse.json({ error: 'Şablon silinmədi' }, { status: 500 });
+    }
+    if (!gone?.length) return NextResponse.json({ error: 'Şablon tapılmadı' }, { status: 404 });
 
     return NextResponse.json({ ok: true });
   } catch {

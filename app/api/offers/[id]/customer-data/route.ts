@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase as adminClient } from '@/lib/supabase';
 import { agencyHasFeature } from '@/lib/plan-server';
+import { validOfferId } from '@/lib/public-offer';
 
 /**
  * POST /api/offers/[id]/customer-data
@@ -13,11 +14,20 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const { favorites, note } = await request.json();
+    if (!validOfferId(id)) return NextResponse.json({ error: 'Təklif tapılmadı' }, { status: 404 });
+    const { favorites, note } = await request.json().catch(() => ({})) as { favorites?: unknown; note?: unknown };
 
     // Favourites + note are a Growth+ feature of the agency that sent the offer
-    const { data: offer } = await adminClient.from('offers').select('agency_id').eq('id', id).maybeSingle();
+    const { data: offer } = await adminClient.from('offers').select('agency_id, hotels').eq('id', id).maybeSingle();
     if (!offer) return NextResponse.json({ error: 'Təklif tapılmadı' }, { status: 404 });
+    if (typeof note === 'string' && note.length > 1000) {
+      return NextResponse.json({ error: 'Qeyd 1000 simvoldan uzun ola bilməz' }, { status: 400 });
+    }
+    // Only hotels that are in this offer can be favourites
+    const names = new Set(((offer.hotels ?? []) as { name?: string }[]).map(h => (h.name ?? '').trim()).filter(Boolean));
+    const favs = Array.isArray(favorites)
+      ? [...new Set(favorites.filter((f): f is string => typeof f === 'string').map(f => f.trim()).filter(f => names.has(f)))]
+      : null;
     if (!(await agencyHasFeature(offer.agency_id, 'customerFavorites'))) {
       return NextResponse.json({ error: 'Bu funksiya aktiv deyil' }, { status: 403 });
     }
@@ -26,13 +36,14 @@ export async function POST(
     const supabase = adminClient;
 
     // Save favorites via SECURITY DEFINER function (bypasses RLS)
-    if (Array.isArray(favorites)) {
+    if (favs) {
       const { error: favError } = await supabase.rpc('set_customer_favorites', {
         p_offer_id:  id,
-        p_favorites: favorites,
+        p_favorites: favs,
       });
       if (favError) {
         console.error('[customer-data] favorites:', favError.message);
+        return NextResponse.json({ error: 'Saxlanmadı' }, { status: 500 });
       }
     }
 
@@ -44,6 +55,7 @@ export async function POST(
       });
       if (noteError) {
         console.error('[customer-data] note:', noteError.message);
+        return NextResponse.json({ error: 'Saxlanmadı' }, { status: 500 });
       }
     }
 

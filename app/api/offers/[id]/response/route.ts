@@ -1,16 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { supabase as adminClient } from '@/lib/supabase';
 import { notify } from '@/lib/notify';
-
-// Admin client — bypasses RLS for auto-close of reminders (server-side, cron-like)
-function adminDb() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_KEY!,
-    { auth: { persistSession: false } },
-  );
-}
-const adminClient = adminDb();
+import { closeOfferReminders, esc, getUserEmail, validOfferId } from '@/lib/public-offer';
 
 const VALID_RESPONSES = ['interested', 'not_interested', 'price_high'] as const;
 type ValidResponse = typeof VALID_RESPONSES[number];
@@ -21,69 +12,66 @@ const RESPONSE_LABELS: Record<ValidResponse, string> = {
   price_high:     '💬 Qiymət yüksəkdir',
 };
 
+/** POST — the customer's answer on the public offer page (no sign-in). */
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const { id } = await params;
-    const { response } = await request.json() as { response: string };
-
+    if (!validOfferId(id)) return NextResponse.json({ error: 'Təklif tapılmadı' }, { status: 404 });
+    const { response } = await request.json().catch(() => ({})) as { response?: string };
     if (!VALID_RESPONSES.includes(response as ValidResponse)) {
       return NextResponse.json({ error: 'Yanlış cavab növü' }, { status: 400 });
     }
+    const answer = response as ValidResponse;
 
-    // Update via SECURITY DEFINER RPC — no auth needed (public offer page)
-    const { error } = await adminClient.rpc('set_customer_response', {
-      p_offer_id: id,
-      p_response: response,
-    });
+    const { data: offer, error: readErr } = await adminClient
+      .from('offers')
+      .select('id, client_name, destination, agency_id, customer_response')
+      .eq('id', id)
+      .maybeSingle();
+    if (readErr) {
+      console.error('[POST /api/offers/[id]/response] read', readErr.message);
+      return NextResponse.json({ error: 'Serverdə xəta baş verdi' }, { status: 500 });
+    }
+    if (!offer) return NextResponse.json({ error: 'Təklif tapılmadı' }, { status: 404 });
 
+    // Same answer again (double tap, reload): nothing to save or announce
+    if (offer.customer_response === answer) return NextResponse.json({ ok: true });
+
+    const { error } = await adminClient.rpc('set_customer_response', { p_offer_id: id, p_response: answer });
     if (error) {
       console.error('[POST /api/offers/[id]/response]', error.message);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: 'Cavab saxlanmadı' }, { status: 500 });
     }
 
-    // Auto-close open reminders related to this offer (kind ends with :<offerId>)
-    void adminClient
-      .from('reminders')
-      .update({ done_at: new Date().toISOString() })
-      .like('kind', `%:${id}`)
-      .is('done_at', null)
-      .then(({ error: e }) => { if (e) console.error('[response/auto-close-reminders]', e.message); });
-
-    // ── Notify manager via email (non-critical — fire and don't block) ─────────
-    void (async () => {
+    // after(): runs once the answer is sent, and Vercel keeps the function alive for it
+    after(async () => {
+      await closeOfferReminders(id);
+      if (!offer.agency_id) return;
+      const to = await getUserEmail(offer.agency_id);
+      if (!to) { console.error('[response/notify] no e-mail for', offer.agency_id); return; }
       try {
-        const { data: offer } = await adminClient
-          .from('offers')
-          .select('client_name, destination, agency_id')
-          .eq('id', id)
-          .single();
-
-        if (!offer?.agency_id) return;
-
-        const { data: userData } = await adminClient.auth.admin.getUserById(offer.agency_id);
-        const managerEmail = userData?.user?.email;
-        if (!managerEmail) return;
-
         await notify({
-          to:           managerEmail,
-          subject:      `TourFlow: ${offer.client_name} cavab verdi`,
+          to,
+          subject: `TourFlow: ${offer.client_name} cavab verdi`,
           body: `
-            <p>Müştəri <strong>${offer.client_name}</strong> <em>${offer.destination}</em> üzrə
+            <p>Müştəri <strong>${esc(offer.client_name)}</strong> <em>${esc(offer.destination)}</em> üzrə
             təklifinizə cavab verdi:</p>
-            <p style="font-size:20px;font-weight:700;margin:16px 0">${RESPONSE_LABELS[response as ValidResponse]}</p>
-            <p style="color:#64748b;font-size:13px">TourFlow Dashboard-da ətraflı məlumat əldə edin.</p>
+            <p style="font-size:20px;font-weight:700;margin:16px 0">${RESPONSE_LABELS[answer]}</p>
+            <p style="color:#64748b;font-size:13px">Ətraflı məlumat TourFlow-da.</p>
           `,
           managerId:    offer.agency_id,
-          telegramText: `${RESPONSE_LABELS[response as ValidResponse]} — ${offer.client_name} cavab verdi (${offer.destination})`,
+          telegramText: `${RESPONSE_LABELS[answer]} — ${offer.client_name} cavab verdi (${offer.destination})`,
           priority:     'HIGH',
+          offerId:      id,
+          notifKind:    'response',
         });
-      } catch (notifyErr) {
-        console.error('[response/notify]', notifyErr);
+      } catch (err) {
+        console.error('[response/notify]', err);
       }
-    })();
+    });
 
     return NextResponse.json({ ok: true });
   } catch (err) {

@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { notify } from '@/lib/notify';
 import { PLANS, getEffectivePlan } from '@/lib/planConfig';
 import type { SubscriptionStatus, PlanTier } from '@/lib/planConfig';
+import { esc as escHtml } from '@/lib/public-offer';
 
 /** Admin client — bypasses RLS, used only in this cron handler */
 function adminClient() {
@@ -14,9 +15,15 @@ function adminClient() {
 // ── POST /api/cron/reminders — Vercel Cron, daily at 07:00 UTC ───────────────
 export async function GET(request: NextRequest) {
   // Protect with CRON_SECRET
+  // Fail closed: without CRON_SECRET nobody may run it (Vercel Cron sends
+  // "Authorization: Bearer $CRON_SECRET" when the variable is set)
   const secret = process.env.CRON_SECRET?.trim();
   const auth   = request.headers.get('authorization');
-  if (secret && auth !== `Bearer ${secret}`) {
+  if (!secret) {
+    console.error('[cron/reminders] CRON_SECRET is not set — refusing to run');
+    return NextResponse.json({ error: 'CRON_SECRET təyin olunmayıb' }, { status: 503 });
+  }
+  if (auth !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'İcazə yoxdur' }, { status: 401 });
   }
 
@@ -46,7 +53,9 @@ export async function GET(request: NextRequest) {
     if (agencyFilter) {
       agencyQuery = agencyQuery.eq('id', agencyFilter);
     }
-    const { data: agencies } = await agencyQuery;
+    const { data: agencies, error: agErr } = await agencyQuery;
+    if (agErr) throw new Error(`agencies: ${agErr.message}`);
+    const check = (label: string, e: { message: string } | null) => { if (e) errors.push(`${label}: ${e.message}`); };
 
     const agencyAutoReminders = new Set<string>(
       (agencies ?? [])
@@ -61,24 +70,22 @@ export async function GET(request: NextRequest) {
         .map(a => a.id as string)
     );
 
-    // ── Helper: insert reminder if not already active for this manager+kind ─────
-    // Uses dedupe_key (kind) + partial unique index to prevent duplicates
+    // ── Helper: create each automatic reminder once ───────────────────────────
+    // Every kind carries the offer/client id (and the year for birthdays), so
+    // "once" is per event. Done reminders count too: a manager who closed
+    // "hələ baxmayıb" must not get it again the next morning.
     async function maybeCreateReminder(
       clientId: string, managerId: string, dueAt: Date, kind: string, text: string
     ) {
-      // The partial unique index idx_reminders_active_dedupe prevents inserting duplicate
-      // active reminders (WHERE done_at IS NULL AND dedupe_key IS NOT NULL).
-      // We also check explicitly to avoid unnecessary inserts.
-      const { count } = await db
+      const { count, error: cErr } = await db
         .from('reminders')
         .select('id', { count: 'exact', head: true })
-        .eq('manager_id', managerId)
-        .eq('dedupe_key', kind)
-        .is('done_at', null);
-
+        .eq('client_id', clientId)
+        .eq('dedupe_key', kind);
+      if (cErr) { check(`dedupe ${kind}`, cErr); return; }
       if ((count ?? 0) > 0) return;
 
-      await db.from('reminders').insert({
+      const { error: insErr } = await db.from('reminders').insert({
         client_id:  clientId,
         manager_id: managerId,
         due_at:     dueAt.toISOString(),
@@ -86,21 +93,26 @@ export async function GET(request: NextRequest) {
         text,
         dedupe_key: kind,
       });
-      created++;
+      // 23505: a parallel run created it a moment ago (unique index) — fine
+      if (insErr && insErr.code !== '23505') { check(`insert ${kind}`, insErr); return; }
+      if (!insErr) created++;
     }
 
     // ── 2. Rule: offer sent 24h+ ago, 0 views ─────────────────────────────────
     const cutoff24h = new Date(now.getTime() - 24 * 3600_000).toISOString();
-    const { data: unviewedOffers } = await db
+    // (Before: `.not('customer_response','in',…)` also dropped NULL responses and
+    //  `.not('selected_hotel','is not',null)` was an invalid filter — the rule
+    //  never produced a reminder.)
+    const { data: unviewedOffers, error: e2 } = await db
       .from('offers')
       .select('id, client_id, client_name, agency_id, created_by, destination, expires_at')
       .lt('created_at', cutoff24h)
       .eq('views_count', 0)
       .not('client_id', 'is', null)
       .not('agency_id', 'is', null)
-      // Skip offers that are already resolved — only unresolved statuses need a nudge
-      .not('customer_response', 'in', '("not_interested","interested")')
-      .not('selected_hotel', 'is not', null); // skip if hotel already selected
+      .is('customer_response', null)
+      .is('selected_hotel', null);
+    check('rule offer_no_view', e2);
 
     for (const offer of (unviewedOffers ?? [])) {
       if (!agencyAutoReminders.has(offer.agency_id)) continue;
@@ -118,7 +130,7 @@ export async function GET(request: NextRequest) {
 
     // ── 3. Rule: viewed 48h+ ago, no customer_response ───────────────────────
     const cutoff48h = new Date(now.getTime() - 48 * 3600_000).toISOString();
-    const { data: viewedNoReply } = await db
+    const { data: viewedNoReply, error: e3 } = await db
       .from('offers')
       .select('id, client_id, client_name, agency_id, created_by, destination, last_viewed_at, expires_at')
       .lt('last_viewed_at', cutoff48h)
@@ -127,6 +139,7 @@ export async function GET(request: NextRequest) {
       .is('selected_hotel', null) // skip if hotel already selected
       .not('client_id', 'is', null)
       .not('agency_id', 'is', null);
+    check('rule offer_no_reply', e3);
 
     for (const offer of (viewedNoReply ?? [])) {
       if (!agencyAutoReminders.has(offer.agency_id)) continue;
@@ -143,13 +156,14 @@ export async function GET(request: NextRequest) {
     }
 
     // ── 4. Rule: price_high response — suggest alt offer next day ────────────
-    const { data: priceHigh } = await db
+    const { data: priceHigh, error: e4 } = await db
       .from('offers')
       .select('id, client_id, client_name, agency_id, created_by, destination')
       .eq('customer_response', 'price_high')
       .is('parent_offer_id', null)
       .not('client_id', 'is', null)
       .not('agency_id', 'is', null);
+    check('rule price_high', e4);
 
     for (const offer of (priceHigh ?? [])) {
       if (!agencyAutoReminders.has(offer.agency_id)) continue;
@@ -167,16 +181,19 @@ export async function GET(request: NextRequest) {
     // ── 5. Rule: trip_done 9 months ago → new season offer ───────────────────
     const nineMonthsAgo     = new Date(now.getTime() - 270 * 86_400_000).toISOString();
     const nineMonthsAgoCeil = new Date(now.getTime() - 263 * 86_400_000).toISOString(); // ±7d window
-    const { data: tripDoneActivities } = await db
+    const { data: tripDoneActivities, error: e5 } = await db
       .from('client_activities')
       .select('client_id, payload, clients(agency_owner_id, assigned_manager_id, full_name, do_not_contact)')
       .eq('type', 'trip_done')
       .gte('created_at', nineMonthsAgo)
       .lte('created_at', nineMonthsAgoCeil);
+    check('rule trip_done', e5);
 
     for (const act of (tripDoneActivities ?? [])) {
-      const clientsArr = act.clients as unknown as { agency_owner_id: string; assigned_manager_id: string | null; full_name: string; do_not_contact: boolean }[] | null;
-      const c = Array.isArray(clientsArr) ? (clientsArr[0] ?? null) : null;
+      // Many-to-one embed: PostgREST returns an object (the old code expected an array and skipped every row)
+      type C = { agency_owner_id: string; assigned_manager_id: string | null; full_name: string; do_not_contact: boolean };
+      const raw = act.clients as unknown as C | C[] | null;
+      const c = Array.isArray(raw) ? (raw[0] ?? null) : raw;
       if (!c) continue;
       if (!agencyAutoReminders.has(c.agency_owner_id)) continue;
       if (c.do_not_contact) continue; // skip clients who opted out
@@ -192,15 +209,16 @@ export async function GET(request: NextRequest) {
     }
 
     // ── 6. Rule: birthday in 3 days ───────────────────────────────────────────
-    const in3Days = new Date(now);
-    in3Days.setDate(in3Days.getDate() + 3);
-    const monthStr = String(in3Days.getMonth() + 1).padStart(2, '0');
-    const dayStr   = String(in3Days.getDate()).padStart(2, '0');
+    // Dates in Baku time (UTC+4, no DST), not the server's UTC
+    const in3Days  = new Date(now.getTime() + 4 * 3600_000 + 3 * 86_400_000);
+    const monthStr = String(in3Days.getUTCMonth() + 1).padStart(2, '0');
+    const dayStr   = String(in3Days.getUTCDate()).padStart(2, '0');
 
-    const { data: bdayClients } = await db
+    const { data: bdayClients, error: e6 } = await db
       .from('clients')
       .select('id, full_name, agency_owner_id, assigned_manager_id, birthday, do_not_contact')
       .not('birthday', 'is', null);
+    check('rule birthday', e6);
 
     for (const c of (bdayClients ?? [])) {
       if (!c.birthday) continue;
@@ -213,31 +231,51 @@ export async function GET(request: NextRequest) {
         c.id,
         managerId,
         now,
-        `birthday:${c.id}:${in3Days.getFullYear()}`,
-        `${c.full_name} xanımın doğum günü 3 gün qalır — xüsusi təklif hazırla`,
+        `birthday:${c.id}:${in3Days.getUTCFullYear()}`,
+        `${c.full_name} — doğum gününə 3 gün qalır, xüsusi təklif hazırla`,
       );
     }
 
-    // ── 7. Send email notifications for all due reminders ────────────────────
-    const { data: dueReminders } = await db
+    // ── 7. Notify each due reminder ONCE ─────────────────────────────────────
+    // Before: every open overdue reminder was e-mailed again every morning.
+    // notified_at is claimed atomically (update … where notified_at is null),
+    // so two overlapping runs can't send the same reminder twice.
+    let dueQuery = db
       .from('reminders')
-      .select('*, clients(full_name)')
+      .select('id, manager_id, text')
       .lte('due_at', now.toISOString())
-      .is('done_at', null);
+      .is('done_at', null)
+      .is('notified_at', null)
+      .limit(500);
+    if (agencyFilter) {
+      // test run: only this agency's people
+      const { data: team } = await db.from('agency_members').select('member_user_id')
+        .eq('owner_id', agencyFilter).eq('status', 'active');
+      dueQuery = dueQuery.in('manager_id', [agencyFilter, ...(team ?? []).map(t => t.member_user_id as string).filter(Boolean)]);
+    }
+    const { data: dueReminders, error: e7 } = await dueQuery;
+    check('due reminders', e7);
 
     for (const reminder of (dueReminders ?? [])) {
-      // Get manager email from auth.users
+      const { data: claimed, error: clErr } = await db
+        .from('reminders')
+        .update({ notified_at: new Date().toISOString() })
+        .eq('id', reminder.id)
+        .is('notified_at', null)
+        .select('id');
+      if (clErr) { check('claim reminder', clErr); continue; }
+      if (!claimed?.length) continue; // another run took it
+
       const { data: { user } } = await db.auth.admin.getUserById(reminder.manager_id);
       if (!user?.email) continue;
 
       await notify({
         to:           user.email,
         subject:      `TourFlow: ${reminder.text}`,
-        body:         reminder.text,
+        body:         escHtml(reminder.text),
         managerId:    reminder.manager_id,
         telegramText: `🔔 ${reminder.text}`,
-        priority:     'NORMAL',
-        notifKind:    `reminder:${reminder.id}`,
+        priority:     'HIGH', // already once per reminder; quiet hours don't apply at 11:00 Baku
       });
       sent++;
     }
@@ -258,5 +296,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, created, sent, errors });
+  return NextResponse.json({ ok: errors.length === 0, created, sent, errors }, { status: errors.length ? 500 : 200 });
 }

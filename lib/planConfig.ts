@@ -186,7 +186,9 @@ export interface ProfilePlanData {
 export function getEffectivePlan(
   profile: Pick<ProfilePlanData, 'plan_tier' | 'subscription_status' | 'trial_ends_at'>,
 ): PlanTier {
-  const { subscription_status, plan_tier, trial_ends_at } = profile;
+  const { subscription_status, trial_ends_at } = profile;
+  // An unknown tier in the database never unlocks anything
+  const plan_tier: PlanTier = profile.plan_tier && profile.plan_tier in PLANS ? profile.plan_tier : 'starter';
 
   if (subscription_status === 'trialing') {
     if (trial_ends_at && new Date(trial_ends_at) > new Date()) return plan_tier;

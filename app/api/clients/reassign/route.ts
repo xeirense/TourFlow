@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabase-server';
+import { requireOwnerApi } from '@/lib/api-guard';
 
 // ── POST /api/clients/reassign — bulk reassign clients from one manager to another ──
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: 'İcazə yoxdur' }, { status: 401 });
+    const guard = await requireOwnerApi();
+    if (!guard.ok) return guard.response;
+    const { supabase } = guard;
+    const user = { id: guard.userId };
 
     const { fromManagerId, toManagerId } = await request.json() as {
       fromManagerId: string;
@@ -31,16 +32,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Only agency owner can reassign
-    const { error } = await supabase
+    // Unassigned cards would be invisible to everyone but the owner's filter,
+    // so "no manager" means the owner takes them
+    const { data: moved, error } = await supabase
       .from('clients')
-      .update({ assigned_manager_id: toManagerId ?? null })
+      .update({ assigned_manager_id: toManagerId ?? user.id })
       .eq('agency_owner_id', user.id)
-      .eq('assigned_manager_id', fromManagerId);
+      .eq('assigned_manager_id', fromManagerId)
+      .select('id');
 
     if (error) throw error;
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, moved: moved?.length ?? 0 });
   } catch (err) {
     console.error('[POST /api/clients/reassign]', err);
     return NextResponse.json({ error: 'Serverdə xəta' }, { status: 500 });

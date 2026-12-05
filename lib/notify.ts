@@ -43,8 +43,15 @@ function isQuietHour(quietStart: number, quietEnd: number): boolean {
 export async function notify(params: NotifyParams): Promise<void> {
   const priority = params.priority ?? 'NORMAL';
 
-  // 1. Email (always sent — email is managed by Resend's own rate limits)
-  await sendNotification({ to: params.to, subject: params.subject, body: params.body });
+  // NORMAL with an offer: at most one notification (e-mail and Telegram) per
+  // (manager, offer, kind) every 3 hours — repeat views must not spam
+  if (priority === 'NORMAL' && params.managerId && params.offerId && params.notifKind) {
+    if (!(await claimRateSlot(params.managerId, params.offerId, params.notifKind))) return;
+  }
+
+  // 1. Email
+  const mail = await sendNotification({ to: params.to, subject: params.subject, body: params.body });
+  if (!mail.ok) console.error('[notify] e-mail not delivered to', params.to, '—', mail.error);
 
   // 2. Telegram (optional — only when managerId is provided)
   if (!params.managerId) return;
@@ -85,36 +92,49 @@ export async function notify(params: NotifyParams): Promise<void> {
     // HIGH bypasses quiet hours; NORMAL and LOW are silenced
     if (priority !== 'HIGH' && quiet) return;
 
-    // NORMAL: rate-limit — at most 1 Telegram message per (manager, offer, kind) per 3 hours
-    if (priority === 'NORMAL' && params.offerId && params.notifKind) {
-      const threeHoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
-      const { count } = await db
-        .from('notification_log')
-        .select('id', { count: 'exact', head: true })
-        .eq('manager_id', params.managerId)
-        .eq('offer_id',   params.offerId)
-        .eq('kind',       params.notifKind)
-        .gte('sent_at',   threeHoursAgo);
-
-      if ((count ?? 0) > 0) return; // sent within last 3 hours — skip
-
-      // Log this send before sending (upsert handles retries)
-      try {
-        await db.from('notification_log').upsert({
-          manager_id:    params.managerId,
-          offer_id:      params.offerId,
-          kind:          params.notifKind,
-          sent_at:       new Date().toISOString(),
-          pending_count: 0,
-        }, { onConflict: 'manager_id,offer_id,kind' });
-      } catch { /* non-critical — continue even if log fails */ }
-    }
-
     await sendTelegramMessage(
       profile.telegram_chat_id,
       params.telegramText ?? params.subject,
     );
   } catch (err) {
     console.error('[notify/telegram]', err);
+  }
+}
+
+/**
+ * True when this (manager, offer, kind) may be notified now, and records it.
+ * notification_log has a unique index on (manager_id, COALESCE(offer_id,''), kind),
+ * so the row is updated in place; an upsert with onConflict can't target an
+ * expression index, which is why the old code never logged anything.
+ */
+async function claimRateSlot(managerId: string, offerId: string, kind: string): Promise<boolean> {
+  try {
+    const db = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_KEY!,
+      { auth: { persistSession: false } },
+    );
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString();
+    // Take the slot only if the last send is older than 3 hours
+    const { data: updated, error: upErr } = await db
+      .from('notification_log')
+      .update({ sent_at: now.toISOString() })
+      .eq('manager_id', managerId).eq('offer_id', offerId).eq('kind', kind)
+      .lt('sent_at', cutoff)
+      .select('id');
+    if (upErr) { console.error('[notify/rate]', upErr.message); return true; }
+    if (updated?.length) return true;
+    // No old row: first notification for this offer+kind, or one was sent recently
+    const { error: insErr } = await db
+      .from('notification_log')
+      .insert({ manager_id: managerId, offer_id: offerId, kind, sent_at: now.toISOString(), pending_count: 0 });
+    if (!insErr) return true;
+    if (insErr.code === '23505') return false; // a recent row exists → within 3 hours
+    console.error('[notify/rate]', insErr.message);
+    return true;
+  } catch (err) {
+    console.error('[notify/rate]', err);
+    return true;
   }
 }

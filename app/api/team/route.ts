@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
+import { requireOwnerApi } from '@/lib/api-guard';
 import { sendTeamInvite } from '@/lib/invite';
 import {
   PLANS,
   getEffectivePlan,
-  DEFAULT_PLAN_DATA,
   type ProfilePlanData,
 } from '@/lib/planConfig';
 
@@ -32,9 +32,12 @@ export async function GET() {
 // ─── POST /api/team — invite or add a team member ────────────────────────────
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: 'İcazə yoxdur' }, { status: 401 });
+    // Only the agency owner adds managers (a manager would otherwise create a
+    // "team" under their own id)
+    const guard = await requireOwnerApi();
+    if (!guard.ok) return guard.response;
+    const { supabase } = guard;
+    const user = { id: guard.userId };
 
     // ── Plan / member-limit check ───────────────────────────────────────────
     const { data: profile } = await supabase
@@ -43,15 +46,20 @@ export async function POST(request: NextRequest) {
       .eq('id', user.id)
       .maybeSingle<ProfilePlanData>();
 
-    const p             = profile ?? DEFAULT_PLAN_DATA;
+    // Fail closed: without the owner's plan we can't know the seat limit
+    if (!profile) {
+      return NextResponse.json({ error: 'Plan məlumatı oxunmadı. Bir az sonra yenidən cəhd edin.' }, { status: 503 });
+    }
+    const p             = profile;
     const effectiveTier = getEffectivePlan(p);
     const plan          = PLANS[effectiveTier];
 
     if (plan.limits.memberLimit !== null) {
-      const { count } = await supabase
+      const { count, error: countErr } = await supabase
         .from('agency_members')
         .select('id', { count: 'exact', head: true })
         .eq('owner_id', user.id);
+      if (countErr) return NextResponse.json({ error: 'Komandanı oxumaq olmadı' }, { status: 503 });
 
       // +1 for the owner themselves
       const totalMembers = (count ?? 0) + 1;
@@ -69,11 +77,17 @@ export async function POST(request: NextRequest) {
 
     const { email, displayName } = await request.json();
 
-    if (!email?.trim()) {
-      return NextResponse.json({ error: 'Email tələb olunur' }, { status: 400 });
+    if (typeof email !== 'string' || !email.trim()) {
+      return NextResponse.json({ error: 'E-poçt tələb olunur' }, { status: 400 });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
+      return NextResponse.json({ error: 'E-poçt ünvanı düzgün deyil' }, { status: 400 });
+    }
+    if (guard.email && normalizedEmail === guard.email.toLowerCase()) {
+      return NextResponse.json({ error: 'Özünüzü menecer kimi əlavə edə bilməzsiniz' }, { status: 400 });
+    }
 
     // Check if already added
     const { data: existing } = await supabase
@@ -81,7 +95,7 @@ export async function POST(request: NextRequest) {
       .select('id')
       .eq('owner_id', user.id)
       .eq('invited_email', normalizedEmail)
-      .single();
+      .maybeSingle();
 
     if (existing) {
       return NextResponse.json({ error: 'Bu email artıq komandaya əlavə edilib' }, { status: 409 });
@@ -94,7 +108,7 @@ export async function POST(request: NextRequest) {
       .insert({
         owner_id:       user.id,
         invited_email:  normalizedEmail,
-        display_name:   displayName?.trim() || null,
+        display_name:   typeof displayName === 'string' ? displayName.trim().slice(0, 80) || null : null,
         role:           'agent',
         status:         'invited',
         member_user_id: null,
@@ -102,12 +116,32 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
 
-    if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 });
+    if (insertError) {
+      // The database enforces the same seat limit (two invites at once)
+      if (/member limit/i.test(insertError.message)) {
+        return NextResponse.json(
+          { error: `Komanda limiti dolub (${plan.limits.memberLimit} nəfər, rəhbər daxil). Daha çox menecer üçün planınızı yüksəldin.`, memberLimitReached: true },
+          { status: 403 },
+        );
+      }
+      console.error('[POST /api/team] insert', insertError.message);
+      return NextResponse.json({ error: 'Menecer əlavə edilmədi' }, { status: 500 });
+    }
 
-    // E-mail the invitation (the row is saved even if the e-mail fails)
-    const invite = await sendTeamInvite({ email: normalizedEmail, displayName: displayName ?? null, ownerId: user.id });
+    // E-mail the invitation. The row is saved even if the e-mail fails; then
+    // the owner gets a one-time link to send the manager themselves.
+    const invite = await sendTeamInvite({ email: normalizedEmail, displayName: member.display_name, ownerId: user.id });
     return NextResponse.json(
-      { ...member, inviteSent: invite.sent, inviteExisting: invite.sent && !!invite.existing, inviteMessage: invite.sent ? null : invite.message },
+      {
+        ...member,
+        emailSent:      invite.sent,
+        emailError:     invite.sent ? null : invite.message,
+        inviteLink:     invite.sent ? null : invite.link ?? null,
+        // kept for the current UI
+        inviteSent:     invite.sent,
+        inviteExisting: invite.sent && !!invite.existing,
+        inviteMessage:  invite.sent ? null : invite.message,
+      },
       { status: 201 },
     );
   } catch {

@@ -1,6 +1,6 @@
 import { supabase as adminClient } from './supabase';
 import { getAuth } from './auth';
-import { agencyHasFeature } from './plan-server';
+import { agencyHasFeature, resolveAgency } from './plan-server';
 
 export type DocType = 'contract' | 'receipt' | 'voucher' | 'visa';
 export const DOC_TYPES: DocType[] = ['contract', 'receipt', 'voucher', 'visa'];
@@ -74,13 +74,8 @@ export function fillTemplate(tpl: string, values: Record<string, string>): strin
 
 /** The agency owner behind an offer: the offer's creator, or the owner of the team they belong to. */
 export async function agencyOwnerOf(creatorId: string): Promise<string> {
-  const { data } = await adminClient
-    .from('agency_members')
-    .select('owner_id')
-    .eq('member_user_id', creatorId)
-    .eq('status', 'active')
-    .maybeSingle();
-  return data?.owner_id ?? creatorId;
+  // Throws when the team can't be read (fail closed) instead of guessing "owner"
+  return (await resolveAgency(creatorId)).agencyId;
 }
 
 /**
@@ -92,8 +87,16 @@ export async function loadOfferForUser(offerId: string): Promise<{ offer: OfferR
   if (!user) return null;
   const { data: offer } = await adminClient.from('offers').select('*').eq('id', offerId).maybeSingle<OfferRow>();
   if (!offer?.agency_id) return null;
-  const [ownerId, myOwner] = await Promise.all([agencyOwnerOf(offer.agency_id), agencyOwnerOf(user.id)]);
-  if (myOwner !== ownerId) return null;
+  let ownerId: string, me: { agencyId: string; isOwner: boolean };
+  try {
+    [ownerId, me] = await Promise.all([agencyOwnerOf(offer.agency_id), resolveAgency(user.id)]);
+  } catch (err) {
+    console.error('[loadOfferForUser]', err);
+    return null;
+  }
+  if (me.agencyId !== ownerId) return null;
+  // A manager works only with their own offers; the owner with the whole team's
+  if (!me.isOwner && offer.agency_id !== user.id) return null;
   return { offer, ownerId, userId: user.id };
 }
 

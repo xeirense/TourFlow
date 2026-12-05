@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabase-server';
+import { requireOwnerApi } from '@/lib/api-guard';
 import { sendTeamInvite } from '@/lib/invite';
 
 // ─── DELETE /api/team/[id] — remove a team member ────────────────────────────
@@ -8,21 +8,41 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: 'İcazə yoxdur' }, { status: 401 });
+    const guard = await requireOwnerApi();
+    if (!guard.ok) return guard.response;
+    const { supabase } = guard;
+    const user = { id: guard.userId };
 
     const { id } = await params;
 
-    const { error } = await supabase
+    const { data: removed, error } = await supabase
       .from('agency_members')
       .delete()
       .eq('id', id)
-      .eq('owner_id', user.id); // RLS: only owner can delete
+      .eq('owner_id', user.id)
+      .select('member_user_id');
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      console.error('[DELETE /api/team]', error.message);
+      return NextResponse.json({ error: 'Menecer silinmədi' }, { status: 500 });
+    }
+    if (!removed?.length) return NextResponse.json({ error: 'Tapılmadı' }, { status: 404 });
 
-    return NextResponse.json({ ok: true });
+    // The removed manager's clients come back to the owner, so no lead is lost
+    // and the ex-manager no longer sees them (RLS goes by assigned_manager_id)
+    const exId = removed[0].member_user_id as string | null;
+    let returned = 0;
+    if (exId) {
+      const { data: moved, error: moveErr } = await supabase
+        .from('clients')
+        .update({ assigned_manager_id: user.id })
+        .eq('agency_owner_id', user.id)
+        .eq('assigned_manager_id', exId)
+        .select('id');
+      if (moveErr) console.error('[DELETE /api/team] return clients', moveErr.message);
+      returned = moved?.length ?? 0;
+    }
+    return NextResponse.json({ ok: true, clientsReturned: returned });
   } catch {
     return NextResponse.json({ error: 'Serverdə xəta' }, { status: 500 });
   }
@@ -34,9 +54,10 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: 'İcazə yoxdur' }, { status: 401 });
+    const guard = await requireOwnerApi();
+    if (!guard.ok) return guard.response;
+    const { supabase } = guard;
+    const user = { id: guard.userId };
     const { id } = await params;
 
     const { data: member } = await supabase
@@ -48,8 +69,15 @@ export async function POST(
     if (!member) return NextResponse.json({ error: 'Tapılmadı' }, { status: 404 });
     if (member.status === 'active') return NextResponse.json({ error: 'Bu menecer artıq komandadadır' }, { status: 400 });
 
+    // A resend also restarts the 14-day acceptance window
+    await supabase.from('agency_members').update({ invited_at: new Date().toISOString() }).eq('id', id).eq('owner_id', user.id);
     const invite = await sendTeamInvite({ email: member.invited_email, displayName: member.display_name, ownerId: user.id });
-    if (!invite.sent) return NextResponse.json({ error: invite.message, reason: invite.reason }, { status: invite.reason === 'exists' ? 409 : 502 });
+    if (!invite.sent) {
+      return NextResponse.json(
+        { error: invite.message, reason: invite.reason, emailSent: false, emailError: invite.message, inviteLink: invite.link ?? null },
+        { status: invite.reason === 'exists' ? 409 : 502 },
+      );
+    }
     return NextResponse.json({ ok: true, existing: !!invite.existing });
   } catch {
     return NextResponse.json({ error: 'Serverdə xəta' }, { status: 500 });

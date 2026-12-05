@@ -15,18 +15,19 @@ export async function PATCH(
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: 'İcazə yoxdur' }, { status: 401 });
 
-    // Tomorrow 10:00 Baku time = tomorrow 06:00 UTC
-    const tomorrow = new Date();
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    tomorrow.setUTCHours(6, 0, 0, 0); // 06:00 UTC = 10:00 Baku (UTC+4)
+    // Tomorrow (by the Baku calendar) at 10:00 Baku time = 06:00 UTC
+    const bakuNow  = new Date(Date.now() + 4 * 3600_000);
+    const tomorrow = new Date(Date.UTC(bakuNow.getUTCFullYear(), bakuNow.getUTCMonth(), bakuNow.getUTCDate() + 1, 6, 0, 0));
 
-    const { error } = await supabase
+    const { data: moved, error } = await supabase
       .from('reminders')
-      .update({ due_at: tomorrow.toISOString() })
+      .update({ due_at: tomorrow.toISOString(), notified_at: null }) // notify again when it is due
       .eq('id', id)
-      .eq('manager_id', user.id); // only own reminders
+      .eq('manager_id', user.id) // only own reminders
+      .select('id');
 
     if (error) throw error;
+    if (!moved?.length) return NextResponse.json({ error: 'Xatırlatma tapılmadı' }, { status: 404 });
 
     return NextResponse.json({ ok: true, dueAt: tomorrow.toISOString() });
   } catch (err) {

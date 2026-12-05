@@ -4,8 +4,6 @@ import { supabase as adminClient } from '@/lib/supabase';
 import {
   PLANS,
   getEffectivePlan,
-  nextMonthReset,
-  DEFAULT_PLAN_DATA,
 } from '@/lib/planConfig';
 import { getAgencyPlan } from '@/lib/plan-server';
 import type { OfferInput } from '@/lib/types';
@@ -23,39 +21,15 @@ export async function POST(request: NextRequest) {
     // ── Plan / limit check ─────────────────────────────────────────────────────
     // The agency's plan (the owner's), shared by every manager; the monthly
     // offer limit counts the whole agency's offers.
-    const agency        = await getAgencyPlan(user.id);
-    const p             = agency.planData ?? DEFAULT_PLAN_DATA;
+    const agency = await getAgencyPlan(user.id);
+    // Fail closed: no plan → no offer (never fall back to a trial plan)
+    if (!agency.planData) {
+      return NextResponse.json({ error: 'Plan məlumatı oxunmadı. Bir az sonra yenidən cəhd edin.' }, { status: 503 });
+    }
+    const p             = agency.planData;
     const effectiveTier = getEffectivePlan(p);
     const plan          = PLANS[effectiveTier];
-
-    let monthlyUsed = p.monthly_offers_used ?? 0;
-    if (plan.limits.monthlyOfferLimit !== null) {
-      // Reset monthly counter if stale
-      let used = monthlyUsed;
-      if (p.monthly_reset_at && new Date(p.monthly_reset_at) <= new Date()) {
-        used = 0;
-        // Plan/counter columns are protected from user writes (V13) — use the service key
-        await adminClient
-          .from('agency_profiles')
-          .update({ monthly_offers_used: 0, monthly_reset_at: nextMonthReset() })
-          .eq('id', agency.agencyId);
-      }
-
-      monthlyUsed = used;
-      if (used >= plan.limits.monthlyOfferLimit) {
-        return NextResponse.json(
-          {
-            error:        agency.isOwner
-              ? `Aylıq ${plan.limits.monthlyOfferLimit} təklif limitinə çatdınız. Limitsiz təklif üçün Growth paketinə keçin.`
-              : `Agentliyin aylıq ${plan.limits.monthlyOfferLimit} təklif limiti dolub. Rəhbərə müraciət edin.`,
-            limitReached: true,
-            used,
-            limit:        plan.limits.monthlyOfferLimit,
-          },
-          { status: 403 },
-        );
-      }
-    }
+    const monthlyLimit  = plan.limits.monthlyOfferLimit;
 
     // ── Validation ─────────────────────────────────────────────────────────────
     const body = (await request.json()) as OfferInput;
@@ -83,6 +57,36 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Maksimum 5 otel əlavə edilə bilər' }, { status: 400 });
     }
 
+    // ── Monthly limit: reserve one offer atomically (no race between managers)
+    if (monthlyLimit !== null) {
+      const { data: quota, error: qErr } = await adminClient.rpc('consume_offer_quota', {
+        p_agency_id: agency.agencyId, p_limit: monthlyLimit,
+      });
+      if (qErr) {
+        console.error('[POST /api/offers] quota', qErr.message);
+        return NextResponse.json({ error: 'Limit yoxlanmadı. Bir az sonra yenidən cəhd edin.' }, { status: 503 });
+      }
+      const q = quota as { allowed: boolean; used: number };
+      if (!q.allowed) {
+        return NextResponse.json(
+          {
+            error: agency.isOwner
+              ? `Aylıq ${monthlyLimit} təklif limitinə çatdınız. Limitsiz təklif üçün Growth paketinə keçin.`
+              : `Agentliyin aylıq ${monthlyLimit} təklif limiti dolub. Rəhbərə müraciət edin.`,
+            limitReached: true,
+            used:  q.used,
+            limit: monthlyLimit,
+          },
+          { status: 403 },
+        );
+      }
+    }
+    const releaseQuota = async () => {
+      if (monthlyLimit === null) return;
+      const { error: rErr } = await adminClient.rpc('release_offer_quota', { p_agency_id: agency.agencyId });
+      if (rErr) console.error('[POST /api/offers] release quota', rErr.message);
+    };
+
     // ── Insert via SECURITY DEFINER RPC ───────────────────────────────────────
     const { data: offerId, error } = await supabase.rpc('create_offer', {
       p_agency_id:        user.id,
@@ -101,7 +105,8 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('[POST /api/offers] RPC error:', error.message);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      await releaseQuota();
+      return NextResponse.json({ error: 'Təklif yaradılmadı' }, { status: 500 });
     }
 
     // ── Set extra V3 fields + increment offer counter ─────────────────────────
@@ -113,8 +118,16 @@ export async function POST(request: NextRequest) {
       if ((body as { clientPhone?: string }).clientPhone?.trim()) {
         patch.client_phone = (body as { clientPhone?: string }).clientPhone!.trim();
       }
-      if ((body as { clientId?: string }).clientId?.trim()) {
-        patch.client_id = (body as { clientId?: string }).clientId!.trim();
+      // Link only a client / parent offer this user can actually see (RLS):
+      // an id from another agency is ignored
+      const wantClient = (body as { clientId?: string }).clientId?.trim();
+      if (wantClient) {
+        const { data: c } = await supabase.from('clients').select('id').eq('id', wantClient).maybeSingle();
+        if (c) patch.client_id = wantClient;
+      }
+      if (patch.parent_offer_id) {
+        const { data: po } = await supabase.from('offers').select('id').eq('id', patch.parent_offer_id as string).maybeSingle();
+        if (!po) delete patch.parent_offer_id;
       }
       const expiryDays = Math.min(30, Math.max(1, (body as { expiryDays?: number }).expiryDays ?? 3));
       patch.expires_at = new Date(Date.now() + expiryDays * 86_400_000).toISOString();
@@ -141,9 +154,6 @@ export async function POST(request: NextRequest) {
       };
       const hotelsSnapshot = body.hotels as HotelPayload[];
       const clientIdSnapshot = patch.client_id as string | undefined;
-      const monthlyLimited = plan.limits.monthlyOfferLimit !== null;
-      const monthlyUsedNow = monthlyUsed;
-
       after(async () => {
         // Log offer_sent activity for the client
         if (clientIdSnapshot) {
@@ -171,13 +181,6 @@ export async function POST(request: NextRequest) {
           })
         ));
 
-        // Increment monthly counter
-        if (monthlyLimited) {
-          await adminClient
-            .from('agency_profiles')
-            .update({ monthly_offers_used: monthlyUsedNow + 1 })
-            .eq('id', agency.agencyId);
-        }
       });
     }
 
