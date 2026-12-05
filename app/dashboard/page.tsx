@@ -76,7 +76,7 @@ function offerStatus(o: Pick<OfferRow, 'status' | 'customer_response' | 'views_c
 
 // Needs a call or message now: the client chose a hotel, or looked at the offer
 // and said nothing. Only recent activity on offers that are still valid.
-const CONTACT_WINDOW_MS = 7 * 86_400_000;
+const CONTACT_WINDOW_MS = 14 * 86_400_000;
 type ContactReason = 'selected' | 'silent';
 function contactReason(o: OfferRow): ContactReason | null {
   if (o.expires_at && new Date(o.expires_at) < new Date()) return null;
