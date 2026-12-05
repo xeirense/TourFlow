@@ -9,6 +9,7 @@ import {
 } from '@/lib/planConfig';
 import AppHeader from './AppHeader';
 import { getAgencyPlan } from '@/lib/plan-server';
+import { linkPendingInvite } from '@/lib/role';
 
 interface ProfileRow extends ProfilePlanData {
   agency_name: string | null;
@@ -19,6 +20,7 @@ interface ProfileRow extends ProfilePlanData {
 export default async function AppShell({ children }: { children: React.ReactNode }) {
   const { supabase, user } = await getAuth();
   if (!user) redirect('/login');
+  await linkPendingInvite(); // an invited manager must never get the owner's header
 
   // The agency's name and plan always come from the owner's profile (the person
   // who registered the agency); a manager's own profile only holds their name.

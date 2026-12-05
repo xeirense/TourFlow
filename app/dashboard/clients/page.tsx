@@ -4,7 +4,7 @@ import { getAuth } from '@/lib/auth';
 import { SOURCE_LABELS, sourceLabel, type ClientSource } from '@/lib/types';
 import { formatPhone } from '@/lib/phone';
 import { agencyHasFeature, resolveAgency } from '@/lib/plan-server';
-import { getTeam } from '@/lib/role';
+import { getTeam, linkPendingInvite } from '@/lib/role';
 import AssignClient from './AssignClient';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
@@ -54,6 +54,7 @@ export default async function ClientsPage({
 
   const { supabase, user } = await getAuth();
   if (!user) redirect('/login');
+  await linkPendingInvite();
 
   // Build query
   let query = supabase

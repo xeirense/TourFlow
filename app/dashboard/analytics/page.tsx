@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getAuth } from '@/lib/auth';
+import { linkPendingInvite } from '@/lib/role';
 import {
   PLANS,
   getEffectivePlan,
@@ -48,6 +49,7 @@ export default async function AnalyticsPage({
 }) {
   const { supabase, user } = await getAuth();
   if (!user) redirect('/login');
+  await linkPendingInvite();
 
   const { period: rawPeriod } = await searchParams;
   const period: PeriodKey = (PERIODS.find(p => p.key === rawPeriod)?.key ?? '30') as PeriodKey;

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import { getAuth } from '@/lib/auth';
+import { linkPendingInvite } from '@/lib/role';
 import { agencyHasFeature } from '@/lib/plan-server';
 import CopyButton from './CopyButton';
 import WhatsAppMsgButton from './WhatsAppMsgButton';
@@ -69,17 +70,10 @@ export default async function DashboardPage({
   const { supabase, user } = await getAuth();
   if (!user) redirect('/login');
 
-  // ── Auto-link (if this user was invited to a team) runs in parallel with
-  //    the profile/team queries instead of blocking them.
-  const autoLink = (async () => {
-    // Joins the team that invited this e-mail (no-op when there is no invite).
-    // Runs in the database so an owner can't attach someone else's account.
-    if (!user.email) return;
-    const { error } = await supabase.rpc('accept_team_invite');
-    if (error) console.error('[dashboard] accept_team_invite', error.message);
-  })();
+  // Joins the team that invited this e-mail before anything reads the role
+  await linkPendingInvite();
 
-  const [profileResult, teamResult, , membershipResult] = await Promise.all([
+  const [profileResult, teamResult, membershipResult] = await Promise.all([
     supabase
       .from('agency_profiles')
       .select('whatsapp, agency_logo, agency_name, telegram_chat_id')
@@ -89,7 +83,6 @@ export default async function DashboardPage({
       .from('agency_members')
       .select('member_user_id, status, display_name, invited_email')
       .eq('owner_id', user.id),
-    autoLink,
     supabase
       .from('agency_members')
       .select('id, owner_id')

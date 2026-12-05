@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getAuth } from '@/lib/auth';
+import { requireOwner } from '@/lib/role';
 import { PLANS, getEffectivePlan, DEFAULT_PLAN_DATA, type ProfilePlanData } from '@/lib/planConfig';
 import Icon, { type IconName } from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
@@ -73,6 +74,7 @@ export default async function OwnerPanelPage({
   const period = PERIODS.find(p => p.key === periodParam)?.key ?? '30';
   const days   = parseInt(period);
 
+  await requireOwner(); // managers (also on their first visit) never see the owner panel
   const { supabase, user } = await getAuth();
   if (!user) redirect('/login');
 

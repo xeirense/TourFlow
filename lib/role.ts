@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { supabase as adminClient } from './supabase';
 import { getAuth } from './auth';
@@ -20,10 +21,34 @@ export interface CurrentUserRole {
   email:         string | null;
 }
 
+/**
+ * If the signed-in user's e-mail was invited to a team, join it now — before
+ * anything decides whether they are an owner or a manager. Otherwise a
+ * manager's first visit renders the owner's header (Rəhbər paneli, Komanda,
+ * plan) because the layout ran before the invite was accepted.
+ * One cheap lookup per request (React cache); the RPC runs only when an
+ * invite is actually waiting.
+ */
+export const linkPendingInvite = cache(async (): Promise<void> => {
+  const { supabase, user } = await getAuth();
+  if (!user?.email) return;
+  const { data } = await adminClient
+    .from('agency_members')
+    .select('id')
+    .eq('invited_email', user.email.trim().toLowerCase())
+    .is('member_user_id', null)
+    .neq('owner_id', user.id)
+    .limit(1);
+  if (!data?.length) return;
+  const { error } = await supabase.rpc('accept_team_invite');
+  if (error) console.error('[linkPendingInvite]', error.message);
+});
+
 /** Signed-in user's role (server-side). Redirects to /login when signed out. */
 export async function getCurrentUserRole(): Promise<CurrentUserRole> {
   const { user } = await getAuth();
   if (!user) redirect('/login');
+  await linkPendingInvite();
   const { agencyId, isOwner } = await resolveAgency(user.id);
   return { userId: user.id, agencyOwnerId: agencyId, role: isOwner ? 'owner' : 'manager', email: user.email };
 }
