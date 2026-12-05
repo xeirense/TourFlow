@@ -275,7 +275,7 @@ export async function GET(request: NextRequest) {
         body:         escHtml(reminder.text),
         managerId:    reminder.manager_id,
         telegramText: `🔔 ${reminder.text}`,
-        priority:     'HIGH', // already once per reminder; quiet hours don't apply at 11:00 Baku
+        priority:     'LOW', // the "Xatırlatmalar" switch in Ayarlar (lowEnabled); sent once per reminder
       });
       sent++;
     }
