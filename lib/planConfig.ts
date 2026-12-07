@@ -61,6 +61,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       'Komanda: rəhbər + 1 menecer',
       'Ayda 50-yə qədər təklif linki',
       'Otel kataloqu və müştəri bazası',
+      'Müştərini menecerə təyin etmə',
       'Baxış və otel seçimi izləmə',
       'Agentlik loqosu və brendinqi',
       'Hazır WhatsApp mesajı',

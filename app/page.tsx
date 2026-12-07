@@ -8,7 +8,7 @@ import { CONTACT_EMAIL, formatWa, waLink } from '@/lib/contact';
 export const metadata = {
   title: 'TourFlow — Tur agentlikləri üçün təklif və satış platforması',
   description:
-    'Müştəriyə dəqiqələr ərzində brendlənmiş tur təklifi göndərin, linkin açıldığını anında görün, cavabı bir kliklə alın. Azərbaycan tur agentlikləri üçün.',
+    'Tur təklifini 2 dəqiqəyə hazırlayın, müştərinin baxdığını və seçdiyi oteli görün, müraciətləri menecerlər arasında bölün, sənədləri bir kliklə çıxarın. Azərbaycan tur agentlikləri üçün.',
 };
 
 
@@ -16,14 +16,16 @@ const PAINS: { icon: IconName; title: string; desc: string }[] = [
   { icon: 'message', title: '“Baxaram, sizə yazaram”',          desc: 'Otel şəkillərini, qiymətləri ayrı-ayrı mesajlarla göndərirsiniz. Müştəri “baxaram” deyir və bir daha yazmır.' },
   { icon: 'eye',     title: 'Baxdı, ya baxmadı — bilinmir',       desc: 'Kimə zəng etmək lazım olduğunu bilmədən hamıya zəng edirsiniz, ya da heç kimə etmirsiniz.' },
   { icon: 'clock',   title: 'Təklif hazırlamaq vaxt aparır',      desc: 'Hər müştəri üçün eyni mətn, eyni otellər, eyni qiymət hesabı — yenidən və yenidən.' },
-  { icon: 'users',   title: 'Rəhbər komandanı görmür',            desc: 'Hansı menecer satır, hansında müştərilər itir — ay sonuna qədər məlum olmur.' },
+  { icon: 'users',   title: 'Müraciət gəlir, sonra itir',          desc: 'Zəng rəhbərə gəlir, menecerə şifahi ötürülür. Kimin məşğul olduğu, cavab verilib-verilmədiyi ay sonunda bilinir.' },
 ];
 
 const COMPARE: { before: string; after: string }[] = [
   { before: 'Şəkillər, qiymətlər, mətn — 6–7 ayrı mesaj',           after: 'Agentliyinizin loqosu ilə tək, səliqəli link' },
   { before: 'Müştəri linkə baxdımı — bilinmir',                     after: 'Açan kimi bildiriş: “Leyla xanım təklifə baxdı”' },
   { before: '“Qiymət bahadır” deyib susur',                          after: 'Bir kliklə cavab verir, siz dərhal ucuz variant göndərirsiniz' },
+  { before: 'Müraciət menecerə şifahi verilir, unudulur',             after: 'Rəhbər təyin edir — müştəri menecerin “Bu gün” siyahısına düşür, e-poçtla xəbər gedir' },
   { before: 'Müştəri tarixçəsi menecerin telefonunda qalır',         after: 'Bütün tarixçə, qeydlər və təkliflər agentliyin bazasında' },
+  { before: 'Menecer dəyişəndə müştəri sıfırdan başlayır',            after: 'Müştəri başqa menecerə keçir, əvvəlki təklifləri də onunla gedir' },
   { before: 'Kimə nə vaxt zəng ediləcəyi yaddan çıxır',              after: 'Sistem özü xatırladır: cavab yoxdursa, təklif bitirsə' },
   { before: 'Müqavilə və voucher Word-də əl ilə yazılır',            after: 'Müqavilə, qəbz, voucher, viza siyahısı — bir kliklə PDF' },
 ];
@@ -35,15 +37,16 @@ const STEPS: { n: string; icon: IconName; title: string; desc: string }[] = [
 ];
 
 const ROLES: { icon: IconName; who: string; points: string[] }[] = [
-  { icon: 'user',      who: 'Menecer üçün', points: ['Təklif 2 dəqiqəyə hazır', 'Kim baxdı, kim maraqlandı — bir ekranda', 'Müqavilə, qəbz, voucher — bir kliklə PDF', 'Xatırlatmalar və müştəri qeydləri'] },
-  { icon: 'briefcase', who: 'Rəhbər üçün',  points: ['Menecerlərin nəticələrini müqayisə', 'Satış harada itir — səbəblərlə', 'Kanal, istiqamət və qiymət analizi', 'PIN ilə qorunan rəhbər paneli'] },
+  { icon: 'user',      who: 'Menecer üçün', points: ['Gününə “Bu gün” siyahısı ilə başlayır: yeni müştərilər və zənglər', 'Təklif 2 dəqiqəyə hazır, WhatsApp-a bir kliklə', 'Yalnız öz müştəriləri və təklifləri — artıq heç nə', 'Müqavilə, qəbz, voucher — bir kliklə PDF'] },
+  { icon: 'briefcase', who: 'Rəhbər üçün',  points: ['Hər müraciəti istədiyi menecerə təyin edir', 'Bütün komandanın təklifləri, menecerə görə filtr', 'Satış harada itir — səbəbləri ilə', 'Menecerlərin müqayisəsi PIN ilə qorunan paneldə'] },
   { icon: 'heart',     who: 'Müştəri üçün', points: ['Proqram yükləmədən, telefonda açılır', 'Otelləri rahat müqayisə edir', 'Bəyəndiyini işarələyir, qeyd yazır', 'Bir kliklə cavab verir'] },
 ];
 
 const FAQ: { q: string; a: string }[] = [
   { q: 'Pulsuz sınağa necə başlayım?',          a: `“Pulsuz sınağa başla” düyməsinə basın və qeydiyyatdan keçin — hesabınızı bir neçə dəqiqəyə özünüz yaradırsınız. 14 gün seçdiyiniz planın bütün imkanları pulsuzdur. Sualınız olsa, WhatsApp-la yazın (${formatWa()}).` },
   { q: 'Ödənişi necə edirik?',                    a: `Sınaqdan sonra davam etmək istəsəniz, WhatsApp (${formatWa()}) və ya email (${CONTACT_EMAIL}) ilə əlaqə saxlayın — ödəniş qaydasını sizinlə birlikdə razılaşdırırıq. Sınaq bitəndə avtomatik ödəniş olmur, məlumatlarınız silinmir.` },
-  { q: 'Menecerlər bir-birinin müştərilərini görür?', a: 'Xeyr. Hər menecer öz müştərilərini görür. Rəhbər isə bütün komandanı və nəticələri görür.' },
+  { q: 'Müştəriləri menecerlər arasında necə bölürük?', a: 'Müraciət gələndə rəhbər “Müştəri təyin et” ilə onu istədiyi menecerə verir. Müştəri həmin an menecerin “Bu gün” siyahısında görünür, menecerə e-poçtla da xəbər gedir. Lazım olsa, müştərini və ya bir menecerin bütün müştərilərini başqasına keçirmək bir dəqiqəlik işdir — əvvəlki təkliflər də yeni menecerə görünür.' },
+  { q: 'Menecerlər bir-birinin müştərilərini görür?', a: 'Xeyr. Menecer yalnız ona təyin olunan müştəriləri və öz təkliflərini görür. Analitika, komanda, plan və agentlik ayarları yalnız rəhbərdədir. Müştərini başqa menecerə də yalnız rəhbər verə bilər.' },
   { q: 'Məlumatlarımız təhlükəsizdir?',           a: 'Hər agentliyin datası ayrıdır və başqa agentlik onu görə bilməz. Şifrələr şifrələnmiş saxlanılır, rəhbər paneli ayrıca PIN ilə qorunur.' },
   { q: 'Mövcud müştəri bazamızı köçürmək olar?',  a: 'Bəli. Müştəriləri bir-bir və ya təklif göndərdikcə avtomatik əlavə edirsiniz. Böyük baza üçün bizimlə əlaqə saxlayın — köçürməyə kömək edirik.' },
 ];
@@ -72,6 +75,7 @@ export default async function LandingPage() {
           </Link>
           <div className="flex items-center gap-1 sm:gap-2">
             <a href="#nece-isleyir" className="hidden md:inline-flex btn btn-md btn-ghost">Necə işləyir</a>
+            <a href="#komanda" className="hidden lg:inline-flex btn btn-md btn-ghost">Komanda</a>
             <a href="#senedler" className="hidden lg:inline-flex btn btn-md btn-ghost">Sənədlər</a>
             <a href="#analitika" className="hidden xl:inline-flex btn btn-md btn-ghost">Analitika</a>
             <a href="#qiymetler" className="hidden sm:inline-flex btn btn-md btn-ghost">Qiymətlər</a>
@@ -96,7 +100,8 @@ export default async function LandingPage() {
             </h1>
             <p className="mt-6 text-lg text-slate-600 leading-relaxed max-w-xl">
               TourFlow tur təklifini 2 dəqiqəyə hazırlayır və müştərinin baxdığını, maraqlandığını,
-              hansı oteli seçdiyini sizə göstərir. Heç bir müştəri “baxaram” deyib itmir.
+              hansı oteli seçdiyini sizə göstərir. Müraciətlər menecerlər arasında bölünür,
+              sənədlər bir kliklə hazırlanır — heç bir müştəri “baxaram” deyib itmir.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3">
               <Link href={trialHref} className="btn btn-lg btn-primary">
@@ -221,6 +226,53 @@ export default async function LandingPage() {
               <img src="/screens/phone-offer.jpg" width={750} height={1624} alt="Müştərinin telefonunda açılan TourFlow təklifi" className="w-full h-auto block rounded-[1.7rem]" />
             </div>
             <p className="mt-3 text-center text-xs text-slate-500">Müştərinin telefonunda belə görünür</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Team: who does what ─────────────────────────────────────────── */}
+      <section id="komanda" className="py-20 sm:py-24 px-5 bg-slate-50 border-y border-slate-200">
+        <div className="max-w-6xl mx-auto">
+          <p className="section-title">Komanda ilə iş</p>
+          <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-2xl">
+            Hər müraciətin sahibi var. Heç biri arada qalmır.
+          </h2>
+          <p className="mt-3 text-slate-600 max-w-2xl leading-relaxed">
+            Rəhbər müraciəti qəbul edir və menecerə verir, menecer satışla məşğul olur.
+            Kimin nə ilə məşğul olduğu soruşmadan görünür.
+          </p>
+          <ol className="mt-12 grid md:grid-cols-3 gap-4">
+            {[
+              { n: '1', icon: 'inbox' as IconName,    t: 'Rəhbər müştərini təyin edir', d: 'Zəng, Instagram və ya WhatsApp-dan gələn müraciəti bir pəncərədə yazır və menecerə verir. Eyni nömrə ikinci dəfə yazılmır — sistem mövcud kartı tapır.' },
+              { n: '2', icon: 'bell' as IconName,     t: 'Menecer dərhal görür',          d: 'Müştəri menecerin “Bu gün” siyahısının başına “Yeni” nişanı ilə düşür. Yanında bir düymə var: “Təklif hazırla”.' },
+              { n: '3', icon: 'send' as IconName, t: 'Təklif WhatsApp-a gedir',       d: 'Müştərinin məlumatı təklifə özü keçir. Link və hazır mesaj bir kliklə müştərinin WhatsApp-ına göndərilir.' },
+            ].map(st => (
+              <li key={st.n} className="card p-6">
+                <div className="flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-lg bg-ink text-white flex items-center justify-center flex-shrink-0">
+                    <Icon name={st.icon} className="w-[18px] h-[18px]" />
+                  </span>
+                  <span className="text-xs font-semibold text-slate-400 tabular-nums">0{st.n}</span>
+                </div>
+                <h3 className="mt-4 font-semibold">{st.t}</h3>
+                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{st.d}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-6 grid sm:grid-cols-3 gap-4">
+            {[
+              ['Hər kəs öz işini görür', 'Menecer yalnız öz müştərilərini və təkliflərini görür. Rəhbər bütün komandanı.'],
+              ['Müştəri itmir',          'Menecer dəyişəndə müştəri bir kliklə başqasına keçir, köhnə təkliflər də onunla.'],
+              ['Ayrı-ayrı icazələr',      'Analitika, plan və agentlik ayarları yalnız rəhbərdədir. Müştərini də yalnız rəhbər ötürür.'],
+            ].map(([t, d]) => (
+              <div key={t} className="flex gap-3">
+                <Icon name="check" className="w-4 h-4 mt-1 flex-shrink-0 text-brand-600" strokeWidth={2.25} />
+                <div>
+                  <p className="font-medium text-ink text-sm">{t}</p>
+                  <p className="text-sm text-slate-500 mt-0.5">{d}</p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
