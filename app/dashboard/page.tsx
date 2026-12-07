@@ -165,7 +165,7 @@ async function ManagerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: 
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <PageTitle
         title={firstName ? `Salam, ${firstName}` : 'Təkliflərim'}
-        subtitle={`${me.agencyName} · sizin iş masanız`}
+        subtitle={`${me.agencyName} · şəxsi iş sahəsi`}
         actions={
           <Link href="/create" className="btn btn-md btn-primary">
             <Icon name="plus" className="w-4 h-4" strokeWidth={2} />
@@ -174,27 +174,24 @@ async function ManagerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: 
         }
       />
 
-      {/* ── New leads from the owner ─────────────────────────────────── */}
-      <section className={`card ${newLeads.length ? 'border-brand-300 ring-1 ring-brand-100' : ''}`}>
-        <div className="card-head">
-          <h2 className="card-title flex items-center gap-2">
-            <Icon name="inbox" className="w-4 h-4 text-brand-600 flex-shrink-0" />
-            <span className="truncate">
-              {newLeads.length ? `Yeni müştərilər (${newLeads.length})` : 'Yeni müştəri yoxdur'}
-            </span>
-          </h2>
-          <Link href="/dashboard/clients" className="text-xs text-slate-500 hover:text-ink flex-shrink-0">Müştərilərim</Link>
-        </div>
-        {newLeads.length === 0 ? (
-          <p className="px-4 sm:px-5 py-4 text-sm text-slate-500">
-            Rəhbər sizə müştəri təyin edəndə burada görünəcək və e-poçtla xəbər gələcək.
-          </p>
-        ) : (
+      {/* ── New leads from the owner: only when there are some ─────────── */}
+      {newLeads.length > 0 && (
+        <section className="card border-brand-300 ring-1 ring-brand-100">
+          <div className="card-head">
+            <h2 className="card-title flex items-center gap-2">
+              <Icon name="inbox" className="w-4 h-4 text-brand-600 flex-shrink-0" />
+              <span className="truncate">Sizə yeni müştəri təyin olunub ({newLeads.length})</span>
+            </h2>
+            <Link href="/dashboard/clients" className="text-xs text-slate-500 hover:text-ink flex-shrink-0">Müştərilərim</Link>
+          </div>
           <ul className="divide-y divide-slate-100">
             {newLeads.map(l => (
               <li key={l.id} className="px-4 sm:px-5 py-3 flex items-center gap-3">
                 <Link href={`/dashboard/clients/${l.id}`} className="flex-1 min-w-0 group">
-                  <p className="text-sm font-medium text-ink group-hover:underline truncate">{l.full_name}</p>
+                  <p className="text-sm font-medium text-ink group-hover:underline truncate">
+                    <span className="pill pill-brand mr-1.5 align-middle">Yeni</span>
+                    {l.full_name}
+                  </p>
                   <p className="text-xs text-slate-500 truncate mt-0.5">
                     <span className="tabular-nums">{formatPhone(l.phone)}</span>
                     {l.interest && <> · {l.interest}</>}
@@ -210,8 +207,8 @@ async function ManagerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: 
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* ── Today ────────────────────────────────────────────────────── */}
       <TodayReminders reminders={(remindersData ?? []) as unknown as Parameters<typeof TodayReminders>[0]['reminders']} />

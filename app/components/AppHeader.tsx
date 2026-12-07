@@ -33,7 +33,7 @@ const NAV: { href: string; label: string; icon: IconName; exact?: boolean }[] = 
 const MANAGER_NAV: typeof NAV = [
   { href: '/dashboard',           label: 'Təkliflərim',  icon: 'file', exact: true },
   { href: '/dashboard/clients',   label: 'Müştərilərim', icon: 'user' },
-  { href: '/dashboard/documents', label: 'Sənədlər',     icon: 'briefcase' },
+  { href: '/dashboard/documents', label: 'Sənədlərim',   icon: 'briefcase' },
   { href: '/dashboard/templates', label: 'Şablonlar',    icon: 'copy' },
 ];
 

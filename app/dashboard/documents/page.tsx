@@ -57,7 +57,7 @@ export default async function DocumentsListPage({ searchParams }: { searchParams
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-5">
       <PageTitle
-        title="Sənədlər"
+        title={isOwner ? "Sənədlər" : "Sənədlərim"}
         subtitle={isOwner ? 'Agentliyin hazırladığı müqavilə, qəbz, voucher və viza siyahıları' : 'Sizin hazırladığınız sənədlər'}
       />
 
