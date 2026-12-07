@@ -11,7 +11,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
  *  1. Supabase Realtime on the manager's own clients and reminders — instant
  *     (RLS lets each manager hear only about rows they can read).
  *  2. Fallback that needs nothing from the database: refresh when the tab
- *     becomes visible again, and every 20 s while it is open.
+ *     becomes visible again, and every 10 s while it is open.
  */
 export default function LiveRefresh({ userId }: { userId: string }) {
   const router = useRouter();
@@ -37,8 +37,8 @@ export default function LiveRefresh({ userId }: { userId: string }) {
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     const poll = setInterval(() => {
-      if (document.visibilityState === 'visible' && Date.now() - last.current >= 20_000) refresh();
-    }, 5_000);
+      if (document.visibilityState === 'visible' && Date.now() - last.current >= 10_000) refresh();
+    }, 2_000);
 
     return () => {
       if (timer) clearTimeout(timer);
