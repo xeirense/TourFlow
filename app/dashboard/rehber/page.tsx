@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getAuth } from '@/lib/auth';
-import { requireOwner } from '@/lib/role';
+import { requireOwner, profileNames } from '@/lib/role';
 import { PLANS, getEffectivePlan, DEFAULT_PLAN_DATA, type ProfilePlanData } from '@/lib/planConfig';
 import Icon, { type IconName } from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
@@ -112,11 +112,12 @@ export default async function OwnerPanelPage({
 
   // ── People in the agency ─────────────────────────────────────────────────
   const members = ((membersRes.data ?? []) as MemberRow[]).filter(m => m.member_user_id && m.status === 'active');
+  const ownNames = await profileNames(members.map(m => m.member_user_id as string));
   const people  = [
     { id: user.id, name: personLabel(profileRes.data?.manager_name?.trim() || 'Rəhbər', true), isOwner: true },
     ...members.map(m => ({
       id: m.member_user_id as string,
-      name: personLabel(m.display_name?.trim() || m.invited_email),
+      name: personLabel(ownNames[m.member_user_id as string] || m.display_name?.trim() || m.invited_email),
       isOwner: false,
     })),
   ];

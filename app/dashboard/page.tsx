@@ -6,6 +6,7 @@ import { linkPendingInvite, getCurrentUserRole, getTeam, type CurrentUserRole } 
 import { SOURCE_LABELS, type ClientSource } from '@/lib/types';
 import { agencyHasFeature } from '@/lib/plan-server';
 import TodayReminders from './TodayReminders';
+import LiveRefresh from './LiveRefresh';
 import OffersBoard, { type BoardOffer } from './OffersBoard';
 import { OFFER_STATUS, type OfferStatusKey } from './offer-status';
 import Onboarding, { type OnboardingStep } from './Onboarding';
@@ -174,44 +175,17 @@ async function ManagerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: 
         }
       />
 
-      {/* ── New leads from the owner: only when there are some ─────────── */}
-      {newLeads.length > 0 && (
-        <section className="card border-brand-300 ring-1 ring-brand-100">
-          <div className="card-head">
-            <h2 className="card-title flex items-center gap-2">
-              <Icon name="inbox" className="w-4 h-4 text-brand-600 flex-shrink-0" />
-              <span className="truncate">Sizə yeni müştəri təyin olunub ({newLeads.length})</span>
-            </h2>
-            <Link href="/dashboard/clients" className="text-xs text-slate-500 hover:text-ink flex-shrink-0">Müştərilərim</Link>
-          </div>
-          <ul className="divide-y divide-slate-100">
-            {newLeads.map(l => (
-              <li key={l.id} className="px-4 sm:px-5 py-3 flex items-center gap-3">
-                <Link href={`/dashboard/clients/${l.id}`} className="flex-1 min-w-0 group">
-                  <p className="text-sm font-medium text-ink group-hover:underline truncate">
-                    <span className="pill pill-brand mr-1.5 align-middle">Yeni</span>
-                    {l.full_name}
-                  </p>
-                  <p className="text-xs text-slate-500 truncate mt-0.5">
-                    <span className="tabular-nums">{formatPhone(l.phone)}</span>
-                    {l.interest && <> · {l.interest}</>}
-                    {l.source && <> · {SOURCE_LABELS[l.source]}</>}
-                    {l.assigned_at && <span className="text-slate-400"> · {timeAgo(l.assigned_at)}</span>}
-                  </p>
-                </Link>
-                <Link href={`/create?clientId=${encodeURIComponent(l.id)}`} className="btn btn-sm btn-primary flex-shrink-0">
-                  <span className="hidden sm:inline">Təklif hazırla</span>
-                  <span className="sm:hidden">Təklif</span>
-                  <span aria-hidden>→</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* ── Today ────────────────────────────────────────────────────── */}
-      <TodayReminders reminders={(remindersData ?? []) as unknown as Parameters<typeof TodayReminders>[0]['reminders']} />
+      {/* ── Today: new clients from the owner first, then reminders ─────── */}
+      <LiveRefresh userId={me.userId} />
+      <TodayReminders
+        reminders={(remindersData ?? []) as unknown as Parameters<typeof TodayReminders>[0]['reminders']}
+        newLeads={newLeads.map(l => ({
+          id: l.id,
+          full_name: l.full_name,
+          meta: [formatPhone(l.phone), l.interest, l.source ? SOURCE_LABELS[l.source] : null, l.assigned_at ? timeAgo(l.assigned_at) : null]
+            .filter(Boolean).join(' · '),
+        }))}
+      />
 
       <OffersBoard
         title="Son təkliflərim"

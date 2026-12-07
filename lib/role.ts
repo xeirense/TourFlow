@@ -101,6 +101,22 @@ export interface TeamPerson {
  * Service key: a manager can't read the team table, and the owner's name
  * lives on their profile.
  */
+/**
+ * The name each person gave in their own profile ("Profilim"). It wins over the
+ * name the owner typed in the invitation, so a person is called the same
+ * everywhere — in their greeting, in the owner's lists and in assignments.
+ */
+export async function profileNames(ids: string[]): Promise<Record<string, string>> {
+  if (!ids.length) return {};
+  const { data } = await adminClient.from('agency_profiles').select('id, manager_name').in('id', ids);
+  const out: Record<string, string> = {};
+  for (const p of (data ?? []) as { id: string; manager_name: string | null }[]) {
+    const n = p.manager_name?.trim();
+    if (n) out[p.id] = n;
+  }
+  return out;
+}
+
 export async function getTeam(agencyOwnerId: string): Promise<TeamPerson[]> {
   const [{ data: owner }, { data: members }] = await Promise.all([
     adminClient.from('agency_profiles').select('manager_name').eq('id', agencyOwnerId).maybeSingle<{ manager_name: string | null }>(),
@@ -114,9 +130,11 @@ export async function getTeam(agencyOwnerId: string): Promise<TeamPerson[]> {
   const team: TeamPerson[] = [
     { id: agencyOwnerId, name: owner?.manager_name?.trim() || 'Rəhbər', email: null, isOwner: true },
   ];
-  for (const m of (members ?? []) as { member_user_id: string | null; display_name: string | null; invited_email: string }[]) {
+  const rows  = (members ?? []) as { member_user_id: string | null; display_name: string | null; invited_email: string }[];
+  const names = await profileNames(rows.map(m => m.member_user_id).filter((x): x is string => !!x));
+  for (const m of rows) {
     if (!m.member_user_id) continue;
-    team.push({ id: m.member_user_id, name: m.display_name?.trim() || m.invited_email, email: m.invited_email, isOwner: false });
+    team.push({ id: m.member_user_id, name: names[m.member_user_id] || m.display_name?.trim() || m.invited_email, email: m.invited_email, isOwner: false });
   }
   return team;
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { requireOwnerApi } from '@/lib/api-guard';
 import { sendTeamInvite } from '@/lib/invite';
+import { profileNames } from '@/lib/role';
 import {
   PLANS,
   getEffectivePlan,
@@ -23,7 +24,10 @@ export async function GET() {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    return NextResponse.json(data ?? []);
+    // The name the manager gave in their own profile wins over the invitation's
+    const rows  = data ?? [];
+    const names = await profileNames(rows.map(r => r.member_user_id).filter((x): x is string => !!x));
+    return NextResponse.json(rows.map(r => ({ ...r, display_name: (r.member_user_id && names[r.member_user_id]) || r.display_name })));
   } catch {
     return NextResponse.json({ error: 'Serverdə xəta' }, { status: 500 });
   }

@@ -13,8 +13,16 @@ interface ReminderRow {
   clients: { full_name: string; phone: string } | null;
 }
 
+/** A client the owner has just handed to this manager (not opened yet). */
+export interface NewLeadRow {
+  id: string;
+  full_name: string;
+  meta: string;        // phone · interest · source · "2 saat əvvəl" — formatted on the server
+}
+
 interface Props {
   reminders: ReminderRow[];
+  newLeads?: NewLeadRow[];
 }
 
 /** Hot signals first: a chosen hotel, then a reply / price objection, then the rest. */
@@ -25,8 +33,11 @@ function weight(kind: string): number {
   return 4;
 }
 
-export default function TodayReminders({ reminders }: Props) {
-  const [items, setItems] = useState(() => [...reminders].sort((a, b) => weight(a.kind) - weight(b.kind)));
+export default function TodayReminders({ reminders, newLeads = [] }: Props) {
+  // Derived from props, so a server refresh (new assignment, new reminder) shows at once;
+  // rows finished here are hidden until the server agrees.
+  const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
+  const items = [...reminders].filter(r => !doneIds.has(r.id)).sort((a, b) => weight(a.kind) - weight(b.kind));
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError]   = useState('');
 
@@ -35,7 +46,7 @@ export default function TodayReminders({ reminders }: Props) {
     try {
       const res = await fetch(`/api/reminders/${id}/${path}`, { method: 'PATCH' });
       if (!res.ok) throw new Error();
-      setItems(prev => prev.filter(r => r.id !== id));
+      setDoneIds(prev => new Set(prev).add(id));
     } catch {
       setError('Alınmadı. Bir az sonra yenidən cəhd edin.');
     } finally {
@@ -43,7 +54,7 @@ export default function TodayReminders({ reminders }: Props) {
     }
   }
 
-  if (items.length === 0) return null;
+  if (items.length === 0 && newLeads.length === 0) return null;
 
   return (
     <section className="card">
@@ -52,10 +63,26 @@ export default function TodayReminders({ reminders }: Props) {
           <Icon name="bell" className="w-4 h-4 text-brand-600" />
           Bu gün
         </h2>
-        <span className="text-xs text-slate-500 tabular-nums">{items.length}</span>
+        <span className="text-xs text-slate-500 tabular-nums">{items.length + newLeads.length}</span>
       </div>
       {error && <p className="px-4 sm:px-5 pt-3 text-xs text-red-600">{error}</p>}
       <ul className="divide-y divide-slate-100">
+        {newLeads.map(l => (
+          <li key={`lead-${l.id}`} className="flex items-center gap-3 px-4 sm:px-5 py-3 bg-brand-50/40">
+            <Link href={`/dashboard/clients/${l.id}`} className="flex-1 min-w-0 group">
+              <p className="text-sm text-ink leading-snug">
+                <span className="pill pill-brand mr-1.5 align-middle">Yeni</span>
+                Yeni müştəri təyin olundu: <span className="font-medium group-hover:underline">{l.full_name}</span>
+              </p>
+              {l.meta && <p className="text-xs text-slate-500 mt-0.5 truncate">{l.meta}</p>}
+            </Link>
+            <Link href={`/create?clientId=${encodeURIComponent(l.id)}`} className="btn btn-sm btn-primary flex-shrink-0">
+              <span className="hidden sm:inline">Təklif hazırla</span>
+              <span className="sm:hidden">Təklif</span>
+              <span aria-hidden>→</span>
+            </Link>
+          </li>
+        ))}
         {items.map(r => {
           const phone  = r.clients?.phone?.replace(/\D/g, '');
           const waHref = phone ? `https://wa.me/${phone}` : null;

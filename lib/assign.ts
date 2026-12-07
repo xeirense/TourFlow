@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase as adminClient } from './supabase';
 import { notify } from './notify';
 import { formatPhone } from './phone';
+import { profileNames } from './role';
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -28,7 +29,7 @@ export async function notifyAssignment(
     const self        = managerId === assignedBy;
     const managerName = self
       ? (ownerProfile?.manager_name?.trim() || 'Rəhbər')
-      : (member?.display_name?.trim() || member?.invited_email || 'Menecer');
+      : ((await profileNames([managerId]))[managerId] || member?.display_name?.trim() || member?.invited_email || 'Menecer');
     await supabase.from('client_activities').insert({
       client_id: clientId,
       type:      'assigned',

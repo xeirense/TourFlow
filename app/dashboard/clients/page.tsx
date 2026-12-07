@@ -7,6 +7,7 @@ import { agencyHasFeature, resolveAgency } from '@/lib/plan-server';
 import { getTeam, getTeamLoad, linkPendingInvite } from '@/lib/role';
 import ReassignButton from './ReassignButton';
 import AssignClient from './AssignClient';
+import LiveRefresh from '../LiveRefresh';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 import FilterSelect from '@/app/components/FilterSelect';
@@ -172,6 +173,7 @@ export default async function ClientsPage({
 
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-5">
+      {!isOwner && <LiveRefresh userId={user.id} />}
       <PageTitle
         title={isOwner ? 'Müştərilər' : 'Müştərilərim'}
         subtitle={isOwner
