@@ -78,6 +78,7 @@ function CreatePageContent() {
   const [profileLoaded,   setProfileLoaded]   = useState(false);
   // The agency block comes from the profile: shown as one line, opened only to change it
   const [editAgency, setEditAgency] = useState(false);
+  // true for the agency owner (plan and agency brand are theirs), false for a manager
   const [canUpgrade, setCanUpgrade] = useState(false);
 
   // Load agency profile on mount
@@ -705,6 +706,8 @@ function CreatePageContent() {
             </div>
           ) : (
           <>
+          {/* The agency's name and logo belong to the owner; a manager edits only their own contact */}
+          {canUpgrade && (<>
           <Field label="Agentliyin adı">
             <input
               type="text"
@@ -723,6 +726,7 @@ function CreatePageContent() {
               className={inputCls}
             />
           </Field>
+          </>)}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Menecerin adı">
               <input

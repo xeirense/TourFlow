@@ -87,11 +87,23 @@ export async function POST(request: NextRequest) {
       if (rErr) console.error('[POST /api/offers] release quota', rErr.message);
     };
 
+    // A manager always sends under the agency's own name and logo (the owner's
+    // profile) — the form can't put another brand on the customer's page.
+    let agencyName = body.agencyName ?? null;
+    let agencyLogo = body.agencyLogo ?? null;
+    if (!agency.isOwner) {
+      const { data: brand } = await adminClient
+        .from('agency_profiles').select('agency_name, agency_logo').eq('id', agency.agencyId)
+        .maybeSingle<{ agency_name: string | null; agency_logo: string | null }>();
+      agencyName = brand?.agency_name?.trim() || agencyName;
+      agencyLogo = brand?.agency_logo || null;
+    }
+
     // ── Insert via SECURITY DEFINER RPC ───────────────────────────────────────
     const { data: offerId, error } = await supabase.rpc('create_offer', {
       p_agency_id:        user.id,
-      p_agency_name:      body.agencyName      ?? null,
-      p_agency_logo:      body.agencyLogo      ?? null,
+      p_agency_name:      agencyName,
+      p_agency_logo:      agencyLogo,
       p_manager_name:     body.managerName     ?? null,
       p_manager_whatsapp: body.managerWhatsapp,
       p_client_name:      body.clientName,
