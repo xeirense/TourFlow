@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { PLANS, type PlanTier } from '@/lib/planConfig';
 import Icon, { type IconName } from '@/app/components/Icon';
 import { CONTACT_EMAIL, formatWa, waLink } from '@/lib/contact';
+import EnterpriseActions from '@/app/components/WhiteLabelPreview';
 
 export const metadata = {
   title: 'TourFlow — Tur agentlikləri üçün təklif və satış platforması',
@@ -56,7 +57,7 @@ export default async function LandingPage() {
   if (user) redirect('/dashboard');
 
   // No online payment yet: every "start" button opens a WhatsApp chat with us
-  const enterpriseWa = waLink('Salam! TourFlow Enterprise paketi haqqında məlumat almaq istəyirəm.');
+  const enterpriseWa = waLink('Salam! TourFlow Enterprise planı üçün fərdi təklif almaq istəyirəm.');
   const demoWa       = waLink('Salam! TourFlow-un 10 dəqiqəlik demosunu görmək istəyirəm.');
   const contactWa    = waLink('Salam! TourFlow haqqında sualım var.');
   const trialHref    = '/register';
@@ -489,7 +490,7 @@ export default async function LandingPage() {
 
                   <div className="mt-5">
                     {isEnterprise ? (
-                      <p className="text-3xl font-semibold tracking-tight">Fərdi</p>
+                      <p className="text-3xl font-semibold tracking-tight">Fərdi təklif</p>
                     ) : (
                       <p className="flex items-baseline gap-1">
                         <span className="text-3xl font-semibold tracking-tight">{plan.price} ₼</span>
@@ -499,9 +500,7 @@ export default async function LandingPage() {
                   </div>
 
                   {isEnterprise ? (
-                    <a href={enterpriseWa} {...ext} className="btn btn-md btn-secondary w-full mt-5">
-                      Bizimlə əlaqə
-                    </a>
+                    <EnterpriseActions contactHref={enterpriseWa} />
                   ) : (
                     <Link
                       href={planHref(tier)}
