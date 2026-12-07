@@ -69,14 +69,14 @@ export default function TodayReminders({ reminders, newLeads = [] }: Props) {
       <ul className="divide-y divide-slate-100">
         {newLeads.map(l => (
           <li key={`lead-${l.id}`} className="flex items-center gap-3 px-4 sm:px-5 py-3 bg-brand-50/40">
-            <Link href={`/dashboard/clients/${l.id}`} className="flex-1 min-w-0 group">
+            <Link prefetch={false} href={`/dashboard/clients/${l.id}`} className="flex-1 min-w-0 group">
               <p className="text-sm text-ink leading-snug">
                 <span className="pill pill-brand mr-1.5 align-middle">Yeni</span>
                 Yeni müştəri təyin olundu: <span className="font-medium group-hover:underline">{l.full_name}</span>
               </p>
               {l.meta && <p className="text-xs text-slate-500 mt-0.5 truncate">{l.meta}</p>}
             </Link>
-            <Link href={`/create?clientId=${encodeURIComponent(l.id)}`} className="btn btn-sm btn-primary flex-shrink-0">
+            <Link prefetch={false} href={`/create?clientId=${encodeURIComponent(l.id)}`} className="btn btn-sm btn-primary flex-shrink-0">
               <span className="hidden sm:inline">Təklif hazırla</span>
               <span className="sm:hidden">Təklif</span>
               <span aria-hidden>→</span>
@@ -92,6 +92,7 @@ export default function TodayReminders({ reminders, newLeads = [] }: Props) {
                 <p className="text-sm text-ink leading-snug">{r.text}</p>
                 {r.clients && (
                   <Link
+                    prefetch={false}
                     href={`/dashboard/clients/${r.client_id}`}
                     className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-brand-700 mt-0.5"
                   >
