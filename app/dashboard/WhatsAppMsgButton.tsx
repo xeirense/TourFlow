@@ -57,7 +57,7 @@ export default function WhatsAppMsgButton(props: Props) {
 
   return (
     <>
-      <button onClick={openModal} title="Müştəriyə WhatsApp mesajı" className="btn btn-sm btn-primary">
+      <button onClick={openModal} title="Müştəriyə WhatsApp mesajı" className="btn btn-sm btn-wa">
         <WaIcon />
         WhatsApp
       </button>
@@ -103,7 +103,7 @@ export default function WhatsAppMsgButton(props: Props) {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setOpen(false)}
-                className="btn btn-md btn-primary flex-1"
+                className="btn btn-md btn-wa flex-1"
               >
                 <WaIcon />
                 Göndər

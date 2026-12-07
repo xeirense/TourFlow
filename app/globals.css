@@ -36,6 +36,8 @@
 
   .btn-primary   { @apply bg-brand-600 text-white hover:bg-brand-700; }
   .btn-dark      { @apply bg-ink text-white hover:bg-ink-soft; }
+  /* WhatsApp actions: brand green, dark text for contrast */
+  .btn-wa        { @apply bg-[#25D366] text-[#0B3D1E] font-medium hover:bg-[#1FBF5B]; }
   .btn-secondary { @apply bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300; }
   .btn-ghost     { @apply text-slate-600 hover:text-ink hover:bg-slate-100; }
   .btn-danger    { @apply bg-white text-red-600 border border-red-200 hover:bg-red-50; }

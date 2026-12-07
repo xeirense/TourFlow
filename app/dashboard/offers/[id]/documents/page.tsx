@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import Icon, { type IconName } from '@/app/components/Icon';
+import { WaIcon } from '@/app/dashboard/WhatsAppMsgButton';
 import { PageTitle } from '@/app/components/AppHeader';
 import UpgradeSection from '@/app/components/UpgradeSection';
 import { VISA_CHECKLISTS, guessChecklist } from '@/lib/visa-checklists';
@@ -190,8 +191,8 @@ export default function DocumentsPage() {
                         <a href={`/api/documents/${last.id}/pdf?download=1`} className="btn btn-sm btn-secondary">
                           <Icon name="download" className="w-3.5 h-3.5" /> Yüklə
                         </a>
-                        <button onClick={() => share(last.id)} className="btn btn-sm btn-primary">
-                          <Icon name="send" className="w-3.5 h-3.5" /> WhatsApp ilə göndər
+                        <button onClick={() => share(last.id)} className="btn btn-sm btn-wa">
+                          <WaIcon /> WhatsApp ilə göndər
                         </button>
                       </>
                     )}

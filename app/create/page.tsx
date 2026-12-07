@@ -541,7 +541,7 @@ function CreatePageContent() {
                 <Icon name={waCopied ? 'check' : 'copy'} className="w-4 h-4" />
                 {waCopied ? 'Kopyalandı' : 'Mesajı kopyala'}
               </button>
-              <button onClick={sendWaMsg} className="btn btn-md btn-primary flex-1">
+              <button onClick={sendWaMsg} className="btn btn-md btn-wa flex-1">
                 <WaIcon className="w-4 h-4" />
                 WhatsApp-da göndər
               </button>
