@@ -19,6 +19,8 @@ interface OfferRow {
   status: string | null;
   customer_response: string | null;
   expires_at: string | null;
+  canManage?: boolean;
+  sentBy?: string | null;
 }
 
 function timeAgo(iso: string) {
@@ -572,6 +574,7 @@ export default function ClientProfilePage() {
                           <>
                             <p className="text-xs text-slate-500">
                               Təklif göndərildi · {timeAgo(item.date)}
+                              {item.data.sentBy && <> · {item.data.sentBy}</>}
                             </p>
                             <Link
                               href={`/offer/${item.data.id}?preview=1`}
@@ -586,9 +589,11 @@ export default function ClientProfilePage() {
                               </p>
                             )}
                             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                              <Link href={`/dashboard/offers/${item.data.id}/documents`} className="pill pill-neutral hover:text-ink">
-                                <Icon name="file" className="w-3 h-3" /> Sənədlər
-                              </Link>
+                              {item.data.canManage !== false && (
+                                <Link href={`/dashboard/offers/${item.data.id}/documents`} className="pill pill-neutral hover:text-ink">
+                                  <Icon name="file" className="w-3 h-3" /> Sənədlər
+                                </Link>
+                              )}
                               {item.data.views_count > 0 && (
                                 <span className="pill pill-neutral">{item.data.views_count} baxış</span>
                               )}

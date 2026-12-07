@@ -109,6 +109,32 @@ export default function TeamPage() {
     setDeletingId(null);
   }
 
+  // Hand all of one manager's clients to someone else (owner-only page and API)
+  const [moveFrom, setMoveFrom] = useState<TeamMember | null>(null);
+  const [moveTo,   setMoveTo]   = useState('');
+  const [moving,   setMoving]   = useState(false);
+  const [moveErr,  setMoveErr]  = useState('');
+  const nameOfMember = (m: TeamMember) => m.display_name || m.invited_email;
+
+  async function handleMove() {
+    if (!moveFrom?.member_user_id || !moveTo) return;
+    setMoving(true); setMoveErr('');
+    const res = await fetch('/api/clients/reassign', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ fromManagerId: moveFrom.member_user_id, toManagerId: moveTo === 'me' ? null : moveTo }),
+    });
+    const d = await res.json().catch(() => ({}));
+    setMoving(false);
+    if (!res.ok) { setMoveErr(d.error || 'Alınmadı. Bir az sonra yenidən cəhd edin.'); return; }
+    const target = moveTo === 'me' ? 'sizin üzərinizə' : `${nameOfMember(members.find(x => x.member_user_id === moveTo)!)} adına`;
+    setError('');
+    setSuccess(d.moved
+      ? `${nameOfMember(moveFrom)}: ${d.moved} müştəri ${target} keçdi. Onların əvvəlki təklifləri yeni menecerə də görünür.`
+      : `${nameOfMember(moveFrom)} adına müştəri yoxdur.`);
+    setMoveFrom(null);
+  }
+
   const activeCount     = members.filter(m => m.status === 'active').length;
   const invitedCount    = members.filter(m => m.status === 'invited').length;
   const totalWithOwner  = members.length + 1; // +1 for owner
@@ -244,6 +270,16 @@ export default function TeamPage() {
                 </div>
 
                 <div className="flex items-center gap-2 flex-shrink-0">
+                  {m.status === 'active' && m.member_user_id && (
+                    <button
+                      onClick={() => { setMoveFrom(m); setMoveTo(''); setMoveErr(''); }}
+                      className="btn btn-sm btn-secondary"
+                      title="Bu menecerin bütün müştərilərini başqasına ver"
+                    >
+                      <Icon name="users" className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Müştərilərini ver</span>
+                    </button>
+                  )}
                   {m.status !== 'active' && (
                         <button
                           onClick={() => handleResend(m.id, m.invited_email)}
@@ -280,10 +316,38 @@ export default function TeamPage() {
         <ul className="text-xs text-slate-600 space-y-1.5 pl-5 list-disc marker:text-slate-300">
           <li>Menecer məktubdakı düymə ilə şifrəsini təyin edir və komandanıza qoşulur. Məktub gəlməyibsə, “Spam” qovluğuna baxsın və ya “Yenidən göndər”i basın.</li>
           <li>Plan, komanda və hesabatlar yalnız sizdə (rəhbərdə) görünür; komandanın bütün təklifləri sizin paneldədir.</li>
-          <li>Menecer yalnız öz təkliflərini və ona təyin olunan müştəriləri görür.</li>
+          <li>Menecer yalnız öz təkliflərini və ona təyin olunan müştəriləri görür. Müştərini başqasına yalnız siz keçirə bilərsiniz; yeni menecer onun əvvəlki təkliflərini də görür.</li>
           <li>Bir telefon nömrəsinə bir müştəri kartı olur — kim əlavə etsə də, ümumi bazaya düşür.</li>
         </ul>
       </section>
+      {moveFrom && (
+        <div className="fixed inset-0 bg-ink/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center z-50 p-3 sm:p-4"
+          onClick={e => { if (e.target === e.currentTarget && !moving) setMoveFrom(null); }}>
+          <div className="bg-white rounded-2xl w-full max-w-sm p-5 space-y-4 border border-slate-200 shadow-2xl">
+            <div>
+              <h2 className="font-semibold text-ink">Müştərilərini başqasına ver</h2>
+              <p className="text-xs text-slate-500 mt-1">
+                {nameOfMember(moveFrom)} adına olan bütün müştərilər seçdiyiniz şəxsə keçəcək.
+                Əvvəlki təkliflər də onlara görünəcək.
+              </p>
+            </div>
+            <select value={moveTo} onChange={e => setMoveTo(e.target.value)} className="input" aria-label="Kimə">
+              <option value="">Kimə verilsin?</option>
+              <option value="me">Özümə (rəhbər)</option>
+              {members
+                .filter(x => x.status === 'active' && x.member_user_id && x.id !== moveFrom.id)
+                .map(x => <option key={x.id} value={x.member_user_id!}>{nameOfMember(x)}</option>)}
+            </select>
+            {moveErr && <p className="text-xs text-red-600">{moveErr}</p>}
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={() => setMoveFrom(null)} disabled={moving} className="btn btn-md btn-ghost">Ləğv et</button>
+              <button type="button" onClick={handleMove} disabled={moving || !moveTo} className="btn btn-md btn-primary">
+                {moving ? 'Keçirilir…' : 'Keçir'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

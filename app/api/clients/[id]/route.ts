@@ -23,10 +23,11 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     if (error || !client) return NextResponse.json({ error: 'Tapılmadı' }, { status: 404 });
 
-    // Recent offers for this client
-    const { data: offers } = await supabase
+    // Recent offers for this client — a manager also sees the ones sent before
+    // the client was handed to them (read-only; RLS v24)
+    const { data: offerRows } = await supabase
       .from('offers')
-      .select('id, destination, date_range, hotels, created_at, views_count, status, customer_response, expires_at')
+      .select('id, destination, date_range, hotels, created_at, views_count, status, customer_response, expires_at, agency_id')
       .eq('client_id', id)
       .order('created_at', { ascending: false })
       .limit(20);
@@ -57,9 +58,15 @@ export async function GET(req: NextRequest, { params }: Params) {
     const { agencyId, isOwner } = await resolveAgency(user.id);
     const team = await getTeam(agencyId);
     const assignedName = team.find(t => t.id === client.assigned_manager_id)?.name ?? null;
+    // Documents and edits stay with the sender (and the owner); others only read
+    const offers = (offerRows ?? []).map(({ agency_id, ...o }) => ({
+      ...o,
+      canManage: isOwner || agency_id === user.id,
+      sentBy: agency_id === user.id ? null : (team.find(t => t.id === agency_id)?.name ?? null),
+    }));
 
     return NextResponse.json({
-      client, offers: offers ?? [], activities: activities ?? [], reminders: reminders ?? [],
+      client, offers, activities: activities ?? [], reminders: reminders ?? [],
       isOwner,
       assignedName,
       team: isOwner ? team.map(t => ({ id: t.id, name: t.isOwner ? `${t.name} (siz)` : t.name })) : [],
