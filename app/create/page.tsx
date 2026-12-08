@@ -117,6 +117,7 @@ function CreatePageContent() {
   // ── Templates ─────────────────────────────────────────────────────────────────
   const [templates,        setTemplates]        = useState<OfferTemplate[]>([]);
   const [showSaveTemplate, setShowSaveTemplate] = useState(false);
+  const [templateError,    setTemplateError]    = useState('');
   const [templateNameInput, setTemplateNameInput] = useState('');
   const [templateSaved,    setTemplateSaved]    = useState(false);
   const [deletingTemplId,  setDeletingTemplId]  = useState<string | null>(null);
@@ -161,10 +162,16 @@ function CreatePageContent() {
       if (res.ok) {
         const t = await res.json();
         setTemplates(prev => [t, ...prev]);
+        setTemplateError('');
         setTemplateSaved(true);
         setTimeout(() => { setShowSaveTemplate(false); setTemplateSaved(false); setTemplateNameInput(''); }, 1800);
+      } else {
+        const d = await res.json().catch(() => null);
+        setTemplateError(d?.error || 'Şablon saxlanmadı. Yenidən cəhd edin.');
       }
-    } catch {}
+    } catch {
+      setTemplateError('Şablon saxlanmadı. İnternet bağlantısını yoxlayın.');
+    }
   }
 
   async function handleDeleteTemplate(id: string) {
@@ -499,6 +506,42 @@ function CreatePageContent() {
   }
 
 
+  // "Save as template" — shown in the form and after the offer is sent
+  const canSaveTemplate = destination.trim().length > 0;
+  const saveTemplateUi = !showSaveTemplate ? (
+    <button
+      type="button"
+      onClick={() => { setTemplateError(''); setShowSaveTemplate(true); }}
+      disabled={!canSaveTemplate}
+      title={canSaveTemplate ? undefined : 'Əvvəlcə istiqaməti yazın'}
+      className="btn btn-sm btn-ghost -ml-2 disabled:opacity-50"
+    >
+      <Icon name="save" className="w-3.5 h-3.5" />
+      Şablon kimi yadda saxla
+    </button>
+  ) : (
+    <div>
+      <div className="flex gap-2">
+        <input
+          type="text"
+          value={templateNameInput}
+          onChange={e => setTemplateNameInput(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleSaveTemplate(); } }}
+          placeholder="Şablon adı (məs. Antalya 7 gecə)"
+          className="input"
+          autoFocus
+        />
+        <button type="button" onClick={handleSaveTemplate} disabled={!templateNameInput.trim()} className="btn btn-md btn-dark">
+          {templateSaved ? 'Saxlandı' : 'Saxla'}
+        </button>
+        <button type="button" onClick={() => { setShowSaveTemplate(false); setTemplateNameInput(''); setTemplateError(''); }} className="btn btn-md btn-ghost">
+          Ləğv
+        </button>
+      </div>
+      {templateError && <p className="mt-2 text-xs text-red-600">{templateError}</p>}
+    </div>
+  );
+
   // ─────────────────────────────────────────────────────────────────────────────
   // Success modal
   // ─────────────────────────────────────────────────────────────────────────────
@@ -552,33 +595,7 @@ function CreatePageContent() {
           {/* Save as template */}
           {planFeatures.templates && (
           <div className="mt-6 pt-6 border-t border-slate-100">
-            {!showSaveTemplate ? (
-              <button
-                onClick={() => planFeatures.templates ? setShowSaveTemplate(true) : undefined}
-                disabled={!planFeatures.templates}
-                className="btn btn-sm btn-ghost -ml-2"
-              >
-                <Icon name={planFeatures.templates ? 'save' : 'lock'} className="w-3.5 h-3.5" />
-                {planFeatures.templates ? 'Şablon kimi yadda saxla' : 'Şablonlar Growth planındadır'}
-              </button>
-            ) : (
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={templateNameInput}
-                  onChange={e => setTemplateNameInput(e.target.value)}
-                  placeholder="Şablon adı (məs. Antalya 7 gecə)"
-                  className="input"
-                  autoFocus
-                />
-                <button onClick={handleSaveTemplate} className="btn btn-md btn-dark">
-                  {templateSaved ? 'Saxlandı' : 'Saxla'}
-                </button>
-                <button onClick={() => { setShowSaveTemplate(false); setTemplateNameInput(''); }} className="btn btn-md btn-ghost">
-                  Ləğv
-                </button>
-              </div>
-            )}
+            {saveTemplateUi}
           </div>
           )}
 
@@ -641,6 +658,9 @@ function CreatePageContent() {
                   </button>
                 </span>
               ))}
+            </div>
+            <div className="mt-2.5 pt-2.5 border-t border-slate-100">
+              {saveTemplateUi}
             </div>
           </div>
         )}

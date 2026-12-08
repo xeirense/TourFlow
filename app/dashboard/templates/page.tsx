@@ -80,7 +80,7 @@ export default function TemplatesPage() {
             </div>
             {own.length === 0 ? (
               <p className="px-4 sm:px-5 py-5 text-sm text-slate-500">
-                Hələ öz şablonunuz yoxdur. Təklif formunda “Şablon kimi yadda saxla” ilə istiqaməti, gecə sayını və daxil olanları saxlayın.
+                Hələ öz şablonunuz yoxdur. “Yeni təklif” formunda istiqaməti, gecə sayını və daxil olanları doldurun, sonra yuxarıdakı “Şablon kimi yadda saxla” düyməsini basın.
               </p>
             ) : (
               <ul className="divide-y divide-slate-100">{own.map(t => row(t, true))}</ul>
