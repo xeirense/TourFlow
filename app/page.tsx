@@ -14,27 +14,34 @@ export const metadata = {
 
 
 const PAINS: { icon: IconName; title: string; desc: string }[] = [
-  { icon: 'message', title: '“Baxaram, sizə yazaram”',          desc: 'Otel şəkillərini, qiymətləri ayrı-ayrı mesajlarla göndərirsiniz. Müştəri “baxaram” deyir və bir daha yazmır.' },
-  { icon: 'eye',     title: 'Baxdı, ya baxmadı — bilinmir',       desc: 'Kimə zəng etmək lazım olduğunu bilmədən hamıya zəng edirsiniz, ya da heç kimə etmirsiniz.' },
-  { icon: 'clock',   title: 'Təklif hazırlamaq vaxt aparır',      desc: 'Hər müştəri üçün eyni mətn, eyni otellər, eyni qiymət hesabı — yenidən və yenidən.' },
-  { icon: 'users',   title: 'Müraciət gəlir, sonra itir',          desc: 'Zəng rəhbərə gəlir, menecerə şifahi ötürülür. Kimin məşğul olduğu, cavab verilib-verilmədiyi ay sonunda bilinir.' },
+  { icon: 'eye',     title: '“Baxaram, sizə yazaram”',              desc: 'Təklif göndərilir, amma müştərinin linki açıb-açmadığı və hansı otellə maraqlandığı qaranlıq qalır.' },
+  { icon: 'message', title: 'Hər dəfə sıfırdan yığılan mesajlar',   desc: 'Otel, tarix, qidalanma və qiyməti ayrı-ayrı mesajlara və şəkillərə yığmaq menecerin vaxtını alır.' },
+  { icon: 'users',   title: 'Müraciət gəlir, izi itir',             desc: 'Kimin hansı müştəriyə cavab verdiyi, kimin gecikdiyi vaxtında görünmür; əlaqə şifahi qalır.' },
+  { icon: 'file',    title: 'Sənədlər əllə yığılır',                desc: 'Satış bağlandıqdan sonra müqavilə, voucher və ödəniş qəbzi hələ də vaxt aparır.' },
 ];
 
 const COMPARE: { before: string; after: string }[] = [
-  { before: 'Şəkillər, qiymətlər, mətn — 6–7 ayrı mesaj',           after: 'Agentliyinizin loqosu ilə tək, səliqəli link' },
-  { before: 'Müştəri linkə baxdımı — bilinmir',                     after: 'Açan kimi bildiriş: “Leyla xanım təklifə baxdı”' },
-  { before: '“Qiymət bahadır” deyib susur',                          after: 'Bir kliklə cavab verir, siz dərhal ucuz variant göndərirsiniz' },
-  { before: 'Müraciət menecerə şifahi verilir, unudulur',             after: 'Rəhbər təyin edir — müştəri menecerin “Bu gün” siyahısına düşür, e-poçtla xəbər gedir' },
-  { before: 'Müştəri tarixçəsi menecerin telefonunda qalır',         after: 'Bütün tarixçə, qeydlər və təkliflər agentliyin bazasında' },
-  { before: 'Menecer dəyişəndə müştəri sıfırdan başlayır',            after: 'Müştəri başqa menecerə keçir, əvvəlki təklifləri də onunla gedir' },
-  { before: 'Kimə nə vaxt zəng ediləcəyi yaddan çıxır',              after: 'Sistem özü xatırladır: cavab yoxdursa, təklif bitirsə' },
-  { before: 'Müqavilə və voucher Word-də əl ilə yazılır',            after: 'Müqavilə, qəbz, voucher, viza siyahısı — bir kliklə PDF' },
+  { before: 'Otel, qiymət, şəkil — 6–7 ayrı mesaj',              after: 'Agentliyin loqosu ilə tək, səliqəli təklif linki' },
+  { before: 'Müştəri baxdımı — təxmin edirsiniz',                after: 'Baxan kimi bildiriş: “Leyla xanım təklifə baxdı”' },
+  { before: '“Bahadır” deyib susur',                              after: 'Bir kliklə cavab verir, siz dərhal ucuz variant göndərirsiniz' },
+  { before: 'Müraciət şifahi ötürülür, unudulur',                 after: 'Rəhbər təyin edir, müştəri menecerin “Bu gün” siyahısına düşür' },
+  { before: 'Tarixçə menecerin telefonunda qalır',                after: 'Təkliflər, qeydlər və tarixçə agentliyin bazasında' },
+  { before: 'Menecer dəyişir — müştəri sıfırdan başlayır',        after: 'Müştəri əvvəlki təklifləri ilə birlikdə yeni menecerə keçir' },
+  { before: 'Kimə nə vaxt zəng etmək yaddan çıxır',               after: 'Sistem xatırladır: cavab yoxdursa, təklifin müddəti bitirsə' },
+  { before: 'Müqavilə və voucher Word-də əl ilə yazılır',         after: 'Müqavilə, qəbz, voucher, viza siyahısı — bir kliklə PDF' },
 ];
 
 const STEPS: { n: string; icon: IconName; title: string; desc: string }[] = [
-  { n: '01', icon: 'bed',  title: 'Otelləri seçin',      desc: 'Kataloqdan oteli seçin — ulduz, şəhər və qidalanma özü dolur. Qiyməti yazın, 5-ə qədər variant əlavə edin.' },
-  { n: '02', icon: 'send', title: 'Linki WhatsApp-a atın', desc: 'Loqonuz və müştərinin adı ilə təklif səhifəsi hazırdır. Mesaj mətni də avtomatik yazılır.' },
-  { n: '03', icon: 'bell', title: 'Doğru anda zəng edin', desc: 'Müştəri baxanda, cavab verəndə, otel seçəndə bilirsiniz. Müştəri maraqlandığı anda əlaqə saxlayırsınız.' },
+  { n: '01', icon: 'bed',  title: 'Otelləri seçin',              desc: 'Kataloqdan oteli seçin; ulduz, şəhər və qidalanma avtomatik dolur. Qiyməti və variantları əlavə edin.' },
+  { n: '02', icon: 'send', title: 'WhatsApp-a göndərin',         desc: 'Agentliyinizin brendi və müştərinin adı ilə səliqəli təklif səhifəsi hazırdır, mesaj mətni avtomatik yazılır.' },
+  { n: '03', icon: 'bell', title: 'Doğru anda əlaqə saxlayın',   desc: 'Müştəri təklifə baxanda və ya otel seçəndə dərhal bilin və gecikmədən geri dönün.' },
+];
+
+const DOC_CARDS: { icon: IconName; t: string; d: string }[] = [
+  { icon: 'file',        t: 'Müqavilə',                d: 'Turist xidmətləri müqaviləsi — rekvizitlər, qiymət, avans, ləğvetmə şərtləri' },
+  { icon: 'checkCircle', t: 'Ödəniş qəbzi',            d: 'Nağd, kart və ya köçürmə ilə qəbul edilən ödəniş üçün' },
+  { icon: 'bed',         t: 'Voucher',                 d: 'Otelə qeydiyyat üçün: otel, tarixlər, otaq, qidalanma, qonaqlar' },
+  { icon: 'globe',       t: 'Viza sənədləri siyahısı', d: 'Ölkəyə görə hazırlanmalı sənədlərin siyahısı' },
 ];
 
 const ROLES: { icon: IconName; who: string; points: string[] }[] = [
@@ -96,13 +103,12 @@ export default async function LandingPage() {
               Azərbaycan tur agentlikləri üçün
             </p>
             <h1 className="mt-6 text-4xl sm:text-5xl lg:text-[54px] font-semibold tracking-tight leading-[1.08]">
-              Göndərdiyiniz təklifə<br className="hidden sm:block" /> baxdılar?{' '}
-              <span className="text-brand-700">İndi biləcəksiniz.</span>
+              WhatsApp-da itən sorğulara<br className="hidden sm:block" />{' '}
+              <span className="text-brand-700">və gecikən satışlara son.</span>
             </h1>
             <p className="mt-6 text-lg text-slate-600 leading-relaxed max-w-xl">
-              TourFlow tur təklifini 2 dəqiqəyə hazırlayır və müştərinin baxdığını, maraqlandığını,
-              hansı oteli seçdiyini sizə göstərir. Müraciətlər menecerlər arasında bölünür,
-              sənədlər bir kliklə hazırlanır — heç bir müştəri “baxaram” deyib itmir.
+              Müştəriyə 2 dəqiqəyə səliqəli təklif göndərin, baxış anını görün, müraciətləri
+              menecerlərə bölün və müqavilə ilə voucher-i bir kliklə hazırlayın.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3">
               <Link href={trialHref} className="btn btn-lg btn-primary">
@@ -114,7 +120,7 @@ export default async function LandingPage() {
               </a>
             </div>
             <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
-              {['14 gün pulsuz', 'Hesabı yaradın', 'Müştəri proqram yükləmir'].map(t => (
+              {['14 gün pulsuz', '2 dəqiqəyə qurulur', 'Müştəri proqram yükləmir'].map(t => (
                 <li key={t} className="flex items-center gap-1.5">
                   <Icon name="check" className="w-3.5 h-3.5 text-brand-600" strokeWidth={2.25} />{t}
                 </li>
@@ -153,6 +159,10 @@ export default async function LandingPage() {
           <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-2xl">
             Satışlar zəif təklifdən yox, cavabsız qalan müştəridən itir
           </h2>
+          <p className="mt-3 text-slate-600 max-w-2xl leading-relaxed">
+            Reklama büdcə ayrılır, amma sorğular mesajlarda itəndə və təklifdən sonra nə baş verdiyi
+            görünməyəndə satış yarımçıq qalır.
+          </p>
           <div className="mt-12 grid sm:grid-cols-2 gap-4">
             {PAINS.map(p => (
               <div key={p.title} className="rounded-xl border border-slate-200 p-6 flex gap-4">
@@ -162,6 +172,90 @@ export default async function LandingPage() {
                 <div>
                   <h3 className="font-semibold">{p.title}</h3>
                   <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{p.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── How it works ────────────────────────────────────────────────── */}
+      <section id="nece-isleyir" className="py-20 sm:py-24 px-5 bg-slate-50 border-y border-slate-200">
+        <div className="max-w-6xl mx-auto grid lg:grid-cols-[1fr_340px] gap-12 items-center">
+          <div>
+            <p className="section-title">Necə işləyir</p>
+            <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-xl">
+              Üç addım. Excel, screenshot və uzun mesajlar olmadan.
+            </h2>
+            <p className="mt-3 text-slate-600 max-w-xl leading-relaxed">
+              Menecer otelləri seçir, hazır təklif linkini WhatsApp-a göndərir və müştərinin marağını real vaxtda izləyir.
+            </p>
+            <ol className="mt-8 space-y-6">
+              {STEPS.map(s => (
+                <li key={s.n} className="flex gap-4">
+                  <span className="w-10 h-10 rounded-lg bg-ink text-white flex items-center justify-center flex-shrink-0">
+                    <Icon name={s.icon} className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <h3 className="font-semibold"><span className="text-slate-400 tabular-nums mr-2">{s.n}</span>{s.title}</h3>
+                    <p className="mt-1.5 text-sm text-slate-600 leading-relaxed max-w-lg">{s.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          {/* What the customer sees — real screenshot */}
+          <div className="mx-auto w-full max-w-[300px]">
+            <div className="rounded-[2.2rem] border-[7px] border-ink bg-ink overflow-hidden shadow-[0_24px_60px_-20px_rgba(11,15,23,0.35)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/screens/phone-offer.jpg" width={750} height={1624} alt="Müştərinin telefonunda açılan TourFlow təklifi" className="w-full h-auto block rounded-[1.7rem]" />
+            </div>
+            <p className="mt-3 text-center text-xs text-slate-500">Müştərinin telefonunda belə görünür</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Team: who does what ─────────────────────────────────────────── */}
+      <section id="komanda" className="py-20 sm:py-24 px-5">
+        <div className="max-w-6xl mx-auto">
+          <p className="section-title">Komanda ilə iş</p>
+          <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-2xl">
+            Hər müraciətin sahibi var. Heç biri arada qalmır.
+          </h2>
+          <p className="mt-3 text-slate-600 max-w-2xl leading-relaxed">
+            Rəhbər müraciəti qəbul edib konkret menecerə təyin edir, menecer öz işinə fokuslanır,
+            nəticələr isə bir ekranda toplanır.
+          </p>
+          <ol className="mt-12 grid md:grid-cols-3 gap-4">
+            {[
+              { n: '1', icon: 'inbox' as IconName,    t: 'Rəhbər müraciəti təyin edir', d: 'Zəng, Instagram və ya WhatsApp-dan gələn müraciət bir pəncərədə qeyd olunur və menecerə verilir. Təkrar nömrə dərhal tanınır.' },
+              { n: '2', icon: 'bell' as IconName,     t: 'Menecer dərhal görür',          d: 'Yeni müştəri menecerin “Bu gün” siyahısının başında görünür, oradan birbaşa təklif hazırlamağa keçilir.' },
+              { n: '3', icon: 'send' as IconName, t: 'Təklif WhatsApp-a gedir',       d: 'Müştəri məlumatları təklifə avtomatik keçir, link hazır mesajla birlikdə WhatsApp-a göndərilir.' },
+            ].map(st => (
+              <li key={st.n} className="card p-6">
+                <div className="flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-lg bg-ink text-white flex items-center justify-center flex-shrink-0">
+                    <Icon name={st.icon} className="w-[18px] h-[18px]" />
+                  </span>
+                  <span className="text-xs font-semibold text-slate-400 tabular-nums">0{st.n}</span>
+                </div>
+                <h3 className="mt-4 font-semibold">{st.t}</h3>
+                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{st.d}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-6 grid sm:grid-cols-3 gap-4">
+            {[
+              ['Hər kəs öz işini görür', 'Menecer yalnız öz müştərilərini və təkliflərini görür, rəhbər bütün komandanı izləyir.'],
+              ['Müştəri itmir',          'Menecer dəyişəndə müştəri tarixçəsi ilə birlikdə bir kliklə başqa menecerə keçir.'],
+              ['Ayrı-ayrı icazələr',      'Rəhbər paneli, analitika, plan və agentlik ayarları yalnız rəhbərə açıqdır.'],
+            ].map(([t, d]) => (
+              <div key={t} className="flex gap-3">
+                <Icon name="check" className="w-4 h-4 mt-1 flex-shrink-0 text-brand-600" strokeWidth={2.25} />
+                <div>
+                  <p className="font-medium text-ink text-sm">{t}</p>
+                  <p className="text-sm text-slate-500 mt-0.5">{d}</p>
                 </div>
               </div>
             ))}
@@ -197,87 +291,6 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* ── How it works ────────────────────────────────────────────────── */}
-      <section id="nece-isleyir" className="py-20 sm:py-24 px-5">
-        <div className="max-w-6xl mx-auto grid lg:grid-cols-[1fr_340px] gap-12 items-center">
-          <div>
-            <p className="section-title">Necə işləyir</p>
-            <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-xl">
-              Üç addım. Excel, screenshot və uzun mesajlar olmadan.
-            </h2>
-            <ol className="mt-10 space-y-6">
-              {STEPS.map(s => (
-                <li key={s.n} className="flex gap-4">
-                  <span className="w-10 h-10 rounded-lg bg-ink text-white flex items-center justify-center flex-shrink-0">
-                    <Icon name={s.icon} className="w-5 h-5" />
-                  </span>
-                  <div>
-                    <h3 className="font-semibold"><span className="text-slate-400 tabular-nums mr-2">{s.n}</span>{s.title}</h3>
-                    <p className="mt-1.5 text-sm text-slate-600 leading-relaxed max-w-lg">{s.desc}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          {/* What the customer sees — real screenshot */}
-          <div className="mx-auto w-full max-w-[300px]">
-            <div className="rounded-[2.2rem] border-[7px] border-ink bg-ink overflow-hidden shadow-[0_24px_60px_-20px_rgba(11,15,23,0.35)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/screens/phone-offer.jpg" width={750} height={1624} alt="Müştərinin telefonunda açılan TourFlow təklifi" className="w-full h-auto block rounded-[1.7rem]" />
-            </div>
-            <p className="mt-3 text-center text-xs text-slate-500">Müştərinin telefonunda belə görünür</p>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Team: who does what ─────────────────────────────────────────── */}
-      <section id="komanda" className="py-20 sm:py-24 px-5 bg-slate-50 border-y border-slate-200">
-        <div className="max-w-6xl mx-auto">
-          <p className="section-title">Komanda ilə iş</p>
-          <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-2xl">
-            Hər müraciətin sahibi var. Heç biri arada qalmır.
-          </h2>
-          <p className="mt-3 text-slate-600 max-w-2xl leading-relaxed">
-            Rəhbər müraciəti qəbul edir və menecerə verir, menecer satışla məşğul olur.
-            Kimin nə ilə məşğul olduğu soruşmadan görünür.
-          </p>
-          <ol className="mt-12 grid md:grid-cols-3 gap-4">
-            {[
-              { n: '1', icon: 'inbox' as IconName,    t: 'Rəhbər müştərini təyin edir', d: 'Zəng, Instagram və ya WhatsApp-dan gələn müraciəti bir pəncərədə yazır və menecerə verir. Eyni nömrə ikinci dəfə yazılmır — sistem mövcud kartı tapır.' },
-              { n: '2', icon: 'bell' as IconName,     t: 'Menecer dərhal görür',          d: 'Müştəri menecerin “Bu gün” siyahısının başına “Yeni” nişanı ilə düşür. Yanında bir düymə var: “Təklif hazırla”.' },
-              { n: '3', icon: 'send' as IconName, t: 'Təklif WhatsApp-a gedir',       d: 'Müştərinin məlumatı təklifə özü keçir. Link və hazır mesaj bir kliklə müştərinin WhatsApp-ına göndərilir.' },
-            ].map(st => (
-              <li key={st.n} className="card p-6">
-                <div className="flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-lg bg-ink text-white flex items-center justify-center flex-shrink-0">
-                    <Icon name={st.icon} className="w-[18px] h-[18px]" />
-                  </span>
-                  <span className="text-xs font-semibold text-slate-400 tabular-nums">0{st.n}</span>
-                </div>
-                <h3 className="mt-4 font-semibold">{st.t}</h3>
-                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{st.d}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-6 grid sm:grid-cols-3 gap-4">
-            {[
-              ['Hər kəs öz işini görür', 'Menecer yalnız öz müştərilərini və təkliflərini görür. Rəhbər bütün komandanı.'],
-              ['Müştəri itmir',          'Menecer dəyişəndə müştəri bir kliklə başqasına keçir, köhnə təkliflər də onunla.'],
-              ['Ayrı-ayrı icazələr',      'Analitika, plan və agentlik ayarları yalnız rəhbərdədir. Müştərini də yalnız rəhbər ötürür.'],
-            ].map(([t, d]) => (
-              <div key={t} className="flex gap-3">
-                <Icon name="check" className="w-4 h-4 mt-1 flex-shrink-0 text-brand-600" strokeWidth={2.25} />
-                <div>
-                  <p className="font-medium text-ink text-sm">{t}</p>
-                  <p className="text-sm text-slate-500 mt-0.5">{d}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ── Documents: TourFlow's difference ─────────────────────────────── */}
       <section id="senedler" className="py-20 sm:py-24 px-5 bg-ink text-white overflow-hidden">
         <div className="max-w-6xl mx-auto">
@@ -292,15 +305,15 @@ export default async function LandingPage() {
                 <span className="text-[#9DB2F7]">Sənədlər artıq hazırdır.</span>
               </h2>
               <p className="mt-5 text-slate-300 leading-relaxed max-w-lg">
-                Müqaviləni, ödəniş qəbzini və voucher-i Word-də yenidən yazmağa ehtiyac yoxdur.
-                Müştəri, tarix, otel və qiymət təklifdə artıq var — sənədlərə özü keçir.
+                Müştəri, tarix, otel və qiymət məlumatları təklifdən sənədlərə avtomatik keçir —
+                eyni məlumatları yenidən yazmağa ehtiyac qalmır.
               </p>
 
               <ol className="mt-8 space-y-5">
                 {[
-                  { n: '1', t: 'Təklifin yanında “Sənədlər”i açın', d: 'Müqavilə, qəbz, voucher və ya viza siyahısını seçin.' },
-                  { n: '2', t: 'Yalnız çatışmayanı yazın',          d: 'Passport nömrəsi və avans — qalanı təklifdən dolur.' },
-                  { n: '3', t: 'PDF hazırdır — WhatsApp-a göndərin', d: 'Loqonuz, rekvizitləriniz və möhürünüzlə. Link 7 gün etibarlıdır.' },
+                  { n: '1', t: 'Təklifin yanında “Sənədlər”i açın', d: 'Müqavilə, ödəniş qəbzi, voucher və ya viza sənədləri siyahısını seçin.' },
+                  { n: '2', t: 'Çatışmayan detalları tamamlayın',   d: 'Yalnız avans, passport nömrəsi kimi son məlumatları yazın — qalanı təklifdən dolur.' },
+                  { n: '3', t: 'PDF hazırdır — WhatsApp-a göndərin', d: 'Agentliyin loqosu, rekvizitləri və möhürü ilə PDF və paylaşım linki dərhal hazırdır.' },
                 ].map(st => (
                   <li key={st.n} className="flex gap-4">
                     <span className="w-9 h-9 rounded-lg bg-white text-ink flex items-center justify-center text-sm font-bold flex-shrink-0">{st.n}</span>
@@ -362,12 +375,38 @@ export default async function LandingPage() {
             ))}
           </div>
 
-          <div className="mt-12 rounded-xl overflow-hidden border border-white/10 bg-white">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/screens/documents-page.jpg" width={1210} height={830} alt="TourFlow-da sənədlər səhifəsi" loading="lazy" className="w-full h-auto block" />
+          {/* What the documents page looks like — built in code, no version stamps */}
+          <div className="mt-12 rounded-xl bg-white text-ink p-5 sm:p-8">
+            <p className="text-lg font-semibold">Sənədlər</p>
+            <p className="text-sm text-slate-500 mt-0.5">Leyla Həsənova · Antalya, Türkiyə · 14–21 iyun</p>
+            <div className="mt-5 grid md:grid-cols-2 gap-4">
+              {DOC_CARDS.map(d => (
+                <div key={d.t} className="rounded-xl border border-slate-200 p-4 sm:p-5">
+                  <div className="flex gap-3">
+                    <span className="w-10 h-10 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
+                      <Icon name={d.icon} className="w-5 h-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-semibold">{d.t}</p>
+                      <p className="text-sm text-slate-500 mt-0.5">{d.d}</p>
+                    </div>
+                  </div>
+                  <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-slate-500">
+                    <Icon name="zap" className="w-3.5 h-3.5 text-brand-600" />
+                    Avtomatik doldurulur · PDF sənəd və link
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2" aria-hidden="true">
+                    <span className="btn btn-sm btn-secondary pointer-events-none"><Icon name="eye" className="w-3.5 h-3.5" />PDF</span>
+                    <span className="btn btn-sm btn-secondary pointer-events-none"><Icon name="download" className="w-3.5 h-3.5" />Yüklə</span>
+                    <span className="btn btn-sm btn-wa pointer-events-none"><Icon name="message" className="w-3.5 h-3.5" />WhatsApp ilə göndər</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-5 text-xs text-slate-500">“WhatsApp ilə göndər” müştəriyə 7 gün etibarlı PDF linki göndərir.</p>
           </div>
           <p className="mt-4 text-center text-xs text-slate-400">
-            Starter planında voucher, Growth və yuxarı planlarda 4 sənədin hamısı · Müqavilə mətnini agentlik özü redaktə edir
+            Müqavilə mətnini agentlik özü redaktə edir. Hansı sənədin hansı planda olduğu Qiymətlər bölməsində göstərilib.
           </p>
         </div>
       </section>
@@ -382,7 +421,7 @@ export default async function LandingPage() {
                 Hisslə yox,<br /><span className="text-brand-700">rəqəmlərlə satın.</span>
               </h2>
               <p className="mt-5 text-slate-600 leading-relaxed">
-                TourFlow hər təklifdən öyrənir və sizə aydın cavablar verir: hansı kanal satır,
+                Hər göndərilən təklifin nəticəsi toplanır və aydın cavablara çevrilir: hansı kanal satır,
                 hansı istiqamət asan gedir, müştəri harada itir və bu gün kimə zəng etmək lazımdır.
               </p>
               <ul className="mt-7 space-y-3">
@@ -402,7 +441,7 @@ export default async function LandingPage() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-6 text-xs text-slate-500">Tam analitika Growth planından · Rəhbər bütün komandanı, menecer öz nəticələrini görür</p>
+              <p className="mt-6 text-xs text-slate-500">Rəhbər bütün komandanın, menecer öz nəticələrini görür.</p>
             </div>
 
             <div className="space-y-4">
@@ -451,7 +490,7 @@ export default async function LandingPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/screens/owner-panel.jpg" width={1600} height={790} alt="Rəhbər paneli: menecerlərin nəticələrinin müqayisəsi" className="w-full h-auto block" loading="lazy" />
           </div>
-          <p className="mt-3 text-center text-xs text-slate-500">Rəhbər paneli — menecerlərin nəticələri bir ekranda (Pro Agency)</p>
+          <p className="mt-3 text-center text-xs text-slate-500">Rəhbər paneli — menecerlərin nəticələri bir ekranda</p>
         </div>
       </section>
 
