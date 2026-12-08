@@ -96,7 +96,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       'Limitsiz təklif linki',
       'Tam analitika: satış hunisi, itki səbəbləri, kanallar, istiqamət və qiymət analizi, avtomatik nəticələr',
       'Bir kliklə ucuz alternativ təklif',
-      'Hazır və öz tur şablonlarınız',
+      'Tur şablonları: otelləri və qiymətləri ilə saxlanır, komanda birlikdə istifadə edir',
       'Müştəri otelləri bəyənir və menecerə qeyd yazır',
       'Avtomatik xatırlatmalar və CSV ixracı',
       'Sənədlər bir kliklə: müqavilə, ödəniş qəbzi, voucher, viza siyahısı (PDF)',

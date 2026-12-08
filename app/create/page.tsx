@@ -1060,7 +1060,7 @@ function CreatePageContent() {
             <UpgradeSection
               canUpgrade={canUpgrade}
               items={[
-                { icon: 'file',    title: 'Hazır tur şablonları', desc: 'İstiqamət, gecə sayı və xidmətlər bir kliklə dolur' },
+                { icon: 'file',    title: 'Tur şablonları',       desc: 'Tez-tez satılan turu otelləri və qiymətləri ilə saxlayın, bir kliklə yeni təklif' },
                 { icon: 'repeat',  title: 'Alternativ təklif',    desc: '"Qiymət yüksəkdir" deyən müştəriyə 1 kliklə ucuz variant' },
                 { icon: 'heart',   title: 'Müştəri seçimləri',    desc: 'Müştəri bəyəndiyi otelləri işarələyir və qeyd yazır' },
               ]}

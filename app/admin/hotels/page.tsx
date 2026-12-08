@@ -84,9 +84,12 @@ export default function AdminHotelsPage() {
   }
 
   // ── Verify ────────────────────────────────────────────────────────────────────
+  // A verified hotel is visible to every agency. Photos an agency uploaded for
+  // it stay with that agency, so they are dropped from the shared row.
   async function handleVerify(id: string) {
-    await supabase.from('hotels').update({ verified: true }).eq('id', id);
-    setHotels(prev => prev.map(h => h.id === id ? { ...h, verified: true } : h));
+    const { error } = await supabase.from('hotels').update({ verified: true, photos: [] }).eq('id', id);
+    if (error) { alert(`Təsdiqlənmədi: ${error.message}`); return; }
+    setHotels(prev => prev.map(h => h.id === id ? { ...h, verified: true, photos: [] } : h));
   }
 
   // ── Delete ────────────────────────────────────────────────────────────────────
