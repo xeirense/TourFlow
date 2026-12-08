@@ -39,6 +39,8 @@ export default async function AppShell({ children }: { children: React.ReactNode
   ]);
 
   const profile  = profileRes.data;
+  // The platform admin account works only on the platform dashboard
+  if (profile?.is_admin) redirect('/admin');
   const planData = agency.planData ?? DEFAULT_PLAN_DATA;
   const tier     = getEffectivePlan(planData);
   const plan     = PLANS[tier];

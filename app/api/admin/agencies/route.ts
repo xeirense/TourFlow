@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase as adminClient } from '@/lib/supabase';
 import { getPlatformAdmin } from '@/lib/platform-admin';
 import { PLANS, type PlanTier } from '@/lib/planConfig';
-import { hasAccess, nextPaidUntil } from '@/lib/billing';
+import { nextPaidUntil } from '@/lib/billing';
+import { loadAgencies } from '@/lib/platform-data';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,38 +19,14 @@ interface ProfileRow {
   created_at: string | null;
 }
 
-/** GET /api/admin/agencies — every agency (owners only) with its access state. */
+/** GET /api/admin/agencies — every agency (owners only) with its access state, team and activity. */
 export async function GET() {
   if (!(await getPlatformAdmin())) return NextResponse.json({ error: 'Admin icazəsi tələb olunur' }, { status: 403 });
-
-  const [profiles, members, payments, users] = await Promise.all([
-    adminClient.from('agency_profiles')
-      .select('id, agency_name, whatsapp, plan_tier, subscription_status, trial_ends_at, paid_until, is_admin, created_at')
-      .order('created_at', { ascending: false }),
-    adminClient.from('agency_members').select('owner_id, member_user_id, status'),
-    adminClient.from('agency_payments').select('agency_id, amount, months, plan_tier, created_at').order('created_at', { ascending: false }),
-    adminClient.auth.admin.listUsers({ perPage: 1000 }),
-  ]);
-  if (profiles.error) return NextResponse.json({ error: profiles.error.message }, { status: 500 });
-
-  const memberIds = new Set((members.data ?? []).filter(m => m.status === 'active' && m.member_user_id).map(m => m.member_user_id as string));
-  const teamSize  = new Map<string, number>();
-  for (const m of members.data ?? []) if (m.status === 'active') teamSize.set(m.owner_id, (teamSize.get(m.owner_id) ?? 0) + 1);
-  const lastPay = new Map<string, { amount: number; months: number; plan_tier: string; created_at: string }>();
-  for (const p of payments.data ?? []) if (!lastPay.has(p.agency_id)) lastPay.set(p.agency_id, p);
-  const emails = new Map((users.data?.users ?? []).map(u => [u.id, u.email ?? null]));
-
-  const agencies = (profiles.data as ProfileRow[])
-    .filter(p => !memberIds.has(p.id))
-    .map(p => ({
-      ...p,
-      email:     emails.get(p.id) ?? null,
-      managers:  teamSize.get(p.id) ?? 0,
-      hasAccess: hasAccess(p),
-      lastPayment: lastPay.get(p.id) ?? null,
-    }));
-
-  return NextResponse.json({ agencies });
+  try {
+    return NextResponse.json({ agencies: await loadAgencies() });
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+  }
 }
 
 type Action =

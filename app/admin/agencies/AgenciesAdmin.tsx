@@ -1,24 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import type { AgencyRow } from '@/lib/platform-data';
 import { PLANS, type PlanTier } from '@/lib/planConfig';
 import { accessState, azDate, type AccessState } from '@/lib/billing';
 
-interface Agency {
-  id: string;
-  agency_name: string | null;
-  email: string | null;
-  whatsapp: string | null;
-  plan_tier: PlanTier | null;
-  subscription_status: string | null;
-  trial_ends_at: string | null;
-  paid_until: string | null;
-  is_admin: boolean | null;
-  created_at: string | null;
-  managers: number;
-  hasAccess: boolean;
-  lastPayment: { amount: number; months: number; plan_tier: string; created_at: string } | null;
-}
+type Agency = AgencyRow;
 
 const TIERS = Object.keys(PLANS) as PlanTier[];
 type Filter = 'all' | 'blocked' | 'trial' | 'paid';
@@ -48,6 +36,8 @@ export default function AgenciesAdmin() {
   const [payFor, setPayFor]   = useState<string | null>(null);
   const [busy, setBusy]       = useState<string | null>(null);
   const [flash, setFlash]     = useState<string | null>(null);
+  const [open, setOpen]       = useState<string | null>(null);
+  const router                = useRouter();
 
   const load = useCallback(async () => {
     const res = await fetch('/api/admin/agencies', { cache: 'no-store' });
@@ -69,6 +59,7 @@ export default function AgenciesAdmin() {
     setFlash(done);
     setPayFor(null);
     await load();
+    router.refresh();
   }
 
   const shown = useMemo(() => {
@@ -123,6 +114,10 @@ export default function AgenciesAdmin() {
                     {PLANS[a.plan_tier ?? 'growth']?.name ?? a.plan_tier} · {a.managers} menecer · qeydiyyat {azDate(a.created_at)}
                     {a.lastPayment && ` · son ödəniş ${a.lastPayment.amount} ₼ (${azDate(a.lastPayment.created_at)})`}
                   </p>
+                  <p className="text-xs text-slate-600 mt-1.5">
+                    Son 30 gün: <b className="text-ink">{a.offers30}</b> təklif · {a.viewed30} baxılıb · {a.selected30} otel seçilib · {a.clients} müştəri
+                    {a.lastActivity && ` · son fəaliyyət ${azDate(a.lastActivity)}`}
+                  </p>
                 </div>
                 <span className={`pill ${st.cls}`}>{st.text}</span>
               </div>
@@ -142,6 +137,42 @@ export default function AgenciesAdmin() {
                       Girişi bağla
                     </button>
                   )}
+                </div>
+              )}
+
+              <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)} className="mt-3 text-xs font-medium text-brand-700 hover:underline">
+                {open === a.id ? 'Komandanı gizlət' : `Komanda və fəaliyyət (${a.members.length} nəfər)`}
+              </button>
+              {open === a.id && (
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full text-xs min-w-[520px]">
+                    <thead>
+                      <tr className="text-left text-slate-500 border-b border-slate-100">
+                        <th className="py-1.5 pr-3 font-medium">Ad</th>
+                        <th className="py-1.5 pr-3 font-medium">Son giriş</th>
+                        <th className="py-1.5 pr-3 font-medium text-right">Təklif (30 gün)</th>
+                        <th className="py-1.5 pr-3 font-medium text-right">Cəmi</th>
+                        <th className="py-1.5 pr-3 font-medium">Son təklif</th>
+                        <th className="py-1.5 font-medium text-right">Müştəri</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {a.members.map(m => (
+                        <tr key={m.id} className="border-b border-slate-50 last:border-0">
+                          <td className="py-1.5 pr-3">
+                            <span className="text-ink">{m.name}</span>
+                            <span className="text-slate-400">{m.role === 'owner' ? ' · rəhbər' : ''}</span>
+                            {m.email && <span className="block text-slate-400 break-all">{m.email}</span>}
+                          </td>
+                          <td className="py-1.5 pr-3 text-slate-600">{m.lastSignIn ? azDate(m.lastSignIn) : 'heç vaxt'}</td>
+                          <td className="py-1.5 pr-3 text-right tabular-nums text-ink">{m.offers30}</td>
+                          <td className="py-1.5 pr-3 text-right tabular-nums text-slate-600">{m.offersTotal}</td>
+                          <td className="py-1.5 pr-3 text-slate-600">{m.lastOfferAt ? azDate(m.lastOfferAt) : '—'}</td>
+                          <td className="py-1.5 text-right tabular-nums text-slate-600">{m.clients}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
 
