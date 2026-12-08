@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import type { Currency, MealType, Stars } from '@/lib/types';
-import type { OfferTemplateRow } from '@/lib/templates';
+import { sameTemplateName, type OfferTemplateRow } from '@/lib/templates';
 import { INCLUDES_META, MEAL_LABELS, CURRENCY_SYMBOLS, SOURCE_LABELS, type ClientSource } from '@/lib/types';
 import ClientCombobox, { type ClientHit } from '@/app/dashboard/clients/ClientCombobox';
 import HotelCombobox, { type HotelHit } from '@/app/create/HotelCombobox';
@@ -120,7 +120,7 @@ function CreatePageContent() {
   const [templateError,    setTemplateError]    = useState('');
   const [templateNameInput, setTemplateNameInput] = useState('');
   const [templateSaved,    setTemplateSaved]    = useState(false);
-  const [appliedTemplate,  setAppliedTemplate]  = useState<string | null>(null);
+  const [appliedTemplate,  setAppliedTemplate]  = useState<OfferTemplateRow | null>(null);
 
   useEffect(() => {
     fetch('/api/templates')
@@ -146,7 +146,7 @@ function CreatePageContent() {
         currency: h.currency as Currency,
       })));
     }
-    setAppliedTemplate(t.name);
+    setAppliedTemplate(t);
   }
 
   // /create?template=<id> from the "Şablonlar" page
@@ -160,11 +160,17 @@ function CreatePageContent() {
     applyTemplate(t);
   }, [templateParam, templates]);
 
+  // A name that already exists updates that template instead of adding a copy
+  const matchingTemplate = templateNameInput.trim()
+    ? templates.find(t => sameTemplateName(t.name, templateNameInput)) ?? null
+    : null;
+
   async function handleSaveTemplate() {
     if (!templateNameInput.trim()) return;
+    if (matchingTemplate && !matchingTemplate.can_delete) return;
     try {
-      const res = await fetch('/api/templates', {
-        method:  'POST',
+      const res = await fetch(matchingTemplate ? `/api/templates/${matchingTemplate.id}` : '/api/templates', {
+        method:  matchingTemplate ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({
           name:        templateNameInput.trim(),
@@ -178,8 +184,9 @@ function CreatePageContent() {
         }),
       });
       if (res.ok) {
-        const t = await res.json();
-        setTemplates(prev => [t, ...prev]);
+        const t: OfferTemplateRow = await res.json();
+        setTemplates(prev => [t, ...prev.filter(x => x.id !== t.id)]);
+        setAppliedTemplate(t);
         setTemplateError('');
         setTemplateSaved(true);
         setTimeout(() => { setShowSaveTemplate(false); setTemplateSaved(false); setTemplateNameInput(''); }, 1800);
@@ -191,6 +198,7 @@ function CreatePageContent() {
       setTemplateError('Şablon saxlanmadı. İnternet bağlantısını yoxlayın.');
     }
   }
+
 
   // ── Mobile keyboard detection (visualViewport) ───────────────────────────────
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -521,7 +529,7 @@ function CreatePageContent() {
   const saveTemplateUi = !showSaveTemplate ? (
     <button
       type="button"
-      onClick={() => { setTemplateError(''); setShowSaveTemplate(true); }}
+      onClick={() => { setTemplateError(''); setTemplateNameInput(appliedTemplate?.name ?? ''); setShowSaveTemplate(true); }}
       disabled={!canSaveTemplate}
       title={canSaveTemplate ? undefined : 'Əvvəlcə istiqaməti yazın'}
       className="btn btn-sm btn-ghost -ml-2 disabled:opacity-50"
@@ -541,13 +549,24 @@ function CreatePageContent() {
           className="input"
           autoFocus
         />
-        <button type="button" onClick={handleSaveTemplate} disabled={!templateNameInput.trim()} className="btn btn-md btn-dark">
-          {templateSaved ? 'Saxlandı' : 'Saxla'}
+        <button type="button" onClick={handleSaveTemplate} disabled={!templateNameInput.trim() || (!!matchingTemplate && !matchingTemplate.can_delete)} className="btn btn-md btn-dark whitespace-nowrap">
+          {templateSaved ? 'Saxlandı' : matchingTemplate ? 'Yenilə' : 'Saxla'}
         </button>
         <button type="button" onClick={() => { setShowSaveTemplate(false); setTemplateNameInput(''); setTemplateError(''); }} className="btn btn-md btn-ghost">
           Ləğv
         </button>
       </div>
+      {matchingTemplate && !templateSaved && (
+        matchingTemplate.can_delete ? (
+          <p className="mt-2 text-xs text-slate-500">
+            “{matchingTemplate.name}” şablonu bu formdakı otellər və qiymətlərlə yenilənəcək. Yeni şablon üçün başqa ad yazın.
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-amber-700">
+            “{matchingTemplate.name}” adlı şablon artıq var və onu yalnız saxlayan şəxs və ya rəhbər yeniləyə bilər. Başqa ad yazın.
+          </p>
+        )
+      )}
       {templateError && <p className="mt-2 text-xs text-red-600">{templateError}</p>}
     </div>
   );
@@ -651,7 +670,7 @@ function CreatePageContent() {
                   onClick={() => applyTemplate(t)}
                   title={`${t.destination || 'İstiqamət yoxdur'} · ${t.nights} gecə · ${t.hotels?.length ?? 0} otel`}
                   className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-xs font-medium transition-colors ${
-                    appliedTemplate === t.name
+                    appliedTemplate?.id === t.id
                       ? 'border-brand-500 bg-brand-50 text-brand-700'
                       : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:text-ink'
                   }`}
@@ -664,7 +683,7 @@ function CreatePageContent() {
             )}
             {appliedTemplate && (
               <p className="mt-2 text-xs text-slate-500">
-                “{appliedTemplate}” şablonu tətbiq olundu. Müştərini və tarixləri yazın, qiymətləri yoxlayın.
+                “{appliedTemplate.name}” şablonu tətbiq olundu. Müştərini və tarixləri yazın, qiymətləri yoxlayın.
               </p>
             )}
             <div className="mt-2.5 pt-2.5 border-t border-slate-100">

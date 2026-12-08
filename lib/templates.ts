@@ -6,6 +6,14 @@ export const INCLUDE_LABELS: Record<string, string> = {
   flight: 'Aviabilet', hotel: 'Otel', meal: 'Qidalanma', transfer: 'Transfer', insurance: 'Sığorta',
 };
 
+export const TEMPLATE_COLUMNS = 'id, name, destination, nights, adults, children, expiry_days, includes, hotels, note, created_by, created_at';
+
+/** Names compare without case or extra spaces: "Antalya 7 gecə" = " antalya  7 GECƏ". */
+export function sameTemplateName(a: string, b: string): boolean {
+  const n = (x: string) => x.trim().replace(/\s+/g, ' ').toLocaleLowerCase('az');
+  return n(a) === n(b);
+}
+
 const INCLUDE_KEYS = Object.keys(INCLUDE_LABELS);
 const MEALS        = ['RO', 'BB', 'HB', 'FB', 'AI', 'UAI'];
 const CURRENCIES   = ['AZN', 'USD', 'EUR'];
@@ -48,6 +56,13 @@ const int = (v: unknown, min: number, max: number, dflt: number) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : dflt;
 };
 
+/** "1450", "1 450", "1450,5" → "1450", "1450", "1450.5"; anything else → "". */
+export function cleanPrice(v: unknown): string {
+  const raw = String(v ?? '').replace(/\s/g, '').replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return '';
+  return String(Number(raw));
+}
+
 /** Keep only known fields with sane values; drop hotel rows with no name. */
 export function cleanTemplateHotels(input: unknown): TemplateHotel[] {
   if (!Array.isArray(input)) return [];
@@ -56,7 +71,7 @@ export function cleanTemplateHotels(input: unknown): TemplateHotel[] {
     const o = h as Record<string, unknown>;
     const name = str(o.name, 200);
     if (!name) return [];
-    const price = str(String(o.price ?? ''), 20).replace(/[^\d.,]/g, '');
+    const price = cleanPrice(o.price);
     const imageUrl = str(o.imageUrl, 1000);
     return [{
       name,
@@ -70,7 +85,8 @@ export function cleanTemplateHotels(input: unknown): TemplateHotel[] {
       city:           str(o.city, 120),
       country:        str(o.country, 120),
       catalogHotelId: typeof o.catalogHotelId === 'string' && o.catalogHotelId ? o.catalogHotelId.slice(0, 64) : null,
-      sharePhoto:     !!o.sharePhoto && /^https:\/\//.test(imageUrl),
+      // The photo stays; sharing it with the catalog is asked again on each offer
+      sharePhoto:     false,
     }];
   });
 }

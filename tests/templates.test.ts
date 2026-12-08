@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanTemplateBody, cleanTemplateHotels } from '../lib/templates.ts';
+import { cleanPrice, cleanTemplateBody, cleanTemplateHotels, sameTemplateName } from '../lib/templates';
 
 test('a template keeps the whole offer without the customer', () => {
   const t = cleanTemplateBody({
@@ -18,7 +18,8 @@ test('a template keeps the whole offer without the customer', () => {
   assert.equal(t.hotels[0].price, '1450');
   assert.equal(t.hotels[0].currency, 'EUR');
   assert.equal(t.hotels[0].priceType, 'total');
-  assert.equal(t.hotels[0].sharePhoto, true);
+  assert.equal(t.hotels[0].imageUrl, 'https://x.test/a.jpg');
+  assert.equal(t.hotels[0].sharePhoto, false);
   assert.ok(!('clientName' in t) && !('clientPhone' in t) && !('startDate' in t));
 });
 
@@ -34,4 +35,18 @@ test('hotel rows without a name are dropped and bad values fall back', () => {
   assert.equal(h[0].currency, 'AZN');
   assert.equal(h[0].imageUrl, '');
   assert.equal(h[0].sharePhoto, false);
+});
+
+test('prices keep their value', () => {
+  assert.equal(cleanPrice('1450'), '1450');
+  assert.equal(cleanPrice('1 450'), '1450');
+  assert.equal(cleanPrice('1450,5'), '1450.5');
+  assert.equal(cleanPrice('1450.50'), '1450.5');
+  assert.equal(cleanPrice(980), '980');
+  assert.equal(cleanPrice('abc'), '');
+});
+
+test('the same name in another case or spacing is the same template', () => {
+  assert.ok(sameTemplateName('Antalya 7 gecə', '  antalya   7 GECƏ '));
+  assert.ok(!sameTemplateName('Antalya 7 gecə', 'Antalya 10 gecə'));
 });
