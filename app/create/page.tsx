@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import type { Currency, MealType, Stars, OfferTemplate } from '@/lib/types';
+import type { Currency, MealType, Stars } from '@/lib/types';
+import type { OfferTemplateRow } from '@/lib/templates';
 import { INCLUDES_META, MEAL_LABELS, CURRENCY_SYMBOLS, SOURCE_LABELS, type ClientSource } from '@/lib/types';
 import ClientCombobox, { type ClientHit } from '@/app/dashboard/clients/ClientCombobox';
 import HotelCombobox, { type HotelHit } from '@/app/create/HotelCombobox';
@@ -114,12 +115,12 @@ function CreatePageContent() {
   }, []);
 
   // ── Templates ─────────────────────────────────────────────────────────────────
-  const [templates,        setTemplates]        = useState<OfferTemplate[]>([]);
+  const [templates,        setTemplates]        = useState<OfferTemplateRow[]>([]);
   const [showSaveTemplate, setShowSaveTemplate] = useState(false);
   const [templateError,    setTemplateError]    = useState('');
   const [templateNameInput, setTemplateNameInput] = useState('');
   const [templateSaved,    setTemplateSaved]    = useState(false);
-  const [deletingTemplId,  setDeletingTemplId]  = useState<string | null>(null);
+  const [appliedTemplate,  setAppliedTemplate]  = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/templates')
@@ -128,10 +129,24 @@ function CreatePageContent() {
       .catch(() => {});
   }, []);
 
-  function applyTemplate(t: { destination: string; nights: number; includes: string[] }) {
+  // Fills everything a template keeps; customer and dates stay as they are
+  function applyTemplate(t: OfferTemplateRow) {
     setDestination(t.destination);
     setNights(String(t.nights));
-    setIncludes(t.includes as string[]);
+    setIncludes(t.includes);
+    setAdults(t.adults ?? 2);
+    setChildren(t.children ?? 0);
+    setExpiryDays(String(t.expiry_days ?? 3));
+    if (t.hotels?.length) {
+      setHotels(t.hotels.map(h => ({
+        ...blankHotel(),
+        ...h,
+        stars:    h.stars as Stars,
+        mealType: h.mealType as MealType,
+        currency: h.currency as Currency,
+      })));
+    }
+    setAppliedTemplate(t.name);
   }
 
   // /create?template=<id> from the "Şablonlar" page
@@ -155,7 +170,11 @@ function CreatePageContent() {
           name:        templateNameInput.trim(),
           destination: destination.trim(),
           nights:      parseInt(nights) || 7,
+          adults,
+          children,
+          expiryDays:  parseInt(expiryDays) || 3,
           includes,
+          hotels:      hotels.filter(h => h.name.trim()),
         }),
       });
       if (res.ok) {
@@ -171,15 +190,6 @@ function CreatePageContent() {
     } catch {
       setTemplateError('Şablon saxlanmadı. İnternet bağlantısını yoxlayın.');
     }
-  }
-
-  async function handleDeleteTemplate(id: string) {
-    setDeletingTemplId(id);
-    try {
-      await fetch(`/api/templates/${id}`, { method: 'DELETE' });
-      setTemplates(prev => prev.filter(t => t.id !== id));
-    } catch {}
-    setDeletingTemplId(null);
   }
 
   // ── Mobile keyboard detection (visualViewport) ───────────────────────────────
@@ -489,6 +499,7 @@ function CreatePageContent() {
   }
 
   function resetForm() {
+    setAppliedTemplate(null);
     setOfferLink('');
     setClientName('');
     setClientPhone('');
@@ -627,29 +638,34 @@ function CreatePageContent() {
           <div className="card px-4 py-3.5">
             <div className="flex items-center gap-2 mb-2.5">
               <p className="section-title">Şablondan başla</p>
-              <span className="text-xs text-slate-400">— istiqamət, gecə sayı və xidmətlər dolur</span>
+              <span className="text-xs text-slate-400">— otellər, qiymətlər və səfər məlumatları dolur</span>
             </div>
             {templates.length === 0 ? (
               <p className="text-xs text-slate-500">Hələ şablon yoxdur. Formu doldurun və tez-tez satdığınız turu şablon kimi yadda saxlayın.</p>
             ) : (
             <div className="flex flex-wrap gap-2">
               {templates.map(t => (
-                <span key={t.id} className="inline-flex items-center h-8 rounded-full border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
-                  <button type="button" onClick={() => applyTemplate(t)} className="pl-3 pr-1.5 h-full hover:text-ink">
-                    {t.name}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteTemplate(t.id)}
-                    disabled={deletingTemplId === t.id}
-                    aria-label="Şablonu sil"
-                    className="pr-2 pl-0.5 h-full text-slate-400 hover:text-red-600"
-                  >
-                    <Icon name="x" className="w-3 h-3" />
-                  </button>
-                </span>
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => applyTemplate(t)}
+                  title={`${t.destination || 'İstiqamət yoxdur'} · ${t.nights} gecə · ${t.hotels?.length ?? 0} otel`}
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-xs font-medium transition-colors ${
+                    appliedTemplate === t.name
+                      ? 'border-brand-500 bg-brand-50 text-brand-700'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:text-ink'
+                  }`}
+                >
+                  {t.name}
+                  {t.hotels?.length > 0 && <span className="text-slate-400 tabular-nums">· {t.hotels.length} otel</span>}
+                </button>
               ))}
             </div>
+            )}
+            {appliedTemplate && (
+              <p className="mt-2 text-xs text-slate-500">
+                “{appliedTemplate}” şablonu tətbiq olundu. Müştərini və tarixləri yazın, qiymətləri yoxlayın.
+              </p>
             )}
             <div className="mt-2.5 pt-2.5 border-t border-slate-100">
               {saveTemplateUi}

@@ -4,16 +4,15 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
-import { INCLUDE_LABELS } from '@/lib/seed-templates';
-
-interface Tpl { id: string; name: string; destination: string; nights: number; includes: string[] }
+import { INCLUDE_LABELS, type OfferTemplateRow } from '@/lib/templates';
 
 /**
- * The user's own tour templates (saved from the offer form with "Şablon kimi
- * yadda saxla"). Each opens the offer form pre-filled.
+ * The agency's offer templates, shared by the owner and every manager. Each is
+ * a whole offer without the customer (saved from the offer form with "Şablon
+ * kimi yadda saxla"); "Təklif yarat" opens the form filled with it.
  */
 export default function TemplatesPage() {
-  const [own,      setOwn]      = useState<Tpl[]>([]);
+  const [own,      setOwn]      = useState<OfferTemplateRow[]>([]);
   const [enabled,  setEnabled]  = useState<boolean | null>(null);
   const [isOwner,  setIsOwner]  = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -32,19 +31,26 @@ export default function TemplatesPage() {
     setDeleting(id);
     const r = await fetch(`/api/templates/${id}`, { method: 'DELETE' });
     if (r.ok) setOwn(prev => prev.filter(t => t.id !== id));
+    else alert((await r.json().catch(() => null))?.error ?? 'Şablon silinmədi');
     setDeleting(null);
   }
 
-  const row = (t: Tpl, deletable: boolean) => (
+  const row = (t: OfferTemplateRow) => (
     <li key={t.id} className="flex items-center gap-3 px-4 sm:px-5 py-3.5">
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-ink truncate">{t.name}</p>
         <p className="text-xs text-slate-500 truncate mt-0.5">
           {t.destination || 'İstiqamət yoxdur'} · {t.nights} gecə
+          {' · '}{t.adults} böyük{t.children > 0 ? `, ${t.children} uşaq` : ''}
           {t.includes.length > 0 && <span className="hidden sm:inline"> · {t.includes.map(i => INCLUDE_LABELS[i] ?? i).join(', ')}</span>}
         </p>
+        {t.hotels?.length > 0 && (
+          <p className="text-xs text-slate-400 truncate mt-0.5">
+            {t.hotels.length} otel: {t.hotels.map(h => h.name).join(', ')}
+          </p>
+        )}
       </div>
-      {deletable && (
+      {t.can_delete && (
         <button type="button" onClick={() => remove(t.id, t.name)} disabled={deleting === t.id}
           className="btn btn-sm btn-ghost px-2" title="Sil" aria-label={`${t.name}: sil`}>
           <Icon name="trash" className="w-4 h-4" />
@@ -74,15 +80,15 @@ export default function TemplatesPage() {
       ) : (
         <section className="card">
             <div className="card-head">
-              <h2 className="card-title">Mənim şablonlarım</h2>
+              <h2 className="card-title">Agentliyin şablonları</h2>
               <span className="text-xs text-slate-500 tabular-nums">{own.length}</span>
             </div>
             {own.length === 0 ? (
               <p className="px-4 sm:px-5 py-5 text-sm text-slate-500">
-                Hələ öz şablonunuz yoxdur. “Yeni təklif” formunda istiqaməti, gecə sayını və daxil olanları doldurun, sonra yuxarıdakı “Şablon kimi yadda saxla” düyməsini basın.
+                Hələ şablon yoxdur. Tez-tez satdığınız turu “Yeni təklif” formunda otelləri və qiymətləri ilə doldurun, sonra yuxarıdakı “Şablon kimi yadda saxla” düyməsini basın. Növbəti dəfə şablonu seçib yalnız müştərini və tarixləri yazacaqsınız.
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100">{own.map(t => row(t, true))}</ul>
+              <ul className="divide-y divide-slate-100">{own.map(t => row(t))}</ul>
             )}
         </section>
       )}

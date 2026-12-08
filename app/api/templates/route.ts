@@ -1,30 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
-import { agencyHasFeature } from '@/lib/plan-server';
+import { supabase as adminClient } from '@/lib/supabase';
+import { agencyHasFeature, resolveAgency } from '@/lib/plan-server';
+import { cleanTemplateBody } from '@/lib/templates';
 
-// ─── GET /api/templates — list this user's templates ──────────────────────────
+// Templates belong to the agency: the owner and every manager see and use the
+// same ones. The table is service-key only (v28), so every query here is
+// scoped to the caller's agency by hand.
+
+const COLUMNS = 'id, name, destination, nights, adults, children, expiry_days, includes, hotels, note, created_by, created_at';
+
+// ─── GET /api/templates — the agency's templates ──────────────────────────────
 export async function GET() {
   try {
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: 'İcazə yoxdur' }, { status: 401 });
 
-    const { data, error } = await supabase
+    const { agencyId, isOwner } = await resolveAgency(user.id);
+    const { data, error } = await adminClient
       .from('offer_templates')
-      .select('id, name, destination, nights, includes, note, created_at')
-      .eq('agency_id', user.id)
+      .select(COLUMNS)
+      .eq('agency_id', agencyId)
       .order('created_at', { ascending: false })
-      .limit(20);
+      .limit(100);
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-    return NextResponse.json(data ?? []);
-  } catch {
+    if (error) {
+      console.error('[GET /api/templates]', error.message);
+      return NextResponse.json({ error: 'Şablonlar oxunmadı' }, { status: 500 });
+    }
+    // The owner may delete any template, a manager only the ones they saved
+    return NextResponse.json((data ?? []).map(t => ({ ...t, can_delete: isOwner || t.created_by === user.id })));
+  } catch (err) {
+    console.error('[GET /api/templates]', err);
     return NextResponse.json({ error: 'Serverdə xəta' }, { status: 500 });
   }
 }
 
-// ─── POST /api/templates — create a template ──────────────────────────────────
+// ─── POST /api/templates — save the current offer as a template ───────────────
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -35,30 +48,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Şablonlar Growth planından aktivdir', upgrade: true }, { status: 403 });
     }
 
-    const body = await request.json();
-    const { name, destination, nights, includes, note } = body;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Məlumat düzgün deyil' }, { status: 400 });
+    const t = cleanTemplateBody(body as Record<string, unknown>);
+    if (!t.name) return NextResponse.json({ error: 'Şablon adı tələb olunur' }, { status: 400 });
 
-    if (!name?.trim()) {
-      return NextResponse.json({ error: 'Şablon adı tələb olunur' }, { status: 400 });
-    }
-
-    const { data, error } = await supabase
+    const { agencyId } = await resolveAgency(user.id);
+    const { data, error } = await adminClient
       .from('offer_templates')
-      .insert({
-        agency_id:   user.id,
-        name:        name.trim(),
-        destination: destination?.trim() ?? '',
-        nights:      parseInt(nights) || 7,
-        includes:    Array.isArray(includes) ? includes : [],
-        note:        note?.trim() || null,
-      })
-      .select()
+      .insert({ ...t, agency_id: agencyId, created_by: user.id })
+      .select(COLUMNS)
       .single();
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-    return NextResponse.json(data, { status: 201 });
-  } catch {
+    if (error) {
+      console.error('[POST /api/templates]', error.message);
+      return NextResponse.json({ error: 'Şablon saxlanmadı' }, { status: 500 });
+    }
+    return NextResponse.json({ ...data, can_delete: true }, { status: 201 });
+  } catch (err) {
+    console.error('[POST /api/templates]', err);
     return NextResponse.json({ error: 'Serverdə xəta' }, { status: 500 });
   }
 }
