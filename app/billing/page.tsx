@@ -8,7 +8,7 @@ import { waLink } from '@/lib/contact';
 import Icon from '@/app/components/Icon';
 import LogoutButton from './LogoutButton';
 
-export const metadata = { title: 'Ödəniş — TourFlow' };
+export const metadata = { title: 'Ödəniş' };
 export const dynamic  = 'force-dynamic';
 
 type Row = BillingProfile & { agency_name: string | null; plan_tier: PlanTier | null };

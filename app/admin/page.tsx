@@ -11,7 +11,7 @@ import Icon from '@/app/components/Icon';
 import AgenciesAdmin from './agencies/AgenciesAdmin';
 import LogoutButton from '@/app/billing/LogoutButton';
 
-export const metadata = { title: 'Platforma paneli — TourFlow' };
+export const metadata = { title: 'Platforma paneli' };
 export const dynamic  = 'force-dynamic';
 
 const mb = (b: number) => b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : `${(b / 1024 ** 2).toFixed(1)} MB`;
@@ -54,7 +54,7 @@ export default async function AdminHome() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 bg-ink rounded-lg flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0">TF</span>
-            <span className="font-semibold truncate">Platforma paneli</span>
+            <span className="font-semibold truncate"><span className="hidden sm:inline">Platforma paneli</span><span className="sm:hidden">Panel</span></span>
           </div>
           <div className="flex items-center gap-1">
             <Link href="/admin/hotels" className="btn btn-md btn-ghost">Otellər</Link>
