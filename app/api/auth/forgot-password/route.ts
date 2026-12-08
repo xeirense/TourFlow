@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { headers } from 'next/headers';
+import { siteUrl as siteUrlOf } from '@/lib/site';
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,7 +14,7 @@ export async function POST(request: NextRequest) {
     const reqHeaders = await headers();
     const host  = reqHeaders.get('host') ?? '';
     const proto = host.startsWith('localhost') ? 'http' : 'https';
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? `${proto}://${host}`;
+    const siteUrl = siteUrlOf() || `${proto}://${host}`;
 
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.resetPasswordForEmail(

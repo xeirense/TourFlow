@@ -1,4 +1,5 @@
 import { supabase as adminClient } from './supabase';
+import { siteUrl as siteUrlOf } from '@/lib/site';
 
 export type InviteResult =
   | { sent: true; existing?: boolean }
@@ -10,7 +11,7 @@ export type InviteResult =
  * token of any e-mail sent earlier. Valid as long as the project's OTP expiry.
  */
 async function fallbackLink(email: string, kind: 'invite' | 'magiclink', data?: Record<string, unknown>): Promise<string | null> {
-  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '');
+  const site = siteUrlOf();
   if (!site) return null;
   const { data: out, error } = kind === 'invite'
     ? await adminClient.auth.admin.generateLink({ type: 'invite', email, options: { data } })
@@ -37,7 +38,7 @@ async function fallbackLink(email: string, kind: 'invite' | 'magiclink', data?: 
 export async function sendTeamInvite(
   { email, displayName, ownerId }: { email: string; displayName: string | null; ownerId: string },
 ): Promise<InviteResult> {
-  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '');
+  const site = siteUrlOf();
   const { data: owner } = await adminClient
     .from('agency_profiles')
     .select('agency_name, manager_name')

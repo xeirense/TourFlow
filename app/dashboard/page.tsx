@@ -15,6 +15,7 @@ import { PageTitle } from '@/app/components/AppHeader';
 import AssignClient from './clients/AssignClient';
 import { formatPhone } from '@/lib/phone';
 import { personLabel } from '@/lib/people';
+import { siteUrl as siteUrlOf } from '@/lib/site';
 
 // ─── Row type from offers table ───────────────────────────────────────────────
 interface OfferRow {
@@ -127,7 +128,7 @@ export default async function DashboardPage({
   const reqHeaders = await headers();
   const host    = reqHeaders.get('host') ?? '';
   const proto   = host.startsWith('localhost') ? 'http' : 'https';
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? (host ? `${proto}://${host}` : '');
+  const siteUrl = siteUrlOf() || (host ? `${proto}://${host}` : '');
 
   return me.role === 'owner'
     ? <OwnerDashboard me={me} sp={sp} siteUrl={siteUrl} />

@@ -3,6 +3,7 @@ import { supabase as adminClient } from './supabase';
 import { notify } from './notify';
 import { formatPhone } from './phone';
 import { profileNames } from './role';
+import { siteUrl as siteUrlOf } from '@/lib/site';
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -47,7 +48,7 @@ export async function notifyAssignment(
     if (!email) return;
     const phone = formatPhone(client.phone);
     const what  = `${phone ? ` (${phone})` : ''}${client.interest ? ` — ${client.interest}` : ''}`;
-    const site  = process.env.NEXT_PUBLIC_SITE_URL ?? '';
+    const site  = siteUrlOf();
     await notify({
       to:        email,
       subject:   `Yeni müştəri təyin olundu: ${client.full_name}${what}`,

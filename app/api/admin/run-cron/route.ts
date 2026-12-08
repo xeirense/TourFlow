@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
+import { siteUrl as siteUrlOf } from '@/lib/site';
 
 // POST /api/admin/run-cron
 // Admin-only endpoint to trigger the reminder cron for a single agency (test mode).
@@ -17,7 +18,7 @@ export async function POST() {
     return NextResponse.json({ error: 'Admin icazəsi tələb olunur' }, { status: 403 });
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+  const siteUrl = siteUrlOf() || 'http://localhost:3000';
   const secret  = process.env.CRON_SECRET?.trim() ?? '';
 
   try {
