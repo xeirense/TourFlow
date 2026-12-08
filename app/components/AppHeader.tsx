@@ -48,7 +48,7 @@ export default function AppHeader(props: AppHeaderProps) {
   // A manager works with their own offers and clients only
   const base = props.isOwner ? NAV : MANAGER_NAV;
   const nav = props.isAdmin
-    ? [...base, { href: '/admin/hotels', label: 'Admin', icon: 'tool' as IconName }]
+    ? [...base, { href: '/admin/agencies', label: 'Admin', icon: 'tool' as IconName }]
     : base;
 
   function isActive(href: string, exact?: boolean) {

@@ -10,6 +10,7 @@ import {
 import AppHeader from './AppHeader';
 import { getAgencyPlan } from '@/lib/plan-server';
 import { linkPendingInvite } from '@/lib/role';
+import { azDate } from '@/lib/billing';
 
 interface ProfileRow extends ProfilePlanData {
   agency_name: string | null;
@@ -51,6 +52,13 @@ export default async function AppShell({ children }: { children: React.ReactNode
   if (trialing) {
     planNote   = limit ? `Sınaq · ${daysLeft} gün · ${used}/${limit} təklif` : `Sınaq · ${daysLeft} gün`;
     planUrgent = daysLeft <= 3 || (!!limit && used >= limit * 0.8);
+  } else if (planData.subscription_status === 'active' && planData.paid_until) {
+    // Paid month: remind a few days before the next payment day
+    const left = Math.ceil((new Date(planData.paid_until).getTime() - Date.now()) / 86_400_000);
+    if (left <= 5) {
+      planNote   = `Növbəti ödəniş: ${azDate(planData.paid_until)}`;
+      planUrgent = true;
+    }
   } else if (limit) {
     planNote   = `${used}/${limit} təklif`;
     planUrgent = used >= limit * 0.8;

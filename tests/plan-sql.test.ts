@@ -37,3 +37,24 @@ test('effective plan: expired trial, canceled and unknown tiers fall to Starter'
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   assert.equal(getEffectivePlan({ plan_tier: 'gold' as any, subscription_status: 'active', trial_ends_at: null }), 'starter');
 });
+
+test('billing: access only during trial or a paid month', async () => {
+  const { hasAccess, nextPaidUntil, addMonths, accessState } = await import('../lib/billing');
+  const now = new Date('2027-01-15T10:00:00Z');
+  const future = '2027-01-20T00:00:00Z', past = '2027-01-10T00:00:00Z';
+  assert.equal(hasAccess({ subscription_status: 'trialing', trial_ends_at: future, paid_until: null }, now), true);
+  assert.equal(hasAccess({ subscription_status: 'trialing', trial_ends_at: past,   paid_until: null }, now), false);
+  assert.equal(hasAccess({ subscription_status: 'active',   trial_ends_at: past,   paid_until: future }, now), true);
+  assert.equal(hasAccess({ subscription_status: 'active',   trial_ends_at: past,   paid_until: past }, now), false);
+  assert.equal(hasAccess({ subscription_status: 'active',   trial_ends_at: past,   paid_until: null }, now), false);
+  assert.equal(hasAccess({ subscription_status: 'canceled', trial_ends_at: future, paid_until: future }, now), false);
+  assert.equal(hasAccess({ subscription_status: 'canceled', trial_ends_at: past, paid_until: null, is_admin: true }, now), true);
+  assert.equal(hasAccess(null, now), false);
+  assert.equal(accessState({ subscription_status: 'active', trial_ends_at: past, paid_until: past }, now), 'payment_due');
+
+  // Same day every month; extending keeps the payment day, a lapse restarts from today
+  assert.equal(nextPaidUntil('2027-01-20T00:00:00Z', 1, now).toISOString(), '2027-02-20T00:00:00.000Z');
+  assert.equal(nextPaidUntil('2027-01-10T00:00:00Z', 1, now).toISOString(), '2027-02-15T10:00:00.000Z');
+  assert.equal(nextPaidUntil(null, 3, now).toISOString(), '2027-04-15T10:00:00.000Z');
+  assert.equal(addMonths(new Date('2027-01-31T00:00:00Z'), 1).toISOString(), '2027-02-28T00:00:00.000Z');
+});

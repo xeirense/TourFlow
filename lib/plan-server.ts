@@ -43,7 +43,7 @@ export async function getAgencyPlan(userId: string): Promise<AgencyPlan> {
   const { agencyId, isOwner } = await resolveAgency(userId);
   const { data, error } = await adminClient
     .from('agency_profiles')
-    .select('agency_name, plan_tier, subscription_status, trial_ends_at, monthly_offers_used, monthly_reset_at')
+    .select('agency_name, plan_tier, subscription_status, trial_ends_at, monthly_offers_used, monthly_reset_at, paid_until')
     .eq('id', agencyId)
     .maybeSingle<ProfilePlanData & { agency_name: string | null }>();
   if (error) console.error('[getAgencyPlan] plan lookup failed', agencyId, error.message);

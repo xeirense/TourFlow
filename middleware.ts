@@ -7,6 +7,16 @@ import { createSupabaseMiddlewareClient } from '@/lib/supabase-middleware';
 const CANONICAL_HOST = process.env.CANONICAL_HOST || 'thetourflow.com';
 const AUTH_PATHS = ['/dashboard', '/create', '/login', '/register', '/forgot-password', '/reset-password'];
 
+// Pages and APIs that need a running trial or a paid month (see v26 / lib/billing.ts)
+const PAID_PAGES = ['/dashboard', '/create'];
+// APIs that stay open: sign-in/out, platform admin, cron, webhooks and the
+// customer side of an offer (customers never have a TourFlow session anyway)
+const OPEN_APIS = [
+  /^\/api\/auth\//, /^\/api\/admin\//, /^\/api\/cron\//, /^\/api\/telegram\//, /^\/api\/events$/,
+  /^\/api\/offers\/[^/]+\/(response|customer-data)$/, /^\/api\/documents\//,
+];
+const startsWithAny = (p: string, list: string[]) => list.some(x => p === x || p.startsWith(x + '/'));
+
 export async function middleware(request: NextRequest) {
   const host = request.headers.get('host') ?? '';
   if (
@@ -23,7 +33,10 @@ export async function middleware(request: NextRequest) {
   }
 
   const { pathname } = request.nextUrl;
-  if (!AUTH_PATHS.some(p => pathname === p || pathname.startsWith(p + '/'))) {
+  const isApi      = pathname.startsWith('/api/');
+  const gatedApi   = isApi && !OPEN_APIS.some(r => r.test(pathname));
+  const isBilling  = pathname === '/billing';
+  if (!startsWithAny(pathname, AUTH_PATHS) && !gatedApi && !isBilling) {
     return NextResponse.next();
   }
 
@@ -39,6 +52,25 @@ export async function middleware(request: NextRequest) {
   // Unauthenticated → redirect to login
   if (!user && (pathname.startsWith('/dashboard') || pathname.startsWith('/create'))) {
     return NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  if (!user && isBilling) {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  // No running trial and no paid month → no access (payments are confirmed by hand)
+  if (user && (startsWithAny(pathname, PAID_PAGES) || gatedApi)) {
+    const { data: ok, error } = await supabase.rpc('my_agency_access');
+    if (error) console.error('[middleware] access check', error.message);
+    if (!error && ok !== true) {
+      if (gatedApi) {
+        return NextResponse.json(
+          { error: 'Hesabınız aktiv deyil. Davam etmək üçün ödəniş tələb olunur.', billing: true },
+          { status: 402 },
+        );
+      }
+      return NextResponse.redirect(new URL('/billing', request.url));
+    }
   }
 
   // Already logged in → skip auth pages

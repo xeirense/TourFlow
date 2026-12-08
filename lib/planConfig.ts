@@ -175,6 +175,7 @@ export interface ProfilePlanData {
   trial_ends_at:        string | null;
   monthly_offers_used:  number;
   monthly_reset_at:     string | null;
+  paid_until?:          string | null;
 }
 
 /**
