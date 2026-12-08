@@ -35,7 +35,7 @@ export default function AgenciesAdmin() {
   const [query, setQuery]     = useState('');
   const [payFor, setPayFor]   = useState<string | null>(null);
   const [busy, setBusy]       = useState<string | null>(null);
-  const [flash, setFlash]     = useState<string | null>(null);
+  const [flash, setFlash]     = useState<{ ok: boolean; text: string } | null>(null);
   const [open, setOpen]       = useState<string | null>(null);
   const router                = useRouter();
 
@@ -50,13 +50,14 @@ export default function AgenciesAdmin() {
 
   async function act(id: string, body: Record<string, unknown>, done: string) {
     setBusy(id);
+    setFlash(null);
     const res = await fetch('/api/admin/agencies', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agencyId: id, ...body }),
     });
     const j = await res.json().catch(() => ({}));
     setBusy(null);
-    if (!res.ok) { setFlash(j.error ?? 'Alınmadı'); return; }
-    setFlash(done);
+    if (!res.ok) { setFlash({ ok: false, text: j.error ?? 'Alınmadı' }); return; }
+    setFlash({ ok: true, text: done });
     setPayFor(null);
     await load();
     router.refresh();
@@ -91,8 +92,8 @@ export default function AgenciesAdmin() {
       </div>
 
       {flash && (
-        <p className="mt-4 rounded-lg bg-white border border-slate-200 px-3 py-2 text-sm text-ink flex justify-between gap-3">
-          {flash}<button type="button" onClick={() => setFlash(null)} className="text-slate-400">Bağla</button>
+        <p className={`mt-4 rounded-lg border px-3 py-2 text-sm flex justify-between gap-3 ${flash.ok ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-700'}`}>
+          {flash.text}<button type="button" onClick={() => setFlash(null)} className="opacity-60">Bağla</button>
         </p>
       )}
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}

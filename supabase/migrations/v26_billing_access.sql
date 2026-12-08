@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS public.agency_payments (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.agency_payments ENABLE ROW LEVEL SECURITY;  -- no policies: service key only
+-- This project does not grant new tables to API roles automatically
+REVOKE ALL ON public.agency_payments FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.agency_payments TO service_role;
 CREATE INDEX IF NOT EXISTS agency_payments_agency_idx ON public.agency_payments (agency_id, created_at DESC);
 
 -- Signed-in users can never change their own billing fields

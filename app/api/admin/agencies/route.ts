@@ -61,14 +61,22 @@ export async function POST(request: NextRequest) {
     const current = agency.subscription_status === 'active' ? agency.paid_until : null;
     const until   = nextPaidUntil(current, months, now).toISOString();
 
+    // Log the payment first: access opens only when the record is saved
+    const { data: pay, error: payErr } = await adminClient.from('agency_payments').insert({
+      agency_id: agency.id, plan_tier: body.tier, months, amount, paid_until: until,
+      note: body.note?.trim() || null, created_by: admin.id,
+    }).select('id').single();
+    if (payErr || !pay) {
+      console.error('[admin/agencies] payment insert', payErr?.message);
+      return NextResponse.json({ error: `Ödəniş yazılmadı: ${payErr?.message ?? 'naməlum xəta'}` }, { status: 500 });
+    }
     const { error: upErr } = await adminClient.from('agency_profiles')
       .update({ plan_tier: body.tier, subscription_status: 'active', paid_until: until })
       .eq('id', agency.id);
-    if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 });
-    await adminClient.from('agency_payments').insert({
-      agency_id: agency.id, plan_tier: body.tier, months, amount, paid_until: until,
-      note: body.note?.trim() || null, created_by: admin.id,
-    });
+    if (upErr) {
+      await adminClient.from('agency_payments').delete().eq('id', pay.id);
+      return NextResponse.json({ error: `Giriş açılmadı: ${upErr.message}` }, { status: 500 });
+    }
     return NextResponse.json({ ok: true, paid_until: until });
   }
 
