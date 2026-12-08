@@ -29,8 +29,8 @@ Gündə ~500 məktuba qədər yetərlidir. Göndərən ünvan sizin Gmail olacaq
    **Save** düyməsini basın.
 4. **Limiti artırın:** Authentication → Rate Limits → *Rate limit for sending emails* → məsələn `30` / saat.
 5. **Linklərin düzgün sayta getməsi üçün:** Authentication → URL Configuration:
-   - Site URL: `https://tour-flow-nine.vercel.app`
-   - Redirect URLs: `https://tour-flow-nine.vercel.app/**`
+   - Site URL: `https://thetourflow.com`
+   - Redirect URLs: `https://thetourflow.com/**`
 6. **Yoxlayın:** saytda *Şifrəni unutmusunuz?* → e-poçtunuzu yazın → məktub 1 dəqiqə ərzində gəlməlidir.
    Sonra Claude-a yazın, linkin düzgün işlədiyini birlikdə yoxlayaq.
 
@@ -49,7 +49,7 @@ Password = Resend API açarı.
 
 > **Vacib:** link `{{ .ConfirmationURL }}` deyil, aşağıdakı `/auth/confirm?token_hash=…` formatında olmalıdır.
 > Belə olduqda link istənilən cihazda açılır (məs. sorğu kompüterdən, məktub telefonda).
-> Site URL (Authentication → URL Configuration) `https://tour-flow-nine.vercel.app` olmalıdır.
+> Site URL (Authentication → URL Configuration) `https://thetourflow.com` olmalıdır.
 
 Authentication → Emails → Templates → **Reset Password**:
 

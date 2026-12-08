@@ -46,7 +46,7 @@ Sonra **Redeploy** edin.
 `<TOKEN>` və `<SECRET>` yerinə öz dəyərlərinizi yazın:
 ```bash
 curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
-  -d url=https://tour-flow-nine.vercel.app/api/telegram/webhook \
+  -d url=https://thetourflow.com/api/telegram/webhook \
   -d secret_token=<SECRET>
 ```
 Cavab `{"ok":true,"result":true,…}` olmalıdır. Yoxlamaq üçün:

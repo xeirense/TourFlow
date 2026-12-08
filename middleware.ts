@@ -4,7 +4,7 @@ import { createSupabaseMiddlewareClient } from '@/lib/supabase-middleware';
 // The one address customers and agencies should use. Every Vercel deployment
 // also gets its own *.vercel.app URL; those old builds keep old code forever,
 // so production traffic on any of them is sent to the canonical host.
-const CANONICAL_HOST = process.env.CANONICAL_HOST || 'tour-flow-nine.vercel.app';
+const CANONICAL_HOST = process.env.CANONICAL_HOST || 'thetourflow.com';
 const AUTH_PATHS = ['/dashboard', '/create', '/login', '/register', '/forgot-password', '/reset-password'];
 
 export async function middleware(request: NextRequest) {
