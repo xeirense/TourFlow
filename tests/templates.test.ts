@@ -19,7 +19,7 @@ test('a template keeps the whole offer without the customer', () => {
   assert.equal(t.hotels[0].currency, 'EUR');
   assert.equal(t.hotels[0].priceType, 'total');
   assert.equal(t.hotels[0].imageUrl, 'https://x.test/a.jpg');
-  assert.equal(t.hotels[0].sharePhoto, false);
+  assert.ok(!('sharePhoto' in t.hotels[0]));
   assert.ok(!('clientName' in t) && !('clientPhone' in t) && !('startDate' in t));
 });
 
@@ -34,7 +34,6 @@ test('hotel rows without a name are dropped and bad values fall back', () => {
   assert.equal(h[0].mealType, 'AI');
   assert.equal(h[0].currency, 'AZN');
   assert.equal(h[0].imageUrl, '');
-  assert.equal(h[0].sharePhoto, false);
 });
 
 test('prices keep their value', () => {

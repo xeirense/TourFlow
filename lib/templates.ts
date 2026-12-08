@@ -31,7 +31,6 @@ export interface TemplateHotel {
   city: string;
   country: string;
   catalogHotelId: string | null;
-  sharePhoto: boolean;
 }
 
 export interface OfferTemplateRow {
@@ -85,8 +84,6 @@ export function cleanTemplateHotels(input: unknown): TemplateHotel[] {
       city:           str(o.city, 120),
       country:        str(o.country, 120),
       catalogHotelId: typeof o.catalogHotelId === 'string' && o.catalogHotelId ? o.catalogHotelId.slice(0, 64) : null,
-      // The photo stays; sharing it with the catalog is asked again on each offer
-      sharePhoto:     false,
     }];
   });
 }

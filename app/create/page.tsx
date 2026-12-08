@@ -39,11 +39,10 @@ interface HotelDraft {
   city: string;
   country: string;
   catalogHotelId: string | null;
-  sharePhoto: boolean;
 }
 
 function blankHotel(): HotelDraft {
-  return { name: '', stars: 5, mealType: 'AI', imageUrl: '', price: '', currency: 'AZN', priceType: 'per_person', note: '', city: '', country: '', catalogHotelId: null, sharePhoto: false };
+  return { name: '', stars: 5, mealType: 'AI', imageUrl: '', price: '', currency: 'AZN', priceType: 'per_person', note: '', city: '', country: '', catalogHotelId: null };
 }
 
 function formatDisplayDate(iso: string): string {
@@ -442,7 +441,6 @@ function CreatePageContent() {
               city:           h.city.trim() || undefined,
               country:        h.country.trim() || undefined,
               catalogHotelId: h.catalogHotelId ?? undefined,
-              sharePhoto:     h.sharePhoto && !!h.imageUrl,
             })),
             // Alternative offer linking
             parentOfferId: isAlt && duplicateId ? duplicateId : undefined,
@@ -1394,20 +1392,6 @@ function HotelBlock({ index, hotel, onChange, onRemove }: HotelBlockProps) {
           className={inputCls}
         />
 
-        {/* Photo share checkbox — only for uploaded photos (not Unsplash presets) */}
-        {hotel.imageUrl && !hotel.imageUrl.startsWith('https://images.unsplash.com') && (
-          <label className="flex items-center gap-2 cursor-pointer select-none mt-1">
-            <input
-              type="checkbox"
-              checked={hotel.sharePhoto}
-              onChange={e => onChange({ sharePhoto: e.target.checked })}
-              className="w-3.5 h-3.5 rounded accent-brand-600"
-            />
-            <span className="text-xs text-slate-500">
-              Bu şəkli digər agentliklərlə paylaş (kataloqa əlavə et)
-            </span>
-          </label>
-        )}
       </div>
 
       {/* Note */}

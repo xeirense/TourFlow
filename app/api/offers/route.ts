@@ -162,7 +162,7 @@ export async function POST(request: NextRequest) {
       // Runs after the response is sent — doesn't block the client
       type HotelPayload = {
         catalogHotelId?: string; name?: string; city?: string; country?: string;
-        stars?: number; mealType?: string; imageUrl?: string; sharePhoto?: boolean;
+        stars?: number; mealType?: string; imageUrl?: string;
       };
       const hotelsSnapshot = body.hotels as HotelPayload[];
       const clientIdSnapshot = patch.client_id as string | undefined;
@@ -177,7 +177,9 @@ export async function POST(request: NextRequest) {
           if (actErr) console.error('[POST /api/offers] activity insert error:', actErr.message);
         }
 
-        // Hotel learning loop — run in parallel
+        // Hotel learning loop — run in parallel. The database keeps the photo
+        // only on a hotel the agency added itself (private to it); shared
+        // catalog hotels never get agency photos (V29).
         await Promise.all(hotelsSnapshot.map(h =>
           supabase.rpc('track_hotel_usage', {
             p_catalog_id: h.catalogHotelId ?? null,
@@ -187,7 +189,7 @@ export async function POST(request: NextRequest) {
             p_stars:      h.stars          ?? 5,
             p_meal:       h.mealType       ?? 'AI',
             p_agency_id:  user.id,
-            p_photo_url:  (h.sharePhoto && h.imageUrl) ? h.imageUrl : null,
+            p_photo_url:  h.imageUrl || null,
           }).then(({ error: e }) => {
             if (e) console.error('[POST /api/offers] track_hotel_usage error:', e.message);
           })
