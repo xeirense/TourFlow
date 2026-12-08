@@ -93,6 +93,15 @@ export async function loadAgencies(): Promise<AgencyRow[]> {
   const authBy = new Map((users.data?.users ?? []).map(u => [u.id, u]));
   const active = (members.data ?? []).filter(m => m.status === 'active' && m.member_user_id);
   const memberIds = new Set(active.map(m => m.member_user_id as string));
+  // An invited manager gets an account (and so a profile) before accepting the
+  // invite; they belong to the inviting agency, not a new one of their own.
+  const pendingEmails = new Set((members.data ?? [])
+    .filter(m => m.status !== 'active' && m.invited_email)
+    .map(m => (m.invited_email as string).trim().toLowerCase()));
+  const isPendingInvitee = (id: string) => {
+    const email = authBy.get(id)?.email?.toLowerCase();
+    return !!email && pendingEmails.has(email);
+  };
 
   const offerStats = new Map<string, { total: number; d30: number; viewed: number; selected: number; last: string | null }>();
   for (const o of offers.data ?? []) {
@@ -131,7 +140,7 @@ export async function loadAgencies(): Promise<AgencyRow[]> {
   }
 
   return (profiles.data as ProfileRow[])
-    .filter(p => !memberIds.has(p.id) && !p.is_admin)
+    .filter(p => !memberIds.has(p.id) && !p.is_admin && !isPendingInvitee(p.id))
     .map(p => {
       const team = [
         activity(p.id, 'owner', 'Rəhbər', authBy.get(p.id)?.email ?? null),
