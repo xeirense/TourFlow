@@ -21,7 +21,7 @@ export const VISA_DISCLAIMER =
   'müvafiq ölkənin səfirliyində və ya rəsmi saytında mütləq yoxlayın.';
 
 const COMMON = [
-  'Etibarlı xarici pasport (qayıdış tarixindən sonra ən azı 6 ay etibarlı)',
+  'Etibarlı xarici passport (qayıdış tarixindən sonra ən azı 6 ay etibarlı)',
   'Gediş-dönüş aviabilet bronu',
   'Otel bronu (voucher)',
   'Tibbi sığorta polisi',
@@ -36,17 +36,17 @@ export const VISA_CHECKLISTS: VisaChecklist[] = [
   {
     key: 'uae', country: 'BƏƏ (Dubay)',
     summary: 'Turist vizası adətən səfərdən əvvəl agentlik və ya aviaşirkət vasitəsilə rəsmiləşdirilir.',
-    items: [...COMMON, 'Pasportun rəngli skan surəti', 'Ağ fonda rəngli fotoşəkil', 'Viza müraciət forması (agentlik doldurur)'],
+    items: [...COMMON, 'Passportun rəngli skan surəti', 'Ağ fonda rəngli fotoşəkil', 'Viza müraciət forması (agentlik doldurur)'],
   },
   {
     key: 'egypt', country: 'Misir',
     summary: 'Turist vizası çox vaxt elektron və ya gəlişdə rəsmiləşdirilir. Cari qaydanı yoxlayın.',
-    items: [...COMMON, 'Viza rüsumu üçün nağd vəsait (USD)', 'Pasportda ən azı 2 boş səhifə'],
+    items: [...COMMON, 'Viza rüsumu üçün nağd vəsait (USD)', 'Passportda ən azı 2 boş səhifə'],
   },
   {
     key: 'georgia', country: 'Gürcüstan',
     summary: 'Azərbaycan vətəndaşları üçün qısamüddətli səfərlər adətən vizasızdır.',
-    items: ['Etibarlı pasport və ya şəxsiyyət vəsiqəsi (qaydaya uyğun)', 'Otel bronu (voucher)', 'Tibbi sığorta polisi', 'Avtomobillə səfərdə — sürücülük vəsiqəsi və texniki pasport'],
+    items: ['Etibarlı passport və ya şəxsiyyət vəsiqəsi (qaydaya uyğun)', 'Otel bronu (voucher)', 'Tibbi sığorta polisi', 'Avtomobillə səfərdə — sürücülük vəsiqəsi və texniki passport'],
   },
   {
     key: 'schengen', country: 'Şengen ölkələri',

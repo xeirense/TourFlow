@@ -299,7 +299,7 @@ export default async function LandingPage() {
               <ol className="mt-8 space-y-5">
                 {[
                   { n: '1', t: 'Təklifin yanında “Sənədlər”i açın', d: 'Müqavilə, qəbz, voucher və ya viza siyahısını seçin.' },
-                  { n: '2', t: 'Yalnız çatışmayanı yazın',          d: 'Pasport nömrəsi və avans — qalanı təklifdən dolur.' },
+                  { n: '2', t: 'Yalnız çatışmayanı yazın',          d: 'Passport nömrəsi və avans — qalanı təklifdən dolur.' },
                   { n: '3', t: 'PDF hazırdır — WhatsApp-a göndərin', d: 'Loqonuz, rekvizitləriniz və möhürünüzlə. Link 7 gün etibarlıdır.' },
                 ].map(st => (
                   <li key={st.n} className="flex gap-4">

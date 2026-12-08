@@ -164,7 +164,7 @@ function Contract({ inp }: { inp: RenderInput }) {
       ))}
       <View style={[s.section, s.box]} wrap={false}>
         <Row label="Sifarişçi" value={values.client_name} />
-        <Row label="Pasport" value={[f.passport_no, f.passport_expiry && `etibarlıdır: ${f.passport_expiry}`].filter(Boolean).join(' · ')} />
+        <Row label="Passport" value={[f.passport_no, f.passport_expiry && `etibarlıdır: ${f.passport_expiry}`].filter(Boolean).join(' · ')} />
         <Row label="Doğum tarixi" value={f.birth_date} />
         <Row label="Telefon" value={offer.client_phone} />
         <Row label="Bank rekvizitləri" value={legal.bank_details} />

@@ -40,7 +40,7 @@ export type DocFields = Record<string, string>;
 
 export const DEFAULT_CONTRACT_TEMPLATE = `TURİST XİDMƏTLƏRİNİN GÖSTƏRİLMƏSİ HAQQINDA MÜQAVİLƏ
 
-Bu müqavilə {{date}} tarixində bir tərəfdən {{agency_legal_name}} (VÖEN: {{agency_voen}}), direktor {{director_name}} şəxsində (bundan sonra "Agentlik"), digər tərəfdən {{client_name}} (pasport: {{passport_no}}) (bundan sonra "Sifarişçi") arasında bağlanmışdır.
+Bu müqavilə {{date}} tarixində bir tərəfdən {{agency_legal_name}} (VÖEN: {{agency_voen}}), direktor {{director_name}} şəxsində (bundan sonra "Agentlik"), digər tərəfdən {{client_name}} (passport: {{passport_no}}) (bundan sonra "Sifarişçi") arasında bağlanmışdır.
 
 1. MÜQAVİLƏNİN PREDMETİ
 1.1. Agentlik Sifarişçi üçün aşağıdakı turist xidmətlərini təşkil edir: {{destination}}, {{dates}} ({{nights}} gecə), otel: {{hotel}}, qidalanma: {{meal}}, səyahətçilər: {{travelers}}.
@@ -52,7 +52,7 @@ Bu müqavilə {{date}} tarixində bir tərəfdən {{agency_legal_name}} (VÖEN: 
 
 3. TƏRƏFLƏRİN ÖHDƏLİKLƏRİ
 3.1. Agentlik bronları vaxtında təsdiqləməyi və Sifarişçiyə səyahət sənədlərini (voucher, bilet) təqdim etməyi öhdəsinə götürür.
-3.2. Sifarişçi səyahət üçün tələb olunan sənədləri (pasport, viza, sığorta) vaxtında təqdim etməyə və giriş qaydalarına əməl etməyə cavabdehdir.
+3.2. Sifarişçi səyahət üçün tələb olunan sənədləri (passport, viza, sığorta) vaxtında təqdim etməyə və giriş qaydalarına əməl etməyə cavabdehdir.
 
 4. LƏĞVETMƏ ŞƏRTLƏRİ
 4.1. Səfərə 30 gündən çox qalmış ləğv edildikdə faktiki çəkilmiş xərclər (aviabilet, otel cərimələri) çıxılmaqla vəsait qaytarılır.

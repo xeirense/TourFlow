@@ -229,8 +229,8 @@ export default function DocumentsPage() {
             <div className="grid sm:grid-cols-2 gap-3">
               {open === 'contract' && (<>
                 {field('client_full_name', 'Müştərinin tam adı')}
-                {field('passport_no', 'Pasport nömrəsi', 'C01234567')}
-                {field('passport_expiry', 'Pasport etibarlıdır', '12.08.2030')}
+                {field('passport_no', 'Passport nömrəsi', 'C01234567')}
+                {field('passport_expiry', 'Passport etibarlıdır', '12.08.2030')}
                 {field('birth_date', 'Doğum tarixi', '01.01.1990')}
                 {hotelSelect()}
                 {field('travelers', 'Səyahətçilər', '2 böyük, 1 uşaq')}

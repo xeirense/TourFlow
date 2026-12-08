@@ -191,7 +191,7 @@ BEGIN
   INSERT INTO public.reminders (client_id, manager_id, due_at, kind, text, done_at) VALUES
     (v_client[3], v_owner, now() - interval '1 day',  'manual', 'Günel xanıma ucuz Dubay variantını göndər', NULL),
     (v_client[2], v_owner, date_trunc('day', now()) + interval '15 hours', 'manual', 'Tural bəyə zəng: Maldiv otelini təsdiqləsin', NULL),
-    (v_client[5], v_owner, now() + interval '1 day',  'manual', 'Səbinə xanımın pasport məlumatlarını al', NULL),
+    (v_client[5], v_owner, now() + interval '1 day',  'manual', 'Səbinə xanımın passport məlumatlarını al', NULL),
     (v_client[1], v_owner, now() - interval '3 days', 'manual', 'Leyla xanıma Antalya variantlarını göndər', now() - interval '3 days');
 
   -- Growth/Pro: tour templates

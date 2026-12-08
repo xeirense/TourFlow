@@ -37,7 +37,7 @@ const OFFERS: SampleOffer[] = [
     about: 'Okean kənarında villa, sakit çimərlik və hər şey daxil qidalanma. Bal ayı və ailə istirahəti üçün uyğundur.',
     included: ['Bakı – Male – Bakı uçuşu', '7 gecə otel, hər şey daxil', 'Hava limanı – otel transferi (sürətli qayıq)', 'Tibbi sığorta'],
     excluded: ['Su təyyarəsi ilə transfer (istəyə görə)', 'Ekskursiyalar və SPA'],
-    notes: ['Qiymət iki nəfərlik otaqda bir nəfər üçündür', 'Pasportun etibarlılıq müddəti ən azı 6 ay olmalıdır'],
+    notes: ['Qiymət iki nəfərlik otaqda bir nəfər üçündür', 'Passportun etibarlılıq müddəti ən azı 6 ay olmalıdır'],
   },
   {
     id: 'dubay', cat: 'Dubay', title: 'Dubay · şəhər və çimərlik', nights: 5, period: 'Oktyabr – aprel',
