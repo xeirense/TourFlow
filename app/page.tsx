@@ -550,7 +550,7 @@ export default async function LandingPage() {
                   )}
                   <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-slate-500 text-center">
                     <Icon name="check" className="w-3.5 h-3.5 flex-shrink-0 text-brand-600" strokeWidth={2.25} />
-                    {isEnterprise ? 'Pulsuz konsultasiya · 14 gün ödənişsiz sınaq' : '14 gün ödənişsiz'}
+                    {isEnterprise ? '14 gün ödənişsiz · konsultasiya' : '14 gün ödənişsiz'}
                   </p>
 
                   <ul className="mt-6 pt-6 border-t border-slate-100 space-y-2.5 flex-1">
