@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
-import { SEED_TEMPLATES, INCLUDE_LABELS } from '@/lib/seed-templates';
+import { INCLUDE_LABELS } from '@/lib/seed-templates';
 
 interface Tpl { id: string; name: string; destination: string; nights: number; includes: string[] }
 
 /**
- * Tour templates: the built-in ones and the user's own (saved from the offer
- * form with "Şablon kimi saxla"). Each opens the offer form pre-filled.
+ * The user's own tour templates (saved from the offer form with "Şablon kimi
+ * yadda saxla"). Each opens the offer form pre-filled.
  */
 export default function TemplatesPage() {
   const [own,      setOwn]      = useState<Tpl[]>([]);
@@ -72,8 +72,7 @@ export default function TemplatesPage() {
           </p>
         </div>
       ) : (
-        <>
-          <section className="card">
+        <section className="card">
             <div className="card-head">
               <h2 className="card-title">Mənim şablonlarım</h2>
               <span className="text-xs text-slate-500 tabular-nums">{own.length}</span>
@@ -85,16 +84,7 @@ export default function TemplatesPage() {
             ) : (
               <ul className="divide-y divide-slate-100">{own.map(t => row(t, true))}</ul>
             )}
-          </section>
-
-          <section className="card">
-            <div className="card-head">
-              <h2 className="card-title">Hazır şablonlar</h2>
-              <span className="text-xs text-slate-500 tabular-nums">{SEED_TEMPLATES.length}</span>
-            </div>
-            <ul className="divide-y divide-slate-100">{SEED_TEMPLATES.map(t => row(t, false))}</ul>
-          </section>
-        </>
+        </section>
       )}
     </main>
   );

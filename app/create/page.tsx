@@ -13,7 +13,6 @@ import Icon, { INCLUDE_ICON, type IconName } from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 import { WaIcon } from '@/app/dashboard/WhatsAppMsgButton';
 import { SUPPORT_WA } from '@/lib/contact';
-import { SEED_TEMPLATES } from '@/lib/seed-templates';
 
 
 // ─── Preset hotel images ──────────────────────────────────────────────────────
@@ -140,7 +139,7 @@ function CreatePageContent() {
   const templateApplied = useRef(false);
   useEffect(() => {
     if (!templateParam || templateApplied.current) return;
-    const t = SEED_TEMPLATES.find(x => x.id === templateParam) ?? templates.find(x => x.id === templateParam);
+    const t = templates.find(x => x.id === templateParam);
     if (!t) return;
     templateApplied.current = true;
     applyTemplate(t);
@@ -630,18 +629,10 @@ function CreatePageContent() {
               <p className="section-title">Şablondan başla</p>
               <span className="text-xs text-slate-400">— istiqamət, gecə sayı və xidmətlər dolur</span>
             </div>
+            {templates.length === 0 ? (
+              <p className="text-xs text-slate-500">Hələ şablon yoxdur. Formu doldurun və tez-tez satdığınız turu şablon kimi yadda saxlayın.</p>
+            ) : (
             <div className="flex flex-wrap gap-2">
-              {SEED_TEMPLATES.map(t => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => applyTemplate(t)}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-slate-300 hover:text-ink transition-colors"
-                >
-                  <Icon name="globe" className="w-3.5 h-3.5 text-slate-400" />
-                  {t.name}
-                </button>
-              ))}
               {templates.map(t => (
                 <span key={t.id} className="inline-flex items-center h-8 rounded-full border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
                   <button type="button" onClick={() => applyTemplate(t)} className="pl-3 pr-1.5 h-full hover:text-ink">
@@ -659,6 +650,7 @@ function CreatePageContent() {
                 </span>
               ))}
             </div>
+            )}
             <div className="mt-2.5 pt-2.5 border-t border-slate-100">
               {saveTemplateUi}
             </div>
