@@ -18,12 +18,12 @@ test('SQL seat limits match PLANS', () => {
 
 test('plan limits per the pricing page', () => {
   assert.equal(PLANS.starter.limits.memberLimit, 2);
-  assert.equal(PLANS.starter.limits.monthlyOfferLimit, 50);
+  assert.equal(PLANS.starter.limits.monthlyOfferLimit, null);
   assert.equal(PLANS.growth.limits.memberLimit, 5);
   assert.equal(PLANS.growth.limits.monthlyOfferLimit, null);
   assert.equal(PLANS.pro.limits.memberLimit, 12);
   assert.equal(PLANS.pro.features.adminPanel, true);
-  assert.equal(PLANS.starter.features.documents, false);
+  assert.equal(PLANS.starter.features.documents, true);
   assert.equal(PLANS.growth.features.documents, true);
 });
 

@@ -406,7 +406,7 @@ export default async function LandingPage() {
             <p className="mt-5 text-xs text-slate-500">“WhatsApp ilə göndər” müştəriyə 7 gün etibarlı PDF linki göndərir.</p>
           </div>
           <p className="mt-4 text-center text-xs text-slate-400">
-            Müqavilə mətnini agentlik özü redaktə edir. Hansı sənədin hansı planda olduğu Qiymətlər bölməsində göstərilib.
+            Dörd sənəd bütün planlarda var. Müqavilə mətnini agentlik özü redaktə edir.
           </p>
         </div>
       </section>
@@ -548,6 +548,10 @@ export default async function LandingPage() {
                       Pulsuz sınağa başla
                     </Link>
                   )}
+                  <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-slate-500 text-center">
+                    <Icon name="check" className="w-3.5 h-3.5 flex-shrink-0 text-brand-600" strokeWidth={2.25} />
+                    {isEnterprise ? 'Pulsuz konsultasiya · 14 gün ödənişsiz sınaq' : '14 gün ödənişsiz'}
+                  </p>
 
                   <ul className="mt-6 pt-6 border-t border-slate-100 space-y-2.5 flex-1">
                     {plan.highlights.map(h => (

@@ -20,7 +20,7 @@ export interface PlanFeatures {
   customDomain:      boolean;  // özəl domen dəstəyi
   clientReminders:   boolean;  // avtomatik xatırlatmalar (cron)
   clientExport:      boolean;  // müştəri CSV ixracı
-  documents:         boolean;  // bütün sənədlər (müqavilə, qəbz, viza); Starter: yalnız voucher
+  documents:         boolean;  // bütün sənədlər (müqavilə, qəbz, voucher, viza)
 }
 
 export interface PlanInfo {
@@ -43,7 +43,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
     tagline:  'Kiçik agentliklər və fərdi tur menecerlər üçün',
     ctaLabel: '14 günlük pulsuz sınağa başla',
     limits: {
-      monthlyOfferLimit: 50,
+      monthlyOfferLimit: null,
       memberLimit:       2,
     },
     features: {
@@ -55,17 +55,17 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       customDomain:      false,
       clientReminders:   false,
       clientExport:      false,
-      documents:         false,
+      documents:         true,
     },
     highlights: [
       'Komanda: rəhbər + 1 menecer',
-      'Ayda 50-yə qədər təklif linki',
+      'Limitsiz təklif linki',
       'Otel kataloqu və müştəri bazası',
       'Müştərini menecerə təyin etmə',
       'Baxış və otel seçimi izləmə',
       'Agentlik loqosu və brendinqi',
       'Hazır WhatsApp mesajı',
-      'Otel voucher-i (PDF)',
+      'Müqavilə, ödəniş qəbzi, voucher və viza sənədləri siyahısı (PDF)',
     ],
     highlighted: false,
   },
@@ -131,6 +131,7 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
       'Rəhbər paneli: menecerlər üzrə satış müqayisəsi',
       'Rəhbər paneli PIN kodla qorunur — menecerlər girə bilmir',
       'Diqqət tələb edən satışlar və həftəlik trend',
+      '12+ menecerli tək ofislər üçün də uyğundur',
     ],
     highlighted: false,
   },
