@@ -102,8 +102,8 @@ export default async function LandingPage() {
               <span className="w-1.5 h-1.5 rounded-full bg-brand-600" />
               Azərbaycan tur agentlikləri üçün
             </p>
-            <h1 className="mt-6 text-4xl sm:text-5xl lg:text-[54px] font-semibold tracking-tight leading-[1.08]">
-              WhatsApp-da itən sorğulara<br className="hidden sm:block" />{' '}
+            <h1 className="mt-6 text-4xl sm:text-5xl lg:text-[48px] font-semibold tracking-tight leading-[1.08]">
+              WhatsApp-da itən sorğulara{' '}
               <span className="text-brand-700">və gecikən satışlara son.</span>
             </h1>
             <p className="mt-6 text-lg text-slate-600 leading-relaxed max-w-xl">
