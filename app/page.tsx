@@ -50,15 +50,6 @@ const ROLES: { icon: IconName; who: string; points: string[] }[] = [
   { icon: 'heart',     who: 'Müştəri üçün', points: ['Proqram yükləmədən, telefonda açılır', 'Otelləri rahat müqayisə edir', 'Bəyəndiyini işarələyir, qeyd yazır', 'Bir kliklə cavab verir'] },
 ];
 
-const FAQ: { q: string; a: string }[] = [
-  { q: 'Pulsuz sınağa necə başlayım?',          a: `“Pulsuz sınağa başla” düyməsinə basın və qeydiyyatdan keçin — hesabınızı bir neçə dəqiqəyə özünüz yaradırsınız. 14 gün seçdiyiniz planın bütün imkanları pulsuzdur. Sualınız olsa, WhatsApp-la yazın (${formatWa()}).` },
-  { q: 'Ödənişi necə edirik?',                    a: `Sınaqdan sonra davam etmək istəsəniz, WhatsApp (${formatWa()}) və ya email (${CONTACT_EMAIL}) ilə əlaqə saxlayın — ödəniş qaydasını sizinlə birlikdə razılaşdırırıq. Ödəniş hər ay eyni gündə edilir. Sınaq bitəndə avtomatik ödəniş olmur: ödəniş təsdiqlənənə qədər hesaba giriş bağlı qalır, məlumatlarınız isə silinmir.` },
-  { q: 'Müştəriləri menecerlər arasında necə bölürük?', a: 'Müraciət gələndə rəhbər “Müştəri təyin et” ilə onu istədiyi menecerə verir. Müştəri həmin an menecerin “Bu gün” siyahısında görünür, menecerə e-poçtla da xəbər gedir. Lazım olsa, müştərini və ya bir menecerin bütün müştərilərini başqasına keçirmək bir dəqiqəlik işdir — əvvəlki təkliflər də yeni menecerə görünür.' },
-  { q: 'Menecerlər bir-birinin müştərilərini görür?', a: 'Xeyr. Menecer yalnız ona təyin olunan müştəriləri və öz təkliflərini görür. Analitika, komanda, plan və agentlik ayarları yalnız rəhbərdədir. Müştərini başqa menecerə də yalnız rəhbər verə bilər.' },
-  { q: 'Məlumatlarımız təhlükəsizdir?',           a: 'Hər agentliyin datası ayrıdır və başqa agentlik onu görə bilməz. Şifrələr şifrələnmiş saxlanılır, rəhbər paneli ayrıca PIN ilə qorunur.' },
-  { q: 'Mövcud müştəri bazamızı köçürmək olar?',  a: 'Bəli. Müştəriləri bir-bir və ya təklif göndərdikcə avtomatik əlavə edirsiniz. Böyük baza üçün bizimlə əlaqə saxlayın — köçürməyə kömək edirik.' },
-];
-
 export default async function LandingPage() {
   const { user } = await getAuth();
   if (user) redirect('/dashboard');
@@ -564,25 +555,6 @@ export default async function LandingPage() {
                 </div>
               );
             })}
-          </div>
-        </div>
-      </section>
-
-      {/* ── FAQ ─────────────────────────────────────────────────────────── */}
-      <section className="px-5 pb-20 sm:pb-24">
-        <div className="max-w-3xl mx-auto">
-          <p className="section-title text-center">Suallar</p>
-          <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight text-center">Tez-tez soruşulanlar</h2>
-          <div className="mt-10 divide-y divide-slate-200 border-y border-slate-200">
-            {FAQ.map(f => (
-              <details key={f.q} className="group py-4">
-                <summary className="flex items-center justify-between gap-4 cursor-pointer list-none font-medium">
-                  {f.q}
-                  <Icon name="down" className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180 flex-shrink-0" />
-                </summary>
-                <p className="mt-2 text-sm text-slate-600 leading-relaxed">{f.a}</p>
-              </details>
-            ))}
           </div>
         </div>
       </section>
