@@ -25,7 +25,7 @@ const COMPARE: { before: string; after: string }[] = [
   { before: 'Müştəri baxdımı — təxmin edirsiniz',                after: 'Baxan kimi bildiriş: “Leyla xanım təklifə baxdı”' },
   { before: '“Bahadır” deyib susur',                              after: 'Bir kliklə cavab verir, siz dərhal ucuz variant göndərirsiniz' },
   { before: 'Müraciət şifahi ötürülür, unudulur',                 after: 'Rəhbər təyin edir, müştəri menecerin “Bu gün” siyahısına düşür' },
-  { before: 'Tarixçə menecerin telefonunda qalır',                after: 'Təkliflər, qeydlər və tarixçə agentliyin bazasında' },
+  { before: 'Tarixçə menecerin telefonunda qalır',                after: 'Təkliflər, qeydlər və tarixçə agentliyin bazasında qalır' },
   { before: 'Menecer dəyişir — müştəri sıfırdan başlayır',        after: 'Müştəri əvvəlki təklifləri ilə birlikdə yeni menecerə keçir' },
   { before: 'Kimə nə vaxt zəng etmək yaddan çıxır',               after: 'Sistem xatırladır: cavab yoxdursa, təklifin müddəti bitirsə' },
   { before: 'Müqavilə və voucher Word-də əl ilə yazılır',         after: 'Müqavilə, qəbz, voucher, viza siyahısı — bir kliklə PDF' },
