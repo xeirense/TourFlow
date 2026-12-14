@@ -42,8 +42,9 @@ panelinə yazın. Sonra Supabase SMTP-də: Host `smtp.resend.com`, Port `465`, U
 Password = Resend API açarı.
 
 > Qeyd: saytın öz bildiriş məktubları (məs. “müştəri təklifə baxdı”) da Resend ilə gedir
-> (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`). Domen təsdiqlənməyənə qədər Resend yalnız Resend hesabının
-> sahibinə məktub göndərir.
+> (`RESEND_API_KEY`). `thetourflow.com` Resend-də təsdiqlənib (Ireland, DNS Cloudflare-də) və
+> məktublar `noreply@thetourflow.com` ünvanından gedir. `RESEND_FROM_EMAIL` yalnız bu domendə olan
+> ünvan olduqda nəzərə alınır.
 
 ## E-poçt şablonu (mütləq)
 

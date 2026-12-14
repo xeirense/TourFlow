@@ -1,9 +1,22 @@
 // ─── Email notification via Resend REST API ───────────────────────────────────
 // No package needed — uses native fetch.
-// Set RESEND_API_KEY in .env.local / Netlify env vars.
-// Set RESEND_FROM_EMAIL to your verified domain sender (default: Resend test sender).
+// Set RESEND_API_KEY in .env.local / Vercel env vars.
+// Mail goes out from thetourflow.com, the domain verified in Resend (DNS on
+// Cloudflare). RESEND_FROM_EMAIL is only honoured when it is on that domain:
+// any other sender (Gmail, onboarding@resend.dev) would be refused or only
+// reach the Resend account owner.
 
-const FROM = process.env.RESEND_FROM_EMAIL ?? 'TourFlow <onboarding@resend.dev>';
+const SENDING_DOMAIN = 'thetourflow.com';
+const DEFAULT_FROM = `TourFlow <noreply@${SENDING_DOMAIN}>`;
+
+export function pickSender(configured: string | undefined): string {
+  const value = configured?.trim();
+  if (!value) return DEFAULT_FROM;
+  const address = (value.match(/<([^>]+)>/)?.[1] ?? value).trim().toLowerCase();
+  return address.endsWith(`@${SENDING_DOMAIN}`) ? value : DEFAULT_FROM;
+}
+
+const FROM = pickSender(process.env.RESEND_FROM_EMAIL);
 
 function wrapHtml(body: string): string {
   return `<!DOCTYPE html>
@@ -31,9 +44,7 @@ export type SendResult = { ok: true; id?: string } | { ok: false; error: string 
  * Sends one e-mail through Resend. Never throws, but never pretends either:
  * the result says whether Resend accepted it, and every failure is logged
  * (missing key, unverified sender domain, invalid address, rate limit…).
- * Note: with the default test sender (onboarding@resend.dev) Resend only
- * delivers to the Resend account's own address — set RESEND_FROM_EMAIL to a
- * sender on a verified domain for real customers.
+ * The sender is always on the verified thetourflow.com domain (see pickSender).
  */
 export async function sendNotification({
   to,
