@@ -43,7 +43,7 @@ export default async function BillingPage() {
   const payWa = waLink(`Salam! "${name}" agentliyi üçün TourFlow ${plan.name} planının ödənişini etmək istəyirəm.`);
 
   return (
-    <main className="min-h-screen bg-slate-50 flex items-center justify-center px-5 py-12">
+    <main className="min-h-screen bg-canvas flex items-center justify-center px-5 py-12">
       <div className="w-full max-w-md card p-6 sm:p-8">
         <span className="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
           <Icon name="lock" className="w-5 h-5" />

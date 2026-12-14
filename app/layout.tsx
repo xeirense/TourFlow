@@ -1,10 +1,18 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 
+// latin-ext carries the Azerbaijani letters (ə, ğ, ı, ş …)
 const inter = Inter({
-  subsets: ['latin'],
+  subsets: ['latin', 'latin-ext'],
   variable: '--font-inter',
+  display: 'swap',
+});
+
+// Offer codes, timestamps and PIN digits
+const mono = JetBrains_Mono({
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-mono',
   display: 'swap',
 });
 
@@ -21,7 +29,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="az" className={inter.variable}>
+    <html lang="az" className={`${inter.variable} ${mono.variable}`}>
       <body>{children}</body>
     </html>
   );

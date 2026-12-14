@@ -7,7 +7,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-slate-50 text-ink antialiased;
+    @apply bg-canvas text-ink antialiased;
     font-feature-settings: 'cv11', 'ss01';
   }
   input[type='date']::-webkit-inner-spin-button,
@@ -22,12 +22,16 @@
 /* ── Shared UI primitives ──────────────────────────────────────────────────── */
 @layer components {
   .card {
-    @apply bg-white border border-slate-200 rounded-xl shadow-card;
+    @apply bg-white border border-slate-200/70 rounded-xl shadow-card;
+  }
+  /* Larger surfaces (sections, panels): 16px corners */
+  .card-lg {
+    @apply bg-white border border-slate-200/70 rounded-card shadow-card;
   }
 
   .btn {
     @apply inline-flex items-center justify-center gap-1.5 rounded-lg text-sm font-medium
-           transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed
+           transition-colors duration-state ease-out whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed
            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1;
   }
   .btn-sm  { @apply h-8 px-3 text-xs; }
@@ -59,6 +63,17 @@
   .pill-strong  { @apply border-ink bg-ink text-white; }
   .pill-danger  { @apply border-red-200 bg-red-50 text-red-600; }
 
+  /* Status badges: one meaning per colour (see docs/design-system.md) */
+  .status {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap;
+  }
+  .status::before { content: ''; @apply w-1.5 h-1.5 rounded-full bg-current opacity-80; }
+  .status-sent     { @apply bg-slate-100 text-slate-600; }        /* göndərilib / açılmayıb */
+  .status-viewed   { @apply bg-info-soft text-info-ink; }         /* baxılıb */
+  .status-selected { @apply bg-brand-100 text-brand-950; }        /* otel seçilib / cavab verib */
+  .status-sold     { @apply bg-success-soft text-success-ink; }   /* satılıb / aktiv */
+  .status-waiting  { @apply bg-warning-soft text-warning-ink; }   /* əlaqə gözləyir / dəvət edilib */
+
   /* One filter row per list: compact status chips */
   .chip {
     @apply inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-xs font-medium whitespace-nowrap
@@ -84,5 +99,9 @@
 
   /* star rating color */
   .star-active { color: #334155; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+  }
   .star-empty  { color: #CBD5E1; }
 }

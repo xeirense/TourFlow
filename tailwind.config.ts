@@ -1,10 +1,11 @@
 import type { Config } from 'tailwindcss';
 
-// TourFlow palette — black, white, silver + one calm, trustworthy blue.
-//  ink    → near-black for text, primary dark surfaces
-//  slate  → silver/grey neutrals (Tailwind default, kept)
-//  brand  → the single accent colour (buttons, links, active states)
-//  red    → only for destructive actions and errors
+// TourFlow design system (see docs/design-system.md)
+//  ink     → #0B0F17 navy-black: sidebar, dark headers, primary buttons
+//  canvas  → #EEF1F5 cool grey-blue page background; cards are white on it
+//  brand   → #0051D5 cobalt accent: active states, links, key calls to action
+//  success / warning / info → offer & team statuses only, never decoration
+//  red     → only for destructive actions and errors
 const config: Config = {
   content: [
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
@@ -16,28 +17,41 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ['var(--font-inter)', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
       colors: {
         ink: {
           DEFAULT: '#0B0F17',
-          soft:    '#151B26',
+          soft:    '#181C24',
+          line:    '#232836',
         },
+        canvas: '#EEF1F5',
         brand: {
-          50:  '#F2F5FE',
-          100: '#E3EAFC',
-          200: '#C8D5F9',
-          300: '#A1B7F3',
-          400: '#6F8EEA',
-          500: '#4A6DE0',
-          600: '#2F54D1',
-          700: '#2643AE',
-          800: '#23398C',
-          900: '#1F326F',
-          950: '#141F45',
+          50:  '#EEF2FF',
+          100: '#DBE1FF',
+          200: '#B4C5FF',
+          300: '#86A2F7',
+          400: '#4F78EA',
+          500: '#1F5FE0',
+          600: '#0051D5',
+          700: '#0043B0',
+          800: '#00368D',
+          900: '#002A78',
+          950: '#00174B',
         },
+        success: { DEFAULT: '#0F766E', soft: '#CCFBF1', ink: '#115E59' },
+        warning: { DEFAULT: '#B45309', soft: '#FEF3C7', ink: '#92400E' },
+        info:    { DEFAULT: '#0369A1', soft: '#E0F2FE', ink: '#075985' },
+      },
+      borderRadius: {
+        card: '16px',
       },
       boxShadow: {
-        card: '0 1px 2px rgba(11, 15, 23, 0.04), 0 1px 3px rgba(11, 15, 23, 0.06)',
+        card: '0 2px 8px rgba(11, 15, 23, 0.04)',
+        lift: '0 8px 24px rgba(11, 15, 23, 0.08)',
+      },
+      transitionDuration: {
+        state: '120ms',
       },
     },
   },

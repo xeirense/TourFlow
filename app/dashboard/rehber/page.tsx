@@ -197,11 +197,11 @@ export default async function OwnerPanelPage({
   });
   const maxWeek = Math.max(1, ...weeks.map(w => w.sent));
 
-  const kpis = [
-    { label: 'Göndərilən təklif', cur: sCur.sent,      prev: sPrev.sent },
-    { label: 'Baxılıb',           cur: sCur.viewed,    prev: sPrev.viewed },
-    { label: 'Cavab verib',       cur: sCur.responded, prev: sPrev.responded },
-    { label: 'Otel seçib',        cur: sCur.selected,  prev: sPrev.selected },
+  const kpis: { label: string; cur: number; prev: number; icon: IconName; tint: string }[] = [
+    { label: 'Göndərilən təkliflər', cur: sCur.sent,      prev: sPrev.sent,      icon: 'send',        tint: 'text-slate-500' },
+    { label: 'Baxılan təkliflər',    cur: sCur.viewed,    prev: sPrev.viewed,    icon: 'eye',         tint: 'text-info' },
+    { label: 'Cavab verib',          cur: sCur.responded, prev: sPrev.responded, icon: 'message',     tint: 'text-brand-600' },
+    { label: 'Otel seçilib',         cur: sCur.selected,  prev: sPrev.selected,  icon: 'bed',         tint: 'text-success' },
   ];
 
   return (
@@ -239,22 +239,25 @@ export default async function OwnerPanelPage({
         {kpis.map(k => {
           const d = delta(k.cur, k.prev);
           return (
-            <div key={k.label} className="card px-4 py-4">
-              <p className="section-title">{k.label}</p>
-              <div className="flex items-baseline justify-between gap-2 mt-2">
-                <p className="text-2xl font-semibold tracking-tight text-ink">{k.cur}</p>
-                <span className={`text-xs font-medium ${d.up === null ? 'text-slate-400' : d.up ? 'text-brand-700' : 'text-red-600'}`}>
+            <div key={k.label} className="card-lg px-5 py-5">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs font-medium text-slate-600">{k.label}</p>
+                <Icon name={k.icon} className={`w-5 h-5 flex-shrink-0 ${k.tint}`} />
+              </div>
+              <div className="flex items-baseline justify-between gap-2 mt-3">
+                <p className="text-[32px] leading-10 font-semibold tracking-tight text-ink tnum">{k.cur}</p>
+                <span className={`text-xs font-medium tnum ${d.up === null ? 'text-slate-400' : d.up ? 'text-success' : 'text-red-600'}`}>
                   {d.text}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">əvvəlki dövr: {k.prev}</p>
+              <p className="text-xs text-slate-500 mt-0.5 tnum">əvvəlki dövr: {k.prev}</p>
             </div>
           );
         })}
       </div>
 
       {/* ── Managers table ──────────────────────────────────────────────── */}
-      <section className="card overflow-hidden">
+      <section className="card-lg overflow-hidden">
         <div className="card-head">
           <div className="min-w-0">
             <h2 className="card-title">Menecerlərin müqayisəsi</h2>
@@ -264,7 +267,7 @@ export default async function OwnerPanelPage({
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[520px]">
             <thead>
-              <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500 border-b border-slate-100">
+              <tr className="text-left text-xs text-slate-500 bg-slate-50/70 border-b border-slate-100">
                 <th className="font-medium px-4 sm:px-5 py-2.5">Menecer</th>
                 <th className="font-medium px-3 py-2.5 text-right">Təklif</th>
                 <th className="font-medium px-3 py-2.5 text-right">Baxılıb</th>
@@ -303,7 +306,7 @@ export default async function OwnerPanelPage({
 
       <div className="grid lg:grid-cols-2 gap-6 items-start">
         {/* ── Attention: a short summary, the full list lives in Analitika ── */}
-        <section className="card">
+        <section className="card-lg overflow-hidden">
           <div className="card-head">
             <div className="min-w-0">
               <h2 className="card-title">Diqqət tələb edən satışlar</h2>
@@ -336,12 +339,12 @@ export default async function OwnerPanelPage({
         </section>
 
         {/* ── Trend ──────────────────────────────────────────────────────── */}
-        <section className="card p-5">
+        <section className="card-lg p-5">
           <div className="flex items-center justify-between">
             <h2 className="card-title">Son 8 həftə</h2>
             <div className="flex items-center gap-3 text-[11px] text-slate-500">
               <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-slate-300" />Təklif</span>
-              <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-brand-600" />Otel seçimi</span>
+              <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-success" />Otel seçimi</span>
             </div>
           </div>
           <div className="mt-5 flex items-end gap-2 h-32">
@@ -349,7 +352,7 @@ export default async function OwnerPanelPage({
               <div key={w.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end" title={`${w.label}: ${w.sent} təklif, ${w.selected} seçim`}>
                 <div className="w-full flex items-end gap-0.5 h-full">
                   <div className="flex-1 bg-slate-200 rounded-t" style={{ height: `${(w.sent / maxWeek) * 100}%`, minHeight: w.sent ? 3 : 0 }} />
-                  <div className="flex-1 bg-brand-600 rounded-t" style={{ height: `${(w.selected / maxWeek) * 100}%`, minHeight: w.selected ? 3 : 0 }} />
+                  <div className="flex-1 bg-success rounded-t" style={{ height: `${(w.selected / maxWeek) * 100}%`, minHeight: w.selected ? 3 : 0 }} />
                 </div>
                 <span className="text-[10px] text-slate-400 tabular-nums">{w.label}</span>
               </div>

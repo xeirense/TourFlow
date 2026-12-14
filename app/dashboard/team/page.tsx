@@ -263,11 +263,13 @@ export default function TeamPage() {
                   <p className="text-sm text-ink truncate">{m.display_name || m.invited_email}</p>
                   <p className="text-xs text-slate-500 truncate">
                     {m.display_name ? `${m.invited_email} · ` : ''}
-                    {m.status === 'active'
-                      ? `${new Date(m.created_at).toLocaleDateString('az-AZ')} tarixindən`
-                      : <span className="text-brand-700">Dəvət gözləyir</span>}
+                    {m.status === 'active' ? `${new Date(m.created_at).toLocaleDateString('az-AZ')} tarixindən` : 'Dəvət göndərilib'}
                   </p>
                 </div>
+
+                <span className={`status hidden sm:inline-flex ${m.status === 'active' ? 'status-sold' : 'status-waiting'}`}>
+                  {m.status === 'active' ? 'Aktiv' : 'Dəvət edilib'}
+                </span>
 
                 <div className="flex items-center gap-2 flex-shrink-0">
                   {m.status === 'active' && m.member_user_id && (

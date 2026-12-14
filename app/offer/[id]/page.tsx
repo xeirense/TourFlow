@@ -68,7 +68,7 @@ export default async function OfferPage({
   // ── Expired state ──────────────────────────────────────────────────────────
   if (isExpired) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-canvas flex items-center justify-center px-4">
         <div className="max-w-sm w-full card p-8 text-center space-y-5">
           <div className="w-12 h-12 bg-slate-100 text-slate-500 rounded-full flex items-center justify-center mx-auto">
             <Icon name="clock" className="w-6 h-6" />
@@ -96,46 +96,43 @@ export default async function OfferPage({
 
   // ── Main customer view ─────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-canvas">
       <OfferViewTracker offerId={offer.id} />
 
-      {/* ── Header: white, sticky, agency branding ───────────────────────── */}
-      <header className="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-10">
+      {/* ── Header: dark, sticky, agency branding ────────────────────────── */}
+      <header className="bg-ink border-b border-ink-line sticky top-0 z-10">
         <div className="max-w-lg mx-auto px-5 py-4 flex items-center gap-3">
           {offer.agencyLogo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={offer.agencyLogo}
               alt={agencyLabel}
-              className="w-9 h-9 rounded-lg object-contain border border-slate-200 bg-white flex-shrink-0"
+              className="w-9 h-9 rounded-lg object-contain bg-white flex-shrink-0"
             />
           ) : (
-            <div className="w-9 h-9 rounded-lg bg-ink flex items-center justify-center text-sm font-semibold text-white flex-shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center text-sm font-semibold text-ink flex-shrink-0">
               {agencyLabel.charAt(0).toUpperCase()}
             </div>
           )}
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-ink text-sm leading-tight truncate">
+            <p className="font-semibold text-white text-sm leading-tight truncate">
               {agencyLabel}
             </p>
-            {offer.managerName && (
-              <p className="text-slate-500 text-xs truncate">{offer.managerName}</p>
-            )}
+            <p className="text-slate-400 text-xs truncate">Şəxsi tur təklifi</p>
           </div>
-          <span className="pill pill-neutral flex-shrink-0">Fərdi təklif</span>
         </div>
       </header>
 
       {/* ── Hero: dark navy greeting — clearly distinct from white content ── */}
       <div className="bg-ink">
-        <div className="max-w-lg mx-auto px-5 py-7">
+        <div className="max-w-lg mx-auto px-5 pt-5 pb-7">
           <p className="text-brand-300 text-[11px] font-semibold uppercase tracking-[0.12em] mb-2">
             Şəxsi tur paketi
           </p>
           <h1 className="text-white text-2xl font-semibold tracking-tight leading-snug mb-1">
             Hörmətli {offer.clientName}
           </h1>
-          <p className="text-slate-400 text-sm mb-5">
+          <p className="text-slate-400 text-sm mb-5 tnum">
             Sizin üçün hazırlanmış {offer.hotels.length} otel variantı
           </p>
 
@@ -196,7 +193,7 @@ export default async function OfferPage({
         )}
 
         {/* Customer feedback — white card, clearly separated section */}
-        <div className="card overflow-hidden">
+        <div className="card-lg overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-100">
             <p className="text-sm font-semibold text-ink">Təklif sizə uyğundurmu?</p>
             <p className="text-xs text-slate-500 mt-0.5">Bir kliklə menecerə bildirin</p>
@@ -224,11 +221,16 @@ export default async function OfferPage({
       {/* ── Sticky WhatsApp footer ──────────────────────────────────────── */}
       <div className="fixed bottom-0 left-0 right-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3">
         <div className="max-w-lg mx-auto">
+          {offer.managerName && (
+            <p className="text-xs text-slate-500 text-center mb-2">
+              Meneceriniz: <span className="font-medium text-ink">{offer.managerName}</span>
+            </p>
+          )}
           <a
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn btn-lg btn-primary w-full"
+            className="btn btn-lg w-full bg-success text-white hover:bg-success-ink"
           >
             <WaIcon className="w-5 h-5" />
             Menecerlə əlaqə saxla
@@ -294,7 +296,7 @@ function HotelCard({
   const waUrl     = `https://wa.me/${waNumber}?text=${encodeURIComponent(waMessage)}`;
 
   return (
-    <article className="card overflow-hidden">
+    <article className="card-lg overflow-hidden">
       {/* Hotel image — gradient placeholder when no image uploaded */}
       <div className="relative h-[240px] w-full overflow-hidden bg-slate-100">
         <HotelImage src={hotel.imageUrl?.trim() ?? ''} alt={hotel.name} stars={hotel.stars} index={index} />
@@ -355,7 +357,7 @@ function HotelCard({
         {/* Price */}
         <div className="space-y-1">
           <div className="flex items-baseline gap-1">
-            <span className="text-3xl font-semibold text-ink tracking-tight">
+            <span className="text-3xl font-semibold text-ink tracking-tight tnum">
               {hotel.price.toLocaleString('az-AZ')}
             </span>
             <span className="text-xl font-semibold text-ink">{symbol}</span>
@@ -372,7 +374,7 @@ function HotelCard({
           )}
         </div>
 
-        {/* WhatsApp CTA */}
+        {/* Choose this hotel (opens WhatsApp with the choice) */}
         <WhatsAppButton waUrl={waUrl} hotelName={hotel.name} offerId={offerId} />
       </div>
     </article>

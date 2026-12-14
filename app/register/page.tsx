@@ -12,7 +12,7 @@ import { PLANS, type PlanTier } from '@/lib/planConfig';
 export default function RegisterPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
         <span className="inline-block w-8 h-8 border-4 border-white border-t-transparent rounded-full animate-spin" />
       </div>
     }>
@@ -159,7 +159,7 @@ function RegisterForm() {
 
   if (checkEmail) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
         <div className="card p-8 w-full max-w-md text-center">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-ink">
             <span className="text-base font-bold text-white tracking-wide">TF</span>
@@ -189,7 +189,7 @@ function RegisterForm() {
   const inputCls = 'input h-11';
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 py-8">
+    <div className="min-h-screen bg-canvas flex items-center justify-center p-4 py-8">
       <div className="card p-8 w-full max-w-md">
 
         {/* Logo */}

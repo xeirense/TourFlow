@@ -71,7 +71,7 @@ export default function LoginPage() {
   const inputCls = 'input h-11';
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
       <div className="card p-8 w-full max-w-sm">
 
         {/* Logo */}

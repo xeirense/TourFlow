@@ -67,7 +67,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-canvas lg:pl-60">
       <AppHeader
         agencyName={(agency.isOwner ? profile?.agency_name : agency.agencyName) || user.email || 'Agentlik'}
         planLabel={plan.name}

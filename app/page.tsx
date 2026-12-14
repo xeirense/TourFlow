@@ -79,14 +79,14 @@ export default async function LandingPage() {
             <a href="#analitika" className="hidden xl:inline-flex btn btn-md btn-ghost">Analitika</a>
             <a href="#qiymetler" className="hidden sm:inline-flex btn btn-md btn-ghost">Qiymətlər</a>
             <Link href="/login" className="btn btn-md btn-ghost">Daxil ol</Link>
-            <Link href={trialHref} className="btn btn-md btn-dark">Pulsuz başla</Link>
+            <Link href={trialHref} className="btn btn-md btn-primary">Pulsuz başla</Link>
           </div>
         </div>
       </nav>
 
       {/* ── Hero ────────────────────────────────────────────────────────── */}
       <section className="relative overflow-hidden border-b border-slate-200">
-        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,#F8FAFC,#FFFFFF)]" aria-hidden="true" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,#EEF1F5,#FFFFFF)]" aria-hidden="true" />
         <div className="relative max-w-6xl mx-auto px-5 pt-16 pb-16 sm:pt-24 sm:pb-24 grid lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-14 items-center">
           <div>
             <p className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 border border-slate-200 bg-white rounded-full px-3 py-1">
@@ -95,14 +95,14 @@ export default async function LandingPage() {
             </p>
             <h1 className="mt-6 text-4xl sm:text-5xl lg:text-[48px] font-semibold tracking-tight leading-[1.08]">
               WhatsApp-da itən sorğulara{' '}
-              <span className="text-brand-700">və gecikən satışlara son.</span>
+              <span className="text-brand-600">və gecikən satışlara son.</span>
             </h1>
             <p className="mt-6 text-lg text-slate-600 leading-relaxed max-w-xl">
               Müştəriyə 2 dəqiqəyə səliqəli təklif göndərin, baxış anını görün, müraciətləri
               menecerlərə bölün və müqavilə ilə voucher-i bir kliklə hazırlayın.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3">
-              <Link href={trialHref} className="btn btn-lg btn-primary">
+              <Link href={trialHref} className="btn btn-lg btn-dark">
                 14 gün pulsuz sınayın
                 <Icon name="chevron" className="w-4 h-4" strokeWidth={2} />
               </Link>
@@ -130,7 +130,7 @@ export default async function LandingPage() {
                 <p className="text-[11px] text-slate-500">Maldiv adaları · indi</p>
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-[0_24px_60px_-20px_rgba(11,15,23,0.3)]">
+            <div className="rounded-card border border-slate-200/70 bg-white overflow-hidden shadow-[0_24px_60px_-20px_rgba(11,15,23,0.3)]">
               <div className="h-8 bg-slate-100 border-b border-slate-200 flex items-center gap-1.5 px-3" aria-hidden="true">
                 <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
                 <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
@@ -156,8 +156,8 @@ export default async function LandingPage() {
           </p>
           <div className="mt-12 grid sm:grid-cols-2 gap-4">
             {PAINS.map(p => (
-              <div key={p.title} className="rounded-xl border border-slate-200 p-6 flex gap-4">
-                <span className="w-10 h-10 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
+              <div key={p.title} className="card-lg p-6 flex gap-4">
+                <span className="w-10 h-10 rounded-lg bg-canvas text-slate-600 flex items-center justify-center flex-shrink-0">
                   <Icon name={p.icon} className="w-5 h-5" />
                 </span>
                 <div>
@@ -171,7 +171,7 @@ export default async function LandingPage() {
       </section>
 
       {/* ── How it works ────────────────────────────────────────────────── */}
-      <section id="nece-isleyir" className="py-20 sm:py-24 px-5 bg-slate-50 border-y border-slate-200">
+      <section id="nece-isleyir" className="py-20 sm:py-24 px-5 bg-canvas">
         <div className="max-w-6xl mx-auto grid lg:grid-cols-[1fr_340px] gap-12 items-center">
           <div>
             <p className="section-title">Necə işləyir</p>
@@ -255,29 +255,43 @@ export default async function LandingPage() {
       </section>
 
       {/* ── Before / after ──────────────────────────────────────────────── */}
-      <section className="py-20 sm:py-24 px-5 bg-slate-50 border-y border-slate-200">
+      <section className="py-20 sm:py-24 px-5 bg-canvas">
         <div className="max-w-6xl mx-auto">
           <p className="section-title">Fərq</p>
           <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-2xl">
             Eyni müştəri, eyni otellər — fərqli nəticə
           </h2>
-          <div className="mt-12 card overflow-hidden">
-            <div className="grid grid-cols-2 bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wide">
-              <p className="px-5 py-3 text-slate-500">Bu gün</p>
-              <p className="px-5 py-3 text-brand-700 border-l border-slate-200">TourFlow ilə</p>
-            </div>
-            <ul className="divide-y divide-slate-100">
-              {COMPARE.map(c => (
-                <li key={c.before} className="grid grid-cols-2 text-sm">
-                  <p className="px-5 py-4 text-slate-500 flex gap-2.5">
+          <div className="mt-12 grid md:grid-cols-2 gap-5">
+            <div className="card-lg p-6 sm:p-7">
+              <p className="flex items-center gap-2.5 font-semibold text-slate-700">
+                <span className="w-7 h-7 rounded-lg bg-canvas text-slate-500 flex items-center justify-center">
+                  <Icon name="x" className="w-4 h-4" />
+                </span>
+                Bu gün
+              </p>
+              <ul className="mt-5 space-y-3.5">
+                {COMPARE.map(c => (
+                  <li key={c.before} className="flex gap-2.5 text-sm text-slate-500 leading-relaxed">
                     <Icon name="x" className="w-4 h-4 mt-0.5 flex-shrink-0 text-slate-400" />{c.before}
-                  </p>
-                  <p className="px-5 py-4 text-ink border-l border-slate-100 flex gap-2.5">
-                    <Icon name="check" className="w-4 h-4 mt-0.5 flex-shrink-0 text-brand-600" strokeWidth={2.25} />{c.after}
-                  </p>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-card bg-ink text-white p-6 sm:p-7 shadow-lift">
+              <p className="flex items-center gap-2.5 font-semibold">
+                <span className="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center">
+                  <Icon name="check" className="w-4 h-4" strokeWidth={2.5} />
+                </span>
+                TourFlow ilə
+              </p>
+              <ul className="mt-5 space-y-3.5">
+                {COMPARE.map(c => (
+                  <li key={c.after} className="flex gap-2.5 text-sm text-slate-200 leading-relaxed">
+                    <Icon name="check" className="w-4 h-4 mt-0.5 flex-shrink-0 text-brand-300" strokeWidth={2.25} />{c.after}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
       </section>
@@ -441,7 +455,7 @@ export default async function LandingPage() {
                 { src: 'analytics-losses',   w: 1420, h: 612, alt: 'Satış hunisi və satışın itdiyi yerlər' },
                 { src: 'analytics-channels', w: 1420, h: 405, alt: 'Müraciət kanalları üzrə dönüşüm' },
               ].map(img => (
-                <div key={img.src} className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-[0_20px_50px_-28px_rgba(11,15,23,0.35)]">
+                <div key={img.src} className="rounded-card border border-slate-200/70 bg-white overflow-hidden shadow-[0_20px_50px_-28px_rgba(11,15,23,0.35)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/screens/${img.src}.jpg`} width={img.w} height={img.h} alt={img.alt} loading="lazy" className="w-full h-auto block" />
                 </div>
@@ -453,7 +467,7 @@ export default async function LandingPage() {
       </section>
 
       {/* ── By role ─────────────────────────────────────────────────────── */}
-      <section id="imkanlar" className="py-20 sm:py-24 px-5 bg-slate-50 border-y border-slate-200">
+      <section id="imkanlar" className="py-20 sm:py-24 px-5 bg-canvas">
         <div className="max-w-6xl mx-auto">
           <p className="section-title">Hər kəs üçün</p>
           <h2 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight max-w-2xl">
@@ -461,8 +475,8 @@ export default async function LandingPage() {
           </h2>
           <div className="mt-12 grid md:grid-cols-3 gap-4">
             {ROLES.map(r => (
-              <div key={r.who} className="card p-6">
-                <span className="w-9 h-9 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center">
+              <div key={r.who} className="card-lg p-6">
+                <span className="w-9 h-9 rounded-lg bg-brand-100 text-brand-600 flex items-center justify-center">
                   <Icon name={r.icon} className="w-[18px] h-[18px]" />
                 </span>
                 <h3 className="mt-4 font-semibold">{r.who}</h3>
@@ -477,7 +491,7 @@ export default async function LandingPage() {
             ))}
           </div>
 
-          <div className="mt-12 rounded-xl border border-slate-200 bg-white overflow-hidden shadow-[0_24px_60px_-24px_rgba(11,15,23,0.25)]">
+          <div className="mt-12 rounded-card border border-slate-200/70 bg-white overflow-hidden shadow-[0_24px_60px_-24px_rgba(11,15,23,0.25)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/screens/owner-panel.jpg" width={1600} height={790} alt="Rəhbər paneli: menecerlərin nəticələrinin müqayisəsi" className="w-full h-auto block" loading="lazy" />
           </div>
@@ -507,12 +521,12 @@ export default async function LandingPage() {
               return (
                 <div
                   key={tier}
-                  className={`relative rounded-xl border p-6 flex flex-col bg-white ${
-                    isHighlighted ? 'border-ink ring-1 ring-ink' : 'border-slate-200'
+                  className={`relative rounded-card border p-6 flex flex-col bg-white shadow-card ${
+                    isHighlighted ? 'border-brand-600 ring-1 ring-brand-600' : 'border-slate-200/70'
                   }`}
                 >
                   {isHighlighted && (
-                    <span className="absolute -top-3 left-6 pill pill-strong">Ən çox seçilən</span>
+                    <span className="absolute -top-3 left-6 pill pill-brand bg-brand-100">Ən çox seçilən</span>
                   )}
 
                   <h3 className="font-semibold">{plan.name}</h3>
@@ -523,7 +537,7 @@ export default async function LandingPage() {
                       <p className="text-3xl font-semibold tracking-tight">Fərdi təklif</p>
                     ) : (
                       <p className="flex items-baseline gap-1">
-                        <span className="text-3xl font-semibold tracking-tight">{plan.price} ₼</span>
+                        <span className="text-3xl font-semibold tracking-tight tnum">{plan.price} ₼</span>
                         <span className="text-slate-500 text-sm">/ ay</span>
                       </p>
                     )}
@@ -534,7 +548,7 @@ export default async function LandingPage() {
                   ) : (
                     <Link
                       href={planHref(tier)}
-                      className={`btn btn-md w-full mt-5 ${isHighlighted ? 'btn-primary' : 'btn-dark'}`}
+                      className={`btn btn-md w-full mt-5 ${isHighlighted ? 'btn-dark' : 'btn-secondary'}`}
                     >
                       Pulsuz sınağa başla
                     </Link>

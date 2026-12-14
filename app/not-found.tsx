@@ -3,7 +3,7 @@ import Icon from '@/app/components/Icon';
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-canvas flex items-center justify-center px-4">
       <div className="card p-8 max-w-sm w-full text-center">
         <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
           <Icon name="search" className="w-6 h-6" />

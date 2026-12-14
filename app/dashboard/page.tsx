@@ -78,10 +78,10 @@ function pillOf(o: OfferRow): BoardOffer['pill'] {
   if (o.status === 'selected') return { label: `Seçdi: ${o.selected_hotel ?? ''}`, tone: 'strong' };
   switch (o.customer_response) {
     case 'interested':     return { label: 'Maraqlanır', tone: 'brand' };
-    case 'price_high':     return { label: 'Qiymət yüksəkdir', tone: 'neutral' };
+    case 'price_high':     return { label: 'Qiymət yüksəkdir', tone: 'warning' };
     case 'not_interested': return { label: 'Maraqlanmır', tone: 'muted' };
   }
-  if ((o.views_count ?? 0) > 0) return { label: `Baxılıb · ${o.views_count}`, tone: 'neutral' };
+  if ((o.views_count ?? 0) > 0) return { label: `Baxılıb · ${o.views_count}`, tone: 'viewed' };
   return { label: 'Gözlənilir', tone: 'muted' };
 }
 

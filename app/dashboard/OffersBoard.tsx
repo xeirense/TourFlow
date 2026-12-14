@@ -29,7 +29,7 @@ export interface BoardOffer {
   clientPhone: string | null;
   status: Exclude<OfferStatusKey, '' | 'contact'>;
   contact: boolean;
-  pill: { label: string; tone: 'strong' | 'brand' | 'neutral' | 'muted' };
+  pill: { label: string; tone: 'strong' | 'brand' | 'viewed' | 'warning' | 'neutral' | 'muted' };
   priceHigh: boolean;
 }
 
@@ -108,7 +108,7 @@ export default function OffersBoard({
         )}
       </div>
 
-      <section className={`card transition-opacity ${pending ? 'opacity-60' : ''}`}>
+      <section className={`card-lg overflow-hidden transition-opacity ${pending ? 'opacity-60' : ''}`}>
         <div className="card-head">
           <h2 className="card-title">{title}</h2>
           <span className="text-xs text-slate-500 tabular-nums">{shown.length}</span>
@@ -142,11 +142,14 @@ export default function OffersBoard({
   );
 }
 
+// Status colours carry one meaning each (docs/design-system.md)
 const PILL: Record<BoardOffer['pill']['tone'], string> = {
-  strong:  'pill pill-strong',
-  brand:   'pill pill-brand',
-  neutral: 'pill pill-neutral',
-  muted:   'pill pill-neutral text-slate-400',
+  strong:  'status status-selected',   // otel seçib
+  brand:   'status status-sold',       // maraqlanır
+  viewed:  'status status-viewed',     // baxılıb
+  warning: 'status status-waiting',    // qiymət yüksəkdir
+  neutral: 'status status-sent',
+  muted:   'status status-sent',       // gözlənilir / maraqlanmır
 };
 
 function OfferRow({ o, siteUrl, waNumber, canAltOffer }: { o: BoardOffer; siteUrl: string; waNumber: string; canAltOffer: boolean }) {
@@ -194,7 +197,6 @@ function OfferRow({ o, siteUrl, waNumber, canAltOffer }: { o: BoardOffer; siteUr
 
         <div className="md:w-56 flex-shrink-0 min-w-0">
           <span className={`${PILL[o.pill.tone]} max-w-full`}>
-            {o.pill.tone === 'strong' && <Icon name="check" className="w-3 h-3 flex-shrink-0" strokeWidth={2.5} />}
             <span className="truncate">{o.pill.label}</span>
           </span>
           <p className="text-xs text-slate-500 mt-1">
