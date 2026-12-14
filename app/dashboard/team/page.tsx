@@ -147,13 +147,13 @@ export default function TeamPage() {
     <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <PageTitle
         title="Komanda"
-        subtitle={
+        subtitle={loading ? 'Yüklənir…' : (
           <>
             {activeCount} aktiv menecer
             {invitedCount > 0 && ` · ${invitedCount} dəvət gözləyir`}
             {memberLimit !== null && ` · ${Math.max(0, memberLimit - totalWithOwner)} boş yer`}
           </>
-        }
+        )}
       />
 
       {/* ── Invite new member ─────────────────────────────────────────────── */}
