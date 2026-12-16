@@ -121,6 +121,7 @@ export default async function AnalyticsPage({
   const bands     = byPriceBand(rows);
   const hotels    = topHotels(rows);
   const timing    = viewTiming(rows);
+  const SYM: Record<string, string> = { AZN: '₼', USD: '$', EUR: '€' };
   const values    = salesValue(rows);
   const valuesPrev = salesValue(prev);
   const cstats    = clientStats(rows, history, curStart);
@@ -148,7 +149,6 @@ export default async function AnalyticsPage({
   const undated   = rows.filter(o => !tripStart(o.date_range, o.created_at)).length;
   const dayMax    = Math.max(1, ...timing.days.map(d => d.count));
 
-  const SYM: Record<string, string> = { AZN: '₼', USD: '$', EUR: '€' };
 
   // ── Attention Required / Hot Leads ────────────────────────────────────────
   const nowDate = new Date();
