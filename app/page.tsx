@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { getAuth } from '@/lib/auth';
-import { redirect } from 'next/navigation';
 import { PLANS, type PlanTier } from '@/lib/planConfig';
 import Icon, { type IconName } from '@/app/components/Icon';
 import { CONTACT_EMAIL, formatWa, waLink } from '@/lib/contact';
@@ -46,8 +45,9 @@ const HERO_HOTELS = [
 ];
 
 export default async function LandingPage() {
+  // Signed-in users can still open the site; the nav then leads back to their panel.
   const { user } = await getAuth();
-  if (user) redirect('/dashboard');
+  const signedIn = !!user;
 
   // No online payment yet: enterprise and contact buttons open a WhatsApp chat with us
   const enterpriseWa = waLink('Salam! TourFlow Enterprise planı üçün fərdi təklif almaq istəyirəm.');
@@ -73,8 +73,14 @@ export default async function LandingPage() {
             <a href="#qiymetler" className="hover:text-white transition-colors">Qiymətlər</a>
           </div>
           <div className="flex items-center gap-2">
-            <Link href="/login" className="btn btn-md text-slate-200 hover:text-white hover:bg-white/10">Daxil ol</Link>
-            <Link href={trialHref} className="btn btn-md btn-primary">Pulsuz başla</Link>
+            {signedIn ? (
+              <Link href="/dashboard" className="btn btn-md btn-primary">Panelə keç</Link>
+            ) : (
+              <>
+                <Link href="/login" className="btn btn-md text-slate-200 hover:text-white hover:bg-white/10">Daxil ol</Link>
+                <Link href={trialHref} className="btn btn-md btn-primary">Pulsuz başla</Link>
+              </>
+            )}
           </div>
         </div>
       </nav>

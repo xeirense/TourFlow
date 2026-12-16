@@ -57,7 +57,8 @@ export default function AppHeader(props: AppHeaderProps) {
 
   async function logout() {
     await createSupabaseBrowserClient().auth.signOut();
-    router.push('/login');
+    router.push('/');
+    router.refresh();
   }
 
   const planPill = !props.isOwner ? (
@@ -260,7 +261,10 @@ function AccountMenu({ name, isOwner, onLogout, variant = 'bar' }: { name: strin
           <Link href="/dashboard/settings#sifre" onClick={() => setOpen(false)} className="flex items-center gap-2 px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50">
             <Icon name="lock" className="w-4 h-4 text-slate-400" /> Şifrə dəyiş
           </Link>
-          <button type="button" onClick={onLogout} className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50">
+          <Link href="/" onClick={() => setOpen(false)} className="flex items-center gap-2 px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50">
+            <Icon name="globe" className="w-4 h-4 text-slate-400" /> TourFlow saytı
+          </Link>
+          <button type="button" onClick={onLogout} className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50 border-t border-slate-100 mt-1 pt-2">
             <Icon name="logout" className="w-4 h-4 text-slate-400" /> Çıxış
           </button>
         </div>
