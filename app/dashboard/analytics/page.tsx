@@ -126,16 +126,19 @@ export default async function AnalyticsPage({
   const cstats    = clientStats(rows, history, curStart);
   const fmtDay    = (iso: string) => new Date(iso).toLocaleDateString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-  // One next step for the owner, most urgent first
+  // The most urgent group of unsold offers, as counted above (count, amount, link to the list)
+  const money2 = (pick: (v: typeof values[number]) => number) =>
+    values.filter(v => pick(v) > 0).map(v => `${pick(v).toLocaleString('az-AZ')} ${SYM[v.currency] ?? v.currency}`).join(' · ');
   const sumOf = (f: (v: typeof values[number]) => number) => values.reduce((a, v) => a + f(v), 0);
-  const nExpiring = sumOf(v => v.expiringCount), nPriceHigh = sumOf(v => v.priceHighCount);
-  const nOpen = sumOf(v => v.openCount), nExpired = sumOf(v => v.expiredCount);
-  const nextStep =
-    nExpiring  > 0 ? `Müddəti 3 gün ərzində bitən ${nExpiring} təklif üzrə müştərilərlə bu gün əlaqə saxlayın.`
-  : nPriceHigh > 0 ? `“Qiymət yüksəkdir” deyən ${nPriceHigh} müştəriyə daha ucuz alternativ göndərin.`
-  : nOpen      > 0 ? `Cavab gözləyən ${nOpen} təklif üzrə müştərilərə yazın və ya zəng edin.`
-  : nExpired   > 0 ? `Müddəti bitən ${nExpired} təklifi yeni tarix və qiymətlə yenidən göndərin.`
+  const nExpiring = sumOf(v => v.expiringCount), nPriceHigh = sumOf(v => v.priceHighCount), nOpen = sumOf(v => v.openCount);
+  const attention =
+    nExpiring  > 0 ? { text: `Müddəti 3 gün ərzində bitən açıq təkliflər: ${nExpiring} · ${money2(v => v.expiringTotal)}`, href: `/dashboard?s=open&p=${period}` }
+  : nPriceHigh > 0 ? { text: `“Qiymət yüksəkdir” cavabı verilmiş təkliflər: ${nPriceHigh} · ${money2(v => v.priceHighTotal)}`, href: `/dashboard?s=price_high&p=${period}` }
+  : nOpen      > 0 ? { text: `Cavab gözləyən açıq təkliflər: ${nOpen} · ${money2(v => v.openTotal)}`, href: `/dashboard?s=open&p=${period}` }
   : null;
+
+  // Repeat buyers' share, in the currency with the largest volume (AZN first)
+  const mainCur = Object.keys(cstats.soldValue).sort((a, b) => (a === 'AZN' ? -1 : b === 'AZN' ? 1 : cstats.soldValue[b] - cstats.soldValue[a]))[0];
   const tips      = calcInsights({ sources, dests, bands, timing, losses: lossList, k });
   const timingMax = Math.max(1, ...timing.parts.map(p => p.count));
   const leadRows  = byLeadTime(rows);
@@ -444,34 +447,31 @@ export default async function AnalyticsPage({
                     <div key={v.currency}>
                       {values.length > 1 && <p className="section-title mb-2">{v.currency}</p>}
                       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                        <ValueTile label="Satış həcmi" value={fmt(v.soldTotal)} sub={`${v.soldCount} satış`} tone="success"
+                        <ValueTile label="Satış həcmi" value={fmt(v.soldTotal)} sub={v.soldCount ? `${v.soldCount} satış` : 'satış qeydə alınmayıb'} tone="success"
                           extra={d != null ? `${d > 0 ? '+' : ''}${d}% əvvəlki dövrə görə` : undefined}
                           extraTone={d != null ? (d >= 0 ? 'success' : 'danger') : undefined} hint={whyText} />
-                        <ValueTile label="Orta satış" value={fmt(v.avgDeal)} sub="bir sifariş" />
-                        <ValueTile label="Ən böyük satış" value={fmt(v.maxDeal)} sub="bu dövrdə" />
-                        <ValueTile label="Açıq təkliflər" value={fmt(v.openTotal)} sub={`${v.openCount} təklif cavab gözləyir`} tone="info"
-                          hint={v.expiringCount > 0 ? `${v.expiringCount} təklifin müddəti 3 gün ərzində bitir` : undefined}
+                        <ValueTile label="Orta satış" value={fmt(v.avgDeal)} sub={v.soldCount ? `${v.soldCount} satışın ortası` : '—'} />
+                        <ValueTile label="Ən böyük satış" value={fmt(v.maxDeal)} sub={v.soldCount ? 'bir sifariş' : '—'} />
+                        <ValueTile label="Açıq təkliflər" value={fmt(v.openTotal)} sub={`${v.openCount} təklif · satılmayıb, müddəti bitməyib`} tone="info"
+                          hint={v.expiringCount > 0 ? `${v.expiringCount}-nin müddəti 3 gün ərzində bitir · ${fmt(v.expiringTotal)}` : undefined}
                           href={v.openCount > 0 ? `/dashboard?s=open&p=${period}` : undefined} hrefLabel="Siyahıya bax" />
                       </div>
                       {(v.priceHighCount > 0 || v.lostCount > 0) && (
                         <div className="mt-3 grid sm:grid-cols-2 gap-3">
-                          <div className="rounded-lg border border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
+                          <div className="rounded-lg border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                             <div>
                               <p className="text-sm text-ink">“Qiymət yüksəkdir” deyənlər</p>
-                              <p className="text-xs text-slate-500">{v.priceHighCount} təklif · ucuz alternativ göndərilə bilər</p>
+                              <p className="text-xs text-slate-500">{v.priceHighCount} təklif · satılmayıb, müddəti bitməyib</p>
                               {v.priceHighCount > 0 && (
                                 <Link href={`/dashboard?s=price_high&p=${period}`} className="text-xs font-medium text-brand-600 hover:underline">Siyahıya bax →</Link>
                               )}
                             </div>
                             <p className="text-base font-semibold text-warning tnum whitespace-nowrap">{fmt(v.priceHighTotal)}</p>
                           </div>
-                          <div className="rounded-lg border border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
+                          <div className="rounded-lg border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                             <div>
                               <p className="text-sm text-ink">İtirilən</p>
                               <p className="text-xs text-slate-500">{v.notInterestedCount} maraqlanmır · {v.expiredCount} müddəti bitib</p>
-                              {v.expiredCount > 0 && (
-                                <p className="text-xs text-slate-500">Müddəti bitənlərə yeni tarixlə təklif göndərmək olar.</p>
-                              )}
                             </div>
                             <p className="text-base font-semibold text-slate-500 tnum whitespace-nowrap">{fmt(v.lostTotal)}</p>
                           </div>
@@ -480,11 +480,14 @@ export default async function AnalyticsPage({
                     </div>
                   );
                 })}
-                {nextStep && (
-                  <p className="flex items-start gap-2 rounded-lg bg-brand-50 px-4 py-3 text-sm text-ink">
-                    <Icon name="zap" className="w-4 h-4 text-brand-600 mt-0.5 flex-shrink-0" />
-                    <span><span className="font-medium">Növbəti addım:</span> {nextStep}</span>
-                  </p>
+                {attention && (
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-brand-50 px-4 py-3 text-sm text-ink">
+                    <p className="flex items-start gap-2 min-w-0">
+                      <Icon name="alert" className="w-4 h-4 text-brand-600 mt-0.5 flex-shrink-0" />
+                      <span className="tnum">{attention.text}</span>
+                    </p>
+                    <Link href={attention.href} className="text-xs font-medium text-brand-600 hover:underline whitespace-nowrap">Siyahıya bax →</Link>
+                  </div>
                 )}
               </div>
             )}
@@ -502,27 +505,29 @@ export default async function AnalyticsPage({
                   </div>
                   {days && (
                     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-                      <li className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+                      <li className="px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-sm">
                         <span className="text-slate-700">Yeni müştərilər</span>
                         <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.newClients}</span> müştəri · {cstats.newSold} alıb · dönüşüm <span className="font-semibold text-ink">{pctOf(cstats.newSold, cstats.newClients)}%</span></span>
                       </li>
-                      <li className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+                      <li className="px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-sm">
                         <span className="text-slate-700">Qayıdan müştərilər</span>
                         <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.returning}</span> müştəri · {cstats.returningSold} alıb · dönüşüm <span className="font-semibold text-ink">{cstats.returning ? `${pctOf(cstats.returningSold, cstats.returning)}%` : '—'}</span></span>
                       </li>
                     </ul>
                   )}
                   <p className="text-xs text-slate-600 pt-1">
-                    {cstats.repeatBuyers > 0
-                      ? `Təkrar alan ${cstats.repeatBuyers} müştəri bu dövrün satışlarının ${pctOf(cstats.repeatSales, cstats.soldOffers)}%-ni verib — yeni mövsüm təkliflərini əvvəlcə onlara göndərin.`
-                      : 'Hələ təkrar alan müştəri yoxdur — satışdan sonra müştəriyə növbəti mövsüm üçün təklif göndərin.'}
+                    {cstats.soldOffers === 0
+                      ? 'Bu dövrdə satış qeydə alınmayıb.'
+                      : cstats.repeatBuyers === 0
+                        ? 'Bu dövrdə təkrar alış qeydə alınmayıb.'
+                        : `Təkrar alan ${cstats.repeatBuyers} müştəri: ${cstats.soldOffers} satışdan ${cstats.repeatSales}-i (${pctOf(cstats.repeatSales, cstats.soldOffers)}%)${mainCur ? `, satış həcminin ${pctOf(cstats.repeatValue[mainCur] ?? 0, cstats.soldValue[mainCur])}%-i (${(cstats.repeatValue[mainCur] ?? 0).toLocaleString('az-AZ')} ${SYM[mainCur] ?? mainCur})` : ''}.`}
                   </p>
                 </div>
               )}
             </Card>
 
             <Card title="Ən çox alan müştərilər" subtitle="Bu dövrdəki satışlara görə" flush>
-              {cstats.top.length === 0 ? <div className="p-5"><Empty text="Bu dövrdə satış yoxdur." /></div> : (
+              {cstats.top.length === 0 ? <div className="p-5"><Empty text="Bu dövrdə satış qeydə alınmayıb." /></div> : (
                 <ul className="divide-y divide-slate-100">
                   {cstats.top.map(c => (
                     <li key={c.key} className="px-5 py-3 flex items-center justify-between gap-3">

@@ -392,4 +392,5 @@ test('clientStats keeps the last sale, its destination and the repeat share', ()
   assert.equal(s.top[0].destination, 'Dubay');
   assert.equal(s.top[0].lastSale, '2027-01-12T10:00:00Z');
   assert.deepEqual([s.soldOffers, s.repeatSales, s.repeatBuyers], [3, 2, 1]);
+  assert.deepEqual([s.soldValue.AZN, s.repeatValue.AZN], [3000, 2000]);
 });

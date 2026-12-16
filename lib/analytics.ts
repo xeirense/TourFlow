@@ -412,7 +412,7 @@ export interface ValueRow {
   openCount: number; openTotal: number;        // still valid, no answer against
   priceHighCount: number; priceHighTotal: number;
   lostCount: number; lostTotal: number;        // "maraqlanmır" or expired without a sale
-  expiringCount: number;                       // open offers that expire within 3 days
+  expiringCount: number; expiringTotal: number; // open offers that expire within 3 days
   notInterestedCount: number; expiredCount: number;
 }
 
@@ -422,7 +422,7 @@ export function salesValue(rows: AOffer[], now = Date.now()): ValueRow[] {
   for (const o of rows) {
     const v = offerValue(o);
     if (!v) continue;
-    const r = m.get(v.currency) ?? { currency: v.currency, soldCount: 0, soldTotal: 0, avgDeal: null, maxDeal: null, openCount: 0, openTotal: 0, priceHighCount: 0, priceHighTotal: 0, lostCount: 0, lostTotal: 0, expiringCount: 0, notInterestedCount: 0, expiredCount: 0 };
+    const r = m.get(v.currency) ?? { currency: v.currency, soldCount: 0, soldTotal: 0, avgDeal: null, maxDeal: null, openCount: 0, openTotal: 0, priceHighCount: 0, priceHighTotal: 0, lostCount: 0, lostTotal: 0, expiringCount: 0, expiringTotal: 0, notInterestedCount: 0, expiredCount: 0 };
     const expired = !!o.expires_at && new Date(o.expires_at).getTime() < now;
     if (isSold(o)) {
       r.soldCount++; r.soldTotal += v.value; r.maxDeal = Math.max(r.maxDeal ?? 0, v.value);
@@ -433,7 +433,7 @@ export function salesValue(rows: AOffer[], now = Date.now()): ValueRow[] {
       r.priceHighCount++; r.priceHighTotal += v.value;
     } else {
       r.openCount++; r.openTotal += v.value;
-      if (o.expires_at && new Date(o.expires_at).getTime() - now < 3 * 86_400_000) r.expiringCount++;
+      if (o.expires_at && new Date(o.expires_at).getTime() - now < 3 * 86_400_000) { r.expiringCount++; r.expiringTotal += v.value; }
     }
     m.set(v.currency, r);
   }
@@ -451,6 +451,8 @@ export interface ClientStats {
   repeatBuyers: number;                            // bought 2+ times, all time
   soldOffers: number;                              // sales in this period
   repeatSales: number;                             // of them, by clients who bought 2+ times
+  soldValue: Record<string, number>;               // sales volume per currency
+  repeatValue: Record<string, number>;             // of it, from clients who bought 2+ times
   top: { key: string; name: string; deals: number; totals: { currency: string; value: number }[]; lastSale: string; destination: string }[];
 }
 
@@ -484,13 +486,18 @@ export function clientStats(rows: AOffer[], history: HistoryOffer[], periodStart
   }
 
   let newClients = 0, newSold = 0, returning = 0, returningSold = 0, repeatBuyers = 0, soldOffers = 0, repeatSales = 0;
+  const soldValue: Record<string, number> = {}, repeatValue: Record<string, number> = {};
   for (const [k, c] of per) {
     const isReturning = periodStart != null && earlier.has(k);
     if (isReturning) { returning++; if (c.sold) returningSold++; }
     else { newClients++; if (c.sold) newSold++; }
     const bought = k.startsWith('name:') ? c.sold : Math.max(soldEver.get(k) ?? 0, c.sold);
     soldOffers += c.sold;
-    if (bought >= 2) { repeatBuyers++; repeatSales += c.sold; }
+    for (const [cur, v] of c.totals) soldValue[cur] = (soldValue[cur] ?? 0) + v;
+    if (bought >= 2) {
+      repeatBuyers++; repeatSales += c.sold;
+      for (const [cur, v] of c.totals) repeatValue[cur] = (repeatValue[cur] ?? 0) + v;
+    }
   }
 
   const top = [...per.entries()]
@@ -499,7 +506,7 @@ export function clientStats(rows: AOffer[], history: HistoryOffer[], periodStart
     .sort((a, b) => b.deals - a.deals || (b.totals[0]?.value ?? 0) - (a.totals[0]?.value ?? 0))
     .slice(0, topN);
 
-  return { clients: per.size, newClients, newSold, returning, returningSold, repeatBuyers, soldOffers, repeatSales, top };
+  return { clients: per.size, newClients, newSold, returning, returningSold, repeatBuyers, soldOffers, repeatSales, soldValue, repeatValue, top };
 }
 
 /**
