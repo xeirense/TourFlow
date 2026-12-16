@@ -13,8 +13,8 @@ import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
 import {
   type AOffer, kpis as calcKpis, losses as calcLosses, byDestination, bySource, byPriceBand,
-  topHotels, viewTiming, repeatClients, insights as calcInsights, delta,
-  byLeadTime, medianLeadDays, byDepartureMonth, tripStart,
+  topHotels, viewTiming, insights as calcInsights, delta,
+  byLeadTime, medianLeadDays, byDepartureMonth, tripStart, salesValue, clientStats, type HistoryOffer,
 } from '@/lib/analytics';
 import { countChangeSignificant, rateChangeSignificant } from '@/lib/stats';
 
@@ -84,7 +84,7 @@ export default async function AnalyticsPage({
   const prevStart = days ? now - 2 * days * DAY : null;
   let query = supabase
     .from('offers')
-    .select('id, agency_id, client_id, client_name, destination, views_count, status, customer_response, created_at, last_viewed_at, hotels, selected_hotel, expires_at, parent_offer_id, date_range')
+    .select('id, agency_id, client_id, client_name, destination, views_count, status, customer_response, created_at, last_viewed_at, hotels, selected_hotel, expires_at, parent_offer_id, date_range, passengers')
     .in('agency_id', ids)
     .order('created_at', { ascending: false })
     .limit(5000);
@@ -102,6 +102,14 @@ export default async function AnalyticsPage({
     for (const c of cl ?? []) sourceMap.set(c.id as string, (c.source as string) ?? 'unknown');
   }
 
+  // Every offer of this period's clients (any date): new vs returning, repeat buyers
+  let history: HistoryOffer[] = [];
+  if (hasFullAnalytics && view === 'hotels' && clientIds.length) {
+    const { data: h } = await supabase.from('offers').select('client_id, status, created_at')
+      .in('agency_id', ids).in('client_id', clientIds.slice(0, 1000)).limit(10000);
+    history = (h ?? []) as HistoryOffer[];
+  }
+
   // ── Numbers ────────────────────────────────────────────────────────────────
   const k      = calcKpis(rows);
   const kPrev  = calcKpis(prev);
@@ -113,7 +121,9 @@ export default async function AnalyticsPage({
   const bands     = byPriceBand(rows);
   const hotels    = topHotels(rows);
   const timing    = viewTiming(rows);
-  const repeat    = repeatClients(rows);
+  const values    = salesValue(rows);
+  const valuesPrev = salesValue(prev);
+  const cstats    = clientStats(rows, history, curStart);
   const tips      = calcInsights({ sources, dests, bands, timing, losses: lossList, k });
   const timingMax = Math.max(1, ...timing.parts.map(p => p.count));
   const leadRows  = byLeadTime(rows);
@@ -123,13 +133,6 @@ export default async function AnalyticsPage({
   const undated   = rows.filter(o => !tripStart(o.date_range, o.created_at)).length;
   const dayMax    = Math.max(1, ...timing.days.map(d => d.count));
 
-  // pipeline: value of sold offers by currency
-  const pipeline: Record<string, number> = {};
-  for (const o of rows) {
-    if (o.status !== 'selected' || !o.selected_hotel) continue;
-    const h = (o.hotels ?? []).find(x => x.name === o.selected_hotel);
-    if (h?.price) pipeline[h.currency ?? 'AZN'] = (pipeline[h.currency ?? 'AZN'] ?? 0) + h.price;
-  }
   const SYM: Record<string, string> = { AZN: '₼', USD: '$', EUR: '€' };
 
   // ── Attention Required / Hot Leads ────────────────────────────────────────
@@ -391,7 +394,7 @@ export default async function AnalyticsPage({
             </Card>
           </div>
 
-          <div className="grid lg:grid-cols-2 gap-6">
+          <div>
             {/* ── Hotels ───────────────────────────────────────────────── */}
             <Card title="Otellər" subtitle="Ən çox seçilən otellər və seçilmə faizi" flush>
               {hotels.length === 0 ? <div className="p-5"><Empty /></div> : (
@@ -412,26 +415,98 @@ export default async function AnalyticsPage({
               )}
             </Card>
 
-            {/* ── Value + loyalty ──────────────────────────────────────── */}
-            <Card title="Satışın dəyəri və sadiq müştərilər" subtitle="Seçilmiş otellərin məbləği (nəfər başına qiymətlə)">
-              <div className="space-y-5">
-                <div className="grid grid-cols-2 gap-3">
-                  {Object.keys(pipeline).length === 0 ? (
-                    <p className="col-span-2 text-sm text-slate-500">Bu dövrdə seçilmiş otel yoxdur.</p>
-                  ) : Object.entries(pipeline).map(([cur, total]) => (
-                    <div key={cur} className="rounded-lg border border-slate-200 px-4 py-3">
-                      <p className="section-title">{cur}</p>
-                      <p className="text-xl font-semibold text-ink mt-1 tracking-tight">{total.toLocaleString('az-AZ')} {SYM[cur] ?? cur}</p>
+          </div>
+
+          {/* ── Sales value ──────────────────────────────────────────── */}
+          <Card title="Satışın dəyəri" subtitle="Seçilən otelin tam qiyməti: nəfər başına qiymət böyüklərin sayına vurulur">
+            {values.length === 0 ? <Empty text="Bu dövrdə qiyməti yazılmış təklif yoxdur." /> : (
+              <div className="space-y-6">
+                {values.map(v => {
+                  const p = valuesPrev.find(x => x.currency === v.currency);
+                  const d = showDelta && p && p.soldTotal > 0 ? delta(v.soldTotal, p.soldTotal) : null;
+                  const sym = SYM[v.currency] ?? v.currency;
+                  const fmt = (n: number | null) => (n == null ? '—' : `${n.toLocaleString('az-AZ')} ${sym}`);
+                  return (
+                    <div key={v.currency}>
+                      {values.length > 1 && <p className="section-title mb-2">{v.currency}</p>}
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <ValueTile label="Satış həcmi" value={fmt(v.soldTotal)} sub={`${v.soldCount} satış`} tone="success"
+                          extra={d != null ? `${d > 0 ? '+' : ''}${d}% əvvəlki dövrə görə` : undefined} />
+                        <ValueTile label="Orta satış" value={fmt(v.avgDeal)} sub="bir sifariş" />
+                        <ValueTile label="Ən böyük satış" value={fmt(v.maxDeal)} sub="bu dövrdə" />
+                        <ValueTile label="Açıq təkliflər" value={fmt(v.openTotal)} sub={`${v.openCount} təklif cavab gözləyir`} tone="info" />
+                      </div>
+                      {(v.priceHighCount > 0 || v.lostCount > 0) && (
+                        <div className="mt-3 grid sm:grid-cols-2 gap-3">
+                          <div className="rounded-lg border border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
+                            <div>
+                              <p className="text-sm text-ink">“Qiymət yüksəkdir” deyənlər</p>
+                              <p className="text-xs text-slate-500">{v.priceHighCount} təklif · ucuz variant göndərilə bilər</p>
+                            </div>
+                            <p className="text-base font-semibold text-warning tnum whitespace-nowrap">{fmt(v.priceHighTotal)}</p>
+                          </div>
+                          <div className="rounded-lg border border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
+                            <div>
+                              <p className="text-sm text-ink">İtirilən</p>
+                              <p className="text-xs text-slate-500">{v.lostCount} təklif · maraqlanmır və ya müddəti bitib</p>
+                            </div>
+                            <p className="text-base font-semibold text-slate-500 tnum whitespace-nowrap">{fmt(v.lostTotal)}</p>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  ))}
-                </div>
-                <div className="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3">
-                  <p className="text-sm text-ink"><span className="font-semibold">{repeat.repeat}</span> müştəriyə bu dövrdə 2+ təklif göndərilib</p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {repeat.repeat > 0 ? `${repeat.repeatSold} nəfəri ən azı bir dəfə alıb — təkrar müştəriləri ayrıca izləyin.` : 'Təkrar müştərilər burada görünəcək.'}
-                  </p>
-                </div>
+                  );
+                })}
               </div>
+            )}
+          </Card>
+
+          {/* ── Clients ──────────────────────────────────────────────── */}
+          <div className="grid lg:grid-cols-2 gap-6">
+            <Card title="Müştərilər" subtitle={days ? 'Yeni və əvvəllər müraciət etmiş müştərilər' : 'Bütün dövr üzrə'}>
+              {cstats.clients === 0 ? <Empty /> : (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-3">
+                    <ValueTile label="Müştəri" value={String(cstats.clients)} sub="təklif alıb" />
+                    <ValueTile label="Alıb" value={String(cstats.newSold + cstats.returningSold)} sub={`${pctOf(cstats.newSold + cstats.returningSold, cstats.clients)}% müştəri`} tone="success" />
+                    <ValueTile label="Təkrar alan" value={String(cstats.repeatBuyers)} sub="2+ dəfə alıb" />
+                  </div>
+                  {days && (
+                    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                      <li className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+                        <span className="text-slate-700">Yeni müştərilər</span>
+                        <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.newClients}</span> · {cstats.newSold} alıb ({pctOf(cstats.newSold, cstats.newClients)}%)</span>
+                      </li>
+                      <li className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+                        <span className="text-slate-700">Qayıdan müştərilər</span>
+                        <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.returning}</span> · {cstats.returningSold} alıb ({pctOf(cstats.returningSold, cstats.returning)}%)</span>
+                      </li>
+                    </ul>
+                  )}
+                </div>
+              )}
+            </Card>
+
+            <Card title="Ən çox alan müştərilər" subtitle="Bu dövrdəki satışlara görə" flush>
+              {cstats.top.length === 0 ? <div className="p-5"><Empty text="Bu dövrdə satış yoxdur." /></div> : (
+                <ul className="divide-y divide-slate-100">
+                  {cstats.top.map(c => (
+                    <li key={c.key} className="px-5 py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        {c.key.startsWith('name:') ? (
+                          <p className="text-sm text-ink truncate">{c.name}</p>
+                        ) : (
+                          <Link href={`/dashboard/clients/${c.key}`} className="text-sm text-ink hover:text-brand-600 truncate block">{c.name}</Link>
+                        )}
+                        <p className="text-xs text-slate-500">{c.deals} satış</p>
+                      </div>
+                      <p className="text-sm font-semibold text-ink tnum text-right">
+                        {c.totals.map(t => `${t.value.toLocaleString('az-AZ')} ${SYM[t.currency] ?? t.currency}`).join(' · ') || '—'}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Card>
           </div>
         </>
@@ -513,6 +588,18 @@ export default async function AnalyticsPage({
 }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
+
+function ValueTile({ label, value, sub, extra, tone }: { label: string; value: string; sub: string; extra?: string; tone?: 'success' | 'info' }) {
+  const color = tone === 'success' ? 'text-success' : tone === 'info' ? 'text-info' : 'text-ink';
+  return (
+    <div className="rounded-lg border border-slate-200 px-4 py-3 min-w-0">
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className={`text-lg sm:text-xl font-semibold tracking-tight tnum mt-1 truncate ${color}`}>{value}</p>
+      <p className="text-xs text-slate-500 mt-0.5">{sub}</p>
+      {extra && <p className="text-xs text-slate-600 mt-1">{extra}</p>}
+    </div>
+  );
+}
 
 function Card({
   title,

@@ -301,3 +301,68 @@ test('tripStart reads hand-typed Azerbaijani dates', () => {
   assert.equal(tripStart('5–12 xyz'), null);
   assert.equal(leadDays(tripOffer('2026-11-20T10:00:00Z', '14–21 iyun')), 206);
 });
+
+import { adultsOf, offerValue, salesValue, clientStats } from '../lib/analytics';
+
+const valOffer = (o: Partial<AOffer>): AOffer => ({
+  id: Math.random().toString(36), agency_id: 'a', client_id: null, client_name: null, destination: 'Antalya',
+  views_count: 1, status: null, customer_response: null, created_at: '2027-01-10T10:00:00Z',
+  last_viewed_at: null, expires_at: null, selected_hotel: null, parent_offer_id: null, hotels: [], ...o,
+});
+
+test('offerValue counts per-person prices for every adult and uses the chosen hotel', () => {
+  assert.equal(adultsOf('2 böyük, 1 uşaq (3–12)'), 2);
+  assert.equal(adultsOf(''), 1);
+  const hotels = [
+    { name: 'A', price: 1000, currency: 'AZN', priceType: 'per_person' as const },
+    { name: 'B', price: 1500, currency: 'AZN', priceType: 'total' as const },
+  ];
+  // not sold: the cheapest deal — A is 2 × 1000 = 2000, B is 1500 in total
+  assert.deepEqual(offerValue(valOffer({ hotels, passengers: '2 böyük' })), { value: 1500, currency: 'AZN' });
+  assert.deepEqual(offerValue(valOffer({ hotels, passengers: '2 böyük', status: 'selected', selected_hotel: 'A' })), { value: 2000, currency: 'AZN' });
+  assert.equal(offerValue(valOffer({ hotels: [] })), null);
+});
+
+test('salesValue puts each offer in one bucket per currency', () => {
+  const NOW = Date.UTC(2027, 0, 20);
+  const h = (price: number, currency = 'AZN') => [{ name: 'H', price, currency, priceType: 'total' as const }];
+  const rows = [
+    valOffer({ hotels: h(3000), status: 'selected', selected_hotel: 'H' }),
+    valOffer({ hotels: h(1000), status: 'selected', selected_hotel: 'H' }),
+    valOffer({ hotels: h(500), customer_response: 'price_high' }),
+    valOffer({ hotels: h(700), customer_response: 'not_interested' }),
+    valOffer({ hotels: h(900), expires_at: '2027-01-15T00:00:00Z' }),          // expired → lost
+    valOffer({ hotels: h(400), expires_at: '2027-02-01T00:00:00Z' }),          // open
+    valOffer({ hotels: h(200, 'USD'), status: 'selected', selected_hotel: 'H' }),
+  ];
+  const [azn, usd] = salesValue(rows, NOW);
+  assert.equal(azn.currency, 'AZN');
+  assert.deepEqual([azn.soldCount, azn.soldTotal, azn.avgDeal, azn.maxDeal], [2, 4000, 2000, 3000]);
+  assert.deepEqual([azn.priceHighCount, azn.priceHighTotal], [1, 500]);
+  assert.deepEqual([azn.lostCount, azn.lostTotal], [2, 1600]);
+  assert.deepEqual([azn.openCount, azn.openTotal], [1, 400]);
+  assert.deepEqual([usd.currency, usd.soldTotal], ['USD', 200]);
+});
+
+test('clientStats tells new, returning and repeat buyers apart', () => {
+  const start = Date.UTC(2027, 0, 1);
+  const h = [{ name: 'H', price: 1000, currency: 'AZN', priceType: 'total' as const }];
+  const rows = [
+    valOffer({ client_id: 'c1', client_name: 'Leyla', hotels: h, status: 'selected', selected_hotel: 'H' }),
+    valOffer({ client_id: 'c1', client_name: 'Leyla', hotels: h }),
+    valOffer({ client_id: 'c2', client_name: 'Kamran', hotels: h, status: 'selected', selected_hotel: 'H' }),
+    valOffer({ client_id: 'c3', client_name: 'Aysel', hotels: h }),
+  ];
+  const history = [
+    { client_id: 'c1', status: 'selected', created_at: '2026-06-01T10:00:00Z' },   // bought last year too
+    { client_id: 'c1', status: 'selected', created_at: '2027-01-10T10:00:00Z' },
+    { client_id: 'c2', status: 'selected', created_at: '2027-01-10T10:00:00Z' },
+    { client_id: 'c3', status: null,       created_at: '2027-01-10T10:00:00Z' },
+  ];
+  const s = clientStats(rows, history, start);
+  assert.deepEqual([s.clients, s.newClients, s.newSold, s.returning, s.returningSold, s.repeatBuyers], [3, 2, 1, 1, 1, 1]);
+  assert.deepEqual(s.top.map(t => t.name), ['Leyla', 'Kamran']);
+  assert.deepEqual(s.top[0].totals, [{ currency: 'AZN', value: 1000 }]);
+  // all time: nobody is "returning"
+  assert.equal(clientStats(rows, history, null).returning, 0);
+});

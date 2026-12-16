@@ -23,7 +23,8 @@ export interface AOffer {
   selected_hotel: string | null;
   parent_offer_id: string | null;
   date_range?: string | null;     // "dd.mm.yyyy – dd.mm.yyyy (N gecə)", may be empty
-  hotels: { name: string; stars?: number; mealType?: string; price?: number; currency?: string }[] | null;
+  passengers?: string | null;     // "2 böyük, 1 uşaq (3–12)"
+  hotels: { name: string; stars?: number; mealType?: string; price?: number; currency?: string; priceType?: 'per_person' | 'total' }[] | null;
 }
 
 export const SOURCE_NAMES: Record<string, string> = {
@@ -381,4 +382,114 @@ export function byDepartureMonth(rows: AOffer[]): MonthRow[] {
     m.set(key, r);
   }
   return [...m.values()].sort((a, b) => a.key.localeCompare(b.key));
+}
+
+// ─── Sales value and clients ───────────────────────────────────────────────────
+
+/** Adults in "2 böyük, 1 uşaq"; 1 if not written (the customer page counts the same way). */
+export function adultsOf(passengers: string | null | undefined): number {
+  const m = (passengers ?? '').match(/(\d+)\s*böyük/);
+  const n = m ? parseInt(m[1], 10) : 1;
+  return n > 0 ? n : 1;
+}
+
+/**
+ * What a deal is worth: the chosen hotel for a sale, else the cheapest hotel.
+ * Per-person prices are multiplied by the adults, as on the customer page.
+ */
+export function offerValue(o: AOffer): { value: number; currency: string } | null {
+  const hs = (o.hotels ?? []).filter(h => typeof h.price === 'number' && h.price > 0);
+  if (!hs.length) return null;
+  const total = (h: typeof hs[number]) => (h.priceType === 'total' ? h.price! : h.price! * adultsOf(o.passengers));
+  const chosen = isSold(o) && o.selected_hotel ? hs.find(h => h.name === o.selected_hotel) : undefined;
+  const h = chosen ?? hs.reduce((a, b) => (total(b) < total(a) ? b : a));
+  return { value: Math.round(total(h)), currency: h.currency ?? 'AZN' };
+}
+
+export interface ValueRow {
+  currency: string;
+  soldCount: number; soldTotal: number; avgDeal: number | null; maxDeal: number | null;
+  openCount: number; openTotal: number;        // still valid, no answer against
+  priceHighCount: number; priceHighTotal: number;
+  lostCount: number; lostTotal: number;        // "maraqlanmır" or expired without a sale
+}
+
+/** Sales, open and lost value per currency (AZN first). Every offer lands in exactly one bucket. */
+export function salesValue(rows: AOffer[], now = Date.now()): ValueRow[] {
+  const m = new Map<string, ValueRow>();
+  for (const o of rows) {
+    const v = offerValue(o);
+    if (!v) continue;
+    const r = m.get(v.currency) ?? { currency: v.currency, soldCount: 0, soldTotal: 0, avgDeal: null, maxDeal: null, openCount: 0, openTotal: 0, priceHighCount: 0, priceHighTotal: 0, lostCount: 0, lostTotal: 0 };
+    const expired = !!o.expires_at && new Date(o.expires_at).getTime() < now;
+    if (isSold(o)) {
+      r.soldCount++; r.soldTotal += v.value; r.maxDeal = Math.max(r.maxDeal ?? 0, v.value);
+    } else if (o.customer_response === 'not_interested' || expired) {
+      r.lostCount++; r.lostTotal += v.value;
+    } else if (o.customer_response === 'price_high') {
+      r.priceHighCount++; r.priceHighTotal += v.value;
+    } else {
+      r.openCount++; r.openTotal += v.value;
+    }
+    m.set(v.currency, r);
+  }
+  return [...m.values()]
+    .map(r => ({ ...r, avgDeal: r.soldCount ? Math.round(r.soldTotal / r.soldCount) : null }))
+    .sort((a, b) => (a.currency === 'AZN' ? -1 : b.currency === 'AZN' ? 1 : b.soldTotal - a.soldTotal));
+}
+
+export interface HistoryOffer { client_id: string | null; status: string | null; created_at: string }
+
+export interface ClientStats {
+  clients: number;
+  newClients: number; newSold: number;             // first offer ever in this period
+  returning: number; returningSold: number;        // had an offer before this period
+  repeatBuyers: number;                            // bought 2+ times, all time
+  top: { key: string; name: string; deals: number; totals: { currency: string; value: number }[] }[];
+}
+
+/**
+ * Who the clients of a period are. `history` is every offer of these clients
+ * (any date), used to tell new from returning ones; `periodStart` null = all time,
+ * where nobody can be "returning" and only repeat buyers are counted.
+ */
+export function clientStats(rows: AOffer[], history: HistoryOffer[], periodStart: number | null, topN = 5): ClientStats {
+  const keyOf = (o: AOffer) => o.client_id ?? (o.client_name ? `name:${o.client_name.trim().toLowerCase()}` : null);
+  const per = new Map<string, { name: string; sold: number; deals: number; totals: Map<string, number> }>();
+  for (const o of rows) {
+    const k = keyOf(o);
+    if (!k) continue;
+    const c = per.get(k) ?? { name: o.client_name?.trim() || 'Adsız müştəri', sold: 0, deals: 0, totals: new Map() };
+    if (isSold(o)) {
+      c.sold++; c.deals++;
+      const v = offerValue(o);
+      if (v) c.totals.set(v.currency, (c.totals.get(v.currency) ?? 0) + v.value);
+    }
+    per.set(k, c);
+  }
+
+  const earlier = new Set<string>();
+  const soldEver = new Map<string, number>();
+  for (const h of history) {
+    if (!h.client_id) continue;
+    if (periodStart != null && new Date(h.created_at).getTime() < periodStart) earlier.add(h.client_id);
+    if (h.status === 'selected') soldEver.set(h.client_id, (soldEver.get(h.client_id) ?? 0) + 1);
+  }
+
+  let newClients = 0, newSold = 0, returning = 0, returningSold = 0, repeatBuyers = 0;
+  for (const [k, c] of per) {
+    const isReturning = periodStart != null && earlier.has(k);
+    if (isReturning) { returning++; if (c.sold) returningSold++; }
+    else { newClients++; if (c.sold) newSold++; }
+    const bought = k.startsWith('name:') ? c.sold : Math.max(soldEver.get(k) ?? 0, c.sold);
+    if (bought >= 2) repeatBuyers++;
+  }
+
+  const top = [...per.entries()]
+    .filter(([, c]) => c.deals > 0)
+    .map(([key, c]) => ({ key, name: c.name, deals: c.deals, totals: [...c.totals].map(([currency, value]) => ({ currency, value })).sort((a, b) => (a.currency === 'AZN' ? -1 : b.currency === 'AZN' ? 1 : b.value - a.value)) }))
+    .sort((a, b) => b.deals - a.deals || (b.totals[0]?.value ?? 0) - (a.totals[0]?.value ?? 0))
+    .slice(0, topN);
+
+  return { clients: per.size, newClients, newSold, returning, returningSold, repeatBuyers, top };
 }

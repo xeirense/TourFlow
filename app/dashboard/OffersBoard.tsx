@@ -125,7 +125,7 @@ export default function OffersBoard({
       <section className={`card-lg overflow-hidden transition-opacity ${pending ? 'opacity-60' : ''}`}>
         <div className="card-head">
           <h2 className="card-title">{title}</h2>
-          <span className="text-xs text-slate-500 tabular-nums">{periodLabel.toLowerCase()} · {shown.length} təklif · yenidən köhnəyə</span>
+          <span className="text-xs text-slate-500 tabular-nums">{shown.length} təklif</span>
         </div>
 
         {shown.length === 0 ? (
