@@ -10,6 +10,7 @@ import {
 import UpgradeSection from '@/app/components/UpgradeSection';
 import { getAgencyPlan } from '@/lib/plan-server';
 import Icon from '@/app/components/Icon';
+import InfoTip from '@/app/components/InfoTip';
 import { PageTitle } from '@/app/components/AppHeader';
 import {
   type AOffer, kpis as calcKpis, losses as calcLosses, byDestination, bySource, byPriceBand,
@@ -210,11 +211,11 @@ export default async function AnalyticsPage({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard label="Göndərilən təklif" value={k.sent} sub={showDelta ? `əvvəlki dövr: ${kPrev.sent}` : 'ədəd'}
           d={showDelta ? delta(k.sent, kPrev.sent) : undefined} sig={countChangeSignificant(k.sent, kPrev.sent)} />
-        <KpiCard label="Baxılıb" value={`${k.viewedPct}%`} sub={`${k.viewed} təklif açılıb`}
+        <KpiCard label="Baxılıb" info="Müştərinin ən azı bir dəfə açdığı təkliflər." value={`${k.viewedPct}%`} sub={`${k.viewed} təklif açılıb`}
           d={showDelta ? delta(k.viewedPct, kPrev.viewedPct) : undefined} sig={rateChangeSignificant(k.viewed, k.sent, kPrev.viewed, kPrev.sent)} />
-        <KpiCard label="Satış (otel seçilib)" value={k.sold} sub={`təkliflərin ${k.conversion}%-i satılıb`}
+        <KpiCard label="Satış (otel seçilib)" info={`Müştəri təklifdə otel seçəndə təklif satılmış sayılır. ${'Göndərilən təkliflərin neçə faizi satılıb. Məsələn, 10 təklifdən 3-ü satılıbsa — 30%.'}`} value={k.sold} sub={`təkliflərin ${k.conversion}%-i satılıb`}
           d={showDelta ? delta(k.sold, kPrev.sold) : undefined} sig={countChangeSignificant(k.sold, kPrev.sold)} accent />
-        <KpiCard label="Orta qiymət, nəfər" value={money(k.avgDeal)} sub="satılan turlarda, AZN"
+        <KpiCard label="Orta qiymət, nəfər" info="Satılan təkliflərdə seçilən otelin bir nəfər üçün orta qiyməti. Yalnız AZN ilə olan qiymətlər daxildir." value={money(k.avgDeal)} sub="satılan turlarda, AZN"
           d={showDelta && k.avgDeal != null && kPrev.avgDeal != null ? delta(k.avgDeal, kPrev.avgDeal) : undefined} sig={false} />
       </div>
       {showDelta && (
@@ -252,6 +253,7 @@ export default async function AnalyticsPage({
           <div className="flex items-center gap-2 mb-2.5">
             <Icon name="zap" className="w-4 h-4 text-brand-700" />
             <h2 className="card-title">Bu dövr üçün nəticələr</h2>
+            <InfoTip label="Nəticələr: izah" text="Hər bənd seçilmiş dövrün təklif və satış saylarından hesablanır. “Fərq etibarlıdır” — say kifayət qədərdir və fərq təsadüfi deyil. “Fərq hələ etibarlı deyil” — fərq görünür, amma təklif azdır, nəticə dəyişə bilər." />
           </div>
           <ul className="space-y-1.5">
             {tips.slice(0, 3).map(t => (
@@ -308,7 +310,7 @@ export default async function AnalyticsPage({
         <>
           <div className="grid lg:grid-cols-2 gap-6">
             {/* ── Funnel ───────────────────────────────────────────────── */}
-            <Card title="Təklifdən satışa" subtitle="Hər mərhələyə çatan təklif sayı">
+            <Card title="Təklifdən satışa" subtitle="Hər mərhələyə çatan təklif sayı" info="Faiz göndərilən bütün təkliflərə görədir. “Cavab verib” — müştəri təklifdə cavab düyməsini basıb və ya otel seçib. “Satış” — müştəri otel seçib.">
               {k.sent === 0 ? <Empty /> : (
                 <div className="space-y-4">
                   <FunnelStep step={1} label="Göndərilib"            count={k.sent}      total={k.sent} />
@@ -317,7 +319,8 @@ export default async function AnalyticsPage({
                   <FunnelStep step={4} label="Satış (otel seçilib)"  count={k.sold}      total={k.sent} strong />
                   {k.medianHoursToView != null && (
                     <p className="text-xs text-slate-500 pt-1">
-                      Göndərildikdən son baxışa qədər orta vaxt (median): <span className="font-medium text-ink">{k.medianHoursToView < 1 ? '1 saatdan az' : `${k.medianHoursToView} saat`}</span> · {k.viewed} açılmış təklif üzrə.
+                      Göndərildikdən son baxışa qədər orta vaxt: <span className="font-medium text-ink">{k.medianHoursToView < 1 ? '1 saatdan az' : `${k.medianHoursToView} saat`}</span> · {k.viewed} açılmış təklif üzrə{' '}
+                      <InfoTip label="Orta vaxt: izah" text="Median: təkliflərin yarısı bu vaxtdan tez, yarısı gec açılıb. Bir neçə çox gec baxış nəticəni pozmur." />
                     </p>
                   )}
                 </div>
@@ -325,7 +328,7 @@ export default async function AnalyticsPage({
             </Card>
 
             {/* ── Where sales are lost ─────────────────────────────────── */}
-            <Card title="Satış harada itir?" subtitle={`Satılmayan ${unsold} təklifin səbəbi (${k.sent} təklif − ${k.sold} satış)`}>
+            <Card title="Satış harada itir?" subtitle={`Satılmayan ${unsold} təklifin səbəbi`} info={`${k.sent} göndərilən təklifdən ${k.sold}-i satılıb, ${unsold}-i satılmayıb. Hər satılmayan təklif yalnız bir səbəbdə sayılır, ona görə cəm ${unsold}-ə bərabərdir. “Aktiv” — müddəti hələ bitməyib, müştəri hələ seçə bilər.`}>
               {unsold === 0 ? <Empty text="Bu dövrdə itirilmiş təklif yoxdur." /> : (
                 <div className="space-y-4">
                   {lossList.map(l => (
@@ -353,7 +356,7 @@ export default async function AnalyticsPage({
       {hasFullAnalytics && view === 'channels' && (
         <>
           {/* ── Channels ─────────────────────────────────────────────────── */}
-          <Card title="Müraciət kanalları" subtitle="Müştərinin gəldiyi kanal üzrə təklif və satışlar" flush>
+          <Card title="Müraciət kanalları" subtitle="Müştərinin gəldiyi kanal üzrə təklif və satışlar" info="Kanal müştəri kartında seçilən mənbədir. Mənbəsi yazılmayan müştərilər “Bilinmir” sətrindədir." flush>
             {sources.length === 0 ? <div className="p-5"><Empty /></div> : (
               <GroupTable rows={sources} firstCol="Kanal" />
             )}
@@ -371,7 +374,7 @@ export default async function AnalyticsPage({
 
           <div>
             {/* ── Price bands ──────────────────────────────────────────── */}
-            <Card title="Qiymət aralıqları" subtitle="Nəfər başına qiymət, AZN. Satılan təkliflərdə seçilən otel, digərlərində ən ucuz otel götürülür">
+            <Card title="Qiymət aralıqları" subtitle="Bir nəfər üçün qiymət, AZN" info="Satılan təkliflərdə seçilən otelin qiyməti, digərlərində təklifdəki ən ucuz otelin qiyməti götürülür. Qiyməti başqa valyutada olan təkliflər daxil deyil.">
               {bands.every(b => b.sent === 0) ? <Empty /> : (
                 <div className="space-y-4">
                   {bands.map(b => (
@@ -453,7 +456,7 @@ export default async function AnalyticsPage({
           </div>
 
           {/* ── Sales value ──────────────────────────────────────────── */}
-          <Card title="Satışın dəyəri" subtitle="Seçilən otelin qiyməti: nəfər başına qiymət böyüklərin sayına vurulur, paket qiyməti olduğu kimi götürülür">
+          <Card title="Satışın dəyəri" subtitle="Satılan və açıq təkliflərin məbləği" info="Satılan təklifdə seçilən otelin, digərlərində ən ucuz otelin qiyməti götürülür. Nəfər başına qiymət böyüklərin sayına vurulur, paket qiyməti olduğu kimi qalır. Hər valyuta ayrıca hesablanır.">
             {values.length === 0 ? <Empty text="Bu dövrdə qiyməti yazılmış təklif yoxdur." /> : (
               <div className="space-y-6">
                 {values.map(v => {
@@ -578,8 +581,9 @@ export default async function AnalyticsPage({
           <Card
             title="Müştərilər səfərdən nə qədər əvvəl müraciət edir?"
             subtitle={leadMed != null
-              ? `Təklif göndərilən gündən səfərin başlanmasına qədər. Orta vaxt (median): ${leadMed} gün, səfər tarixi yazılmış ${datedCount} təklif üzrə`
+              ? `Orta vaxt: ${leadMed} gün · səfər tarixi yazılmış ${datedCount} təklif üzrə`
               : 'Təklif göndərildiyi gündən səfərin başlanmasına qədər'}
+            info="Təklifin göndərildiyi gündən səfərin başladığı günə qədər olan vaxt. Orta vaxt median ilə hesablanır: təkliflərin yarısında bu vaxt daha az, yarısında daha çoxdur. Səfər tarixi yazılmayan təkliflər daxil deyil."
             flush
           >
             {leadRows.every(r => r.sent === 0) ? <div className="p-5"><Empty text="Bu dövrdə səfər tarixi yazılmış təklif yoxdur." /></div> : (
@@ -672,10 +676,12 @@ function Card({
   subtitle,
   badge,
   flush,
+  info,
   children,
 }: {
   title: string;
   subtitle?: string;
+  info?: React.ReactNode;
   badge?: number;
   flush?: boolean;
   children: React.ReactNode;
@@ -684,7 +690,7 @@ function Card({
     <section className="card">
       <div className="px-5 pt-4 pb-3 flex items-start justify-between gap-3 border-b border-slate-100">
         <div>
-          <h2 className="text-sm font-semibold text-ink">{title}</h2>
+          <h2 className="text-sm font-semibold text-ink flex items-center gap-1.5">{title}{info && <InfoTip text={info} label={`${title}: izah`} />}</h2>
           {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
         </div>
         {badge !== undefined && <span className="pill pill-neutral">{badge}</span>}
@@ -700,6 +706,7 @@ function Empty({ text = 'Bu dövrdə məlumat yoxdur.' }: { text?: string }) {
 
 function KpiCard({
   label,
+  info,
   value,
   sub,
   accent,
@@ -707,6 +714,7 @@ function KpiCard({
   sig,
 }: {
   label: string;
+  info?: string;
   value: number | string;
   sub: string;
   accent?: boolean;
@@ -716,7 +724,7 @@ function KpiCard({
   return (
     <div className="card px-4 py-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="section-title">{label}</p>
+        <p className="section-title flex items-center gap-1">{label}{info && <InfoTip text={info} label={`${label}: izah`} />}</p>
         {d !== undefined && d !== null && d !== 0 && (
           <span
             className={`text-xs font-medium ${!sig ? 'text-slate-400' : d > 0 ? 'text-brand-700' : 'text-red-600'}`}
@@ -743,7 +751,9 @@ function GroupTable({ rows, firstCol, showPrice }: { rows: import('@/lib/analyti
             <th className="text-right font-medium px-3 py-2.5">Təklif</th>
             <th className="text-right font-medium px-3 py-2.5">Baxılıb</th>
             <th className="text-right font-medium px-3 py-2.5">Satış</th>
-            <th className="text-right font-medium px-3 py-2.5 whitespace-nowrap" title="Göndərilən təkliflərin neçə faizi satılıb">Satış faizi</th>
+            <th className="text-right font-medium px-3 py-2.5 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1">Satış faizi<InfoTip label="Satış faizi: izah" text={`${'Göndərilən təkliflərin neçə faizi satılıb. Məsələn, 10 təklifdən 3-ü satılıbsa — 30%.'}${rows.some(r => r.sent > 0 && r.sent < 5) ? ' 5-dən az təklifi olan sətirlərdə faiz boz göstərilir, çünki say azdır.' : ''}`} /></span>
+            </th>
             {showPrice && <th className="text-right font-medium px-5 py-2.5 whitespace-nowrap">Orta qiymət, nəfər</th>}
           </tr>
         </thead>
@@ -762,10 +772,6 @@ function GroupTable({ rows, firstCol, showPrice }: { rows: import('@/lib/analyti
           ))}
         </tbody>
       </table>
-      <p className="px-5 py-2.5 border-t border-slate-100 text-xs text-slate-500">
-        Satış faizi: göndərilən təkliflərin neçə faizi satılıb. Məsələn, 10 təklifdən 3-ü satılıbsa — 30%.
-        {rows.some(r => r.sent > 0 && r.sent < 5) && ' 5-dən az təklifi olan sətirlərdə faiz boz göstərilir, çünki say azdır.'}
-      </p>
     </div>
   );
 }

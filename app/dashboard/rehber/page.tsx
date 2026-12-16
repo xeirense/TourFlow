@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import InfoTip from '@/app/components/InfoTip';
 import { redirect } from 'next/navigation';
 import { getAuth } from '@/lib/auth';
 import { requireOwner, profileNames } from '@/lib/role';
@@ -272,7 +273,7 @@ export default async function OwnerPanelPage({
                 <th className="font-medium px-3 py-2.5 text-right">Təklif</th>
                 <th className="font-medium px-3 py-2.5 text-right">Baxılıb</th>
                 <th className="font-medium px-3 py-2.5 text-right">Otel seçib</th>
-                <th className="font-medium px-3 py-2.5 text-right" title="Göndərilən təkliflərin neçə faizi satılıb">Satış faizi</th>
+                <th className="font-medium px-3 py-2.5 text-right whitespace-nowrap"><span className="inline-flex items-center gap-1">Satış faizi<InfoTip label="Satış faizi: izah" text="Menecerin göndərdiyi təkliflərin neçə faizi satılıb. Məsələn, 10 təklifdən 3-ü satılıbsa — 30%." /></span></th>
                 <th className="font-medium px-4 sm:px-5 py-2.5 text-right">Gecikən iş</th>
               </tr>
             </thead>
