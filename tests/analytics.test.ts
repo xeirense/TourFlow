@@ -241,3 +241,51 @@ test('large agency: 5000 offers compute quickly and add up', () => {
   assert.equal(d.reduce((s, x) => s + x.sent, 0), 5000);
   assert.ok(Date.now() - t0 < 500, 'under half a second');
 });
+
+import { tripStart, leadDays, byLeadTime, medianLeadDays, byDepartureMonth } from '../lib/analytics';
+
+const tripOffer = (created: string, range: string, sold = false): AOffer => ({
+  id: Math.random().toString(36), agency_id: 'a', client_id: null, client_name: null, destination: 'Antalya',
+  views_count: 1, status: sold ? 'selected' : null, customer_response: null, created_at: created,
+  last_viewed_at: null, expires_at: null, selected_hotel: null, parent_offer_id: null, hotels: [], date_range: range,
+});
+
+test('tripStart reads the first date and rejects bad ones', () => {
+  assert.equal(tripStart('12.06.2027 – 19.06.2027 (7 gecə)')?.toISOString().slice(0, 10), '2027-06-12');
+  assert.equal(tripStart(''), null);
+  assert.equal(tripStart(null), null);
+  assert.equal(tripStart('31.02.2027 – 05.03.2027'), null);
+});
+
+test('leadDays counts calendar days from sending to departure', () => {
+  assert.equal(leadDays(tripOffer('2027-06-01T22:00:00Z', '12.06.2027 – 19.06.2027')), 11);
+  assert.equal(leadDays(tripOffer('2027-06-20T10:00:00Z', '12.06.2027 – 19.06.2027')), null); // trip already started
+  assert.equal(leadDays(tripOffer('2027-06-01T10:00:00Z', '')), null);
+});
+
+test('byLeadTime lists every band in order and counts sales', () => {
+  const rows = [
+    tripOffer('2027-06-01T10:00:00Z', '05.06.2027 – 10.06.2027', true),   // 4 days
+    tripOffer('2027-01-01T10:00:00Z', '01.03.2027 – 08.03.2027'),          // 59 days
+    tripOffer('2027-01-01T10:00:00Z', '01.09.2027 – 08.09.2027', true),    // 243 days
+    tripOffer('2027-01-01T10:00:00Z', ''),                                 // unknown: left out
+  ];
+  const b = byLeadTime(rows);
+  assert.deepEqual(b.map(r => r.key), ['l1', 'l2', 'l3', 'l4', 'l5']);
+  assert.deepEqual(b.map(r => r.sent), [1, 0, 1, 0, 1]);
+  assert.deepEqual(b.map(r => r.sold), [1, 0, 0, 0, 1]);
+  assert.equal(b[0].conversion, 100);
+  assert.equal(medianLeadDays(rows), 59);
+  assert.equal(medianLeadDays([]), null);
+});
+
+test('byDepartureMonth groups by trip start month in calendar order', () => {
+  const rows = [
+    tripOffer('2027-01-01T10:00:00Z', '10.07.2027 – 17.07.2027', true),
+    tripOffer('2027-01-01T10:00:00Z', '02.06.2027 – 09.06.2027'),
+    tripOffer('2027-01-01T10:00:00Z', '28.07.2027 – 04.08.2027'),
+  ];
+  const m = byDepartureMonth(rows);
+  assert.deepEqual(m.map(r => r.label), ['İyun 2027', 'İyul 2027']);
+  assert.deepEqual(m.map(r => [r.sent, r.sold]), [[1, 0], [2, 1]]);
+});

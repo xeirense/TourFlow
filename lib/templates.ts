@@ -102,3 +102,23 @@ export function cleanTemplateBody(body: Record<string, unknown>) {
     note:        str(body.note, 1000) || null,
   };
 }
+
+/** Lower-case and drop Azerbaijani/Turkish letters, so "dubay", "Dubay" and "DUBAY" match, and "seki" finds "Şəki". */
+export function foldSearch(text: string): string {
+  return text
+    .toLocaleLowerCase('az')
+    .replace(/[əä]/g, 'e').replace(/ı/g, 'i').replace(/i̇/g, 'i').replace(/ö/g, 'o').replace(/ü/g, 'u')
+    .replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g')
+    .replace(/\s+/g, ' ').trim();
+}
+
+/** Template search: every word must appear in the name, destination, or a hotel's name, city or country. */
+export function matchesTemplate(t: Pick<OfferTemplateRow, 'name' | 'destination' | 'hotels'>, query: string): boolean {
+  const words = foldSearch(query).split(' ').filter(Boolean);
+  if (!words.length) return true;
+  const hay = foldSearch([
+    t.name, t.destination,
+    ...(t.hotels ?? []).flatMap(h => [h.name, h.city, h.country]),
+  ].filter(Boolean).join(' '));
+  return words.every(w => hay.includes(w));
+}

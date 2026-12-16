@@ -26,19 +26,37 @@ export default function Onboarding({ steps, userId }: { steps: OnboardingStep[];
     setHidden(localStorage.getItem(storageKey) === '1');
   }, [storageKey]);
 
+  const [open, setOpen] = useState(false);
   const doneCount = steps.filter(s => s.done).length;
   if (hidden || doneCount === steps.length) return null;
+  const next = steps.find(s => !s.done)!;
 
+  // Compact by default: one line with progress and the next step; the full list on demand.
   return (
-    <section className="card">
-      <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-sm font-semibold text-ink">TourFlow-a xoş gəlmisiniz</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Hesabı tam hazırlamaq üçün {steps.length} addım · {doneCount}/{steps.length} tamamlanıb
+    <section className="card-lg overflow-hidden">
+      <div className="flex items-center gap-3 px-4 py-2.5">
+        <span className="relative w-8 h-8 flex-shrink-0" aria-hidden="true">
+          <svg viewBox="0 0 36 36" className="w-8 h-8 -rotate-90">
+            <circle cx="18" cy="18" r="15" fill="none" stroke="#E2E8F0" strokeWidth="4" />
+            <circle cx="18" cy="18" r="15" fill="none" stroke="#0051D5" strokeWidth="4" strokeLinecap="round"
+              strokeDasharray={`${(doneCount / steps.length) * 94.2} 94.2`} />
+          </svg>
+        </span>
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex-1 min-w-0 text-left">
+          <p className="text-sm text-ink truncate">
+            <span className="font-medium">Hesabın hazırlığı {doneCount}/{steps.length}</span>
+            <span className="text-slate-500"> · növbəti: {next.title}</span>
           </p>
-        </div>
+        </button>
+        <Link href={next.href} className="btn btn-sm btn-secondary flex-shrink-0 hidden sm:inline-flex">
+          <Icon name={next.icon} className="w-3.5 h-3.5" />
+          {next.cta}
+        </Link>
+        <button type="button" onClick={() => setOpen(o => !o)} className="btn btn-sm btn-ghost px-2" aria-label={open ? 'Siyahını bağla' : 'Bütün addımlar'} title={open ? 'Bağla' : 'Bütün addımlar'}>
+          <Icon name="down" className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
         <button
+          type="button"
           onClick={() => { localStorage.setItem(storageKey, '1'); setHidden(true); }}
           className="btn btn-sm btn-ghost px-2"
           aria-label="Gizlət"
@@ -47,32 +65,21 @@ export default function Onboarding({ steps, userId }: { steps: OnboardingStep[];
           <Icon name="x" className="w-4 h-4" />
         </button>
       </div>
-      <div className="h-1 bg-slate-100">
-        <div className="h-full bg-brand-600 transition-all" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
-      </div>
-      <ol className="divide-y divide-slate-100">
-        {steps.map((s, i) => (
-          <li key={s.key} className="flex items-center gap-4 px-5 py-3.5">
-            <span
-              className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-semibold ${
-                s.done ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500'
-              }`}
-            >
-              {s.done ? <Icon name="check" className="w-3.5 h-3.5" strokeWidth={2.5} /> : i + 1}
-            </span>
-            <div className="flex-1 min-w-0">
-              <p className={`text-sm ${s.done ? 'text-slate-400 line-through' : 'text-ink'}`}>{s.title}</p>
-              {!s.done && <p className="text-xs text-slate-500 mt-0.5">{s.desc}</p>}
-            </div>
-            {!s.done && (
-              <Link href={s.href} className="btn btn-sm btn-secondary flex-shrink-0">
-                <Icon name={s.icon} className="w-3.5 h-3.5" />
-                {s.cta}
-              </Link>
-            )}
-          </li>
-        ))}
-      </ol>
+      {open && (
+        <ol className="border-t border-slate-100 divide-y divide-slate-100">
+          {steps.map(s => (
+            <li key={s.key} className="flex items-center gap-3 px-4 py-2">
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 ${s.done ? 'bg-brand-600 text-white' : 'border border-slate-300'}`}>
+                {s.done && <Icon name="check" className="w-3 h-3" strokeWidth={2.5} />}
+              </span>
+              <p className={`flex-1 min-w-0 text-sm truncate ${s.done ? 'text-slate-400 line-through' : 'text-ink'}`}>{s.title}</p>
+              {!s.done && (
+                <Link href={s.href} className="text-xs font-medium text-brand-600 hover:underline flex-shrink-0">{s.cta}</Link>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

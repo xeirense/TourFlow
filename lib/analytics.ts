@@ -22,6 +22,7 @@ export interface AOffer {
   expires_at: string | null;
   selected_hotel: string | null;
   parent_offer_id: string | null;
+  date_range?: string | null;     // "dd.mm.yyyy – dd.mm.yyyy (N gecə)", may be empty
   hotels: { name: string; stars?: number; mealType?: string; price?: number; currency?: string }[] | null;
 }
 
@@ -283,4 +284,71 @@ export function insights(input: {
 export function delta(cur: number, prev: number): number | null {
   if (prev === 0) return cur > 0 ? null : 0;
   return Math.round(((cur - prev) / prev) * 100);
+}
+
+// ─── Booking window and season (from the trip dates written in the offer) ─────
+
+/** First date of a date_range like "12.06.2027 – 19.06.2027 (7 gecə)", as UTC midnight; null if absent or invalid. */
+export function tripStart(dateRange: string | null | undefined): Date | null {
+  const m = (dateRange ?? '').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  if (!m) return null;
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d ? date : null;
+}
+
+/** How long before departure the offer was sent. */
+export const LEAD_BANDS = [
+  { key: 'l1', label: '2 həftədən az', min: 0,   max: 14 },
+  { key: 'l2', label: '2–4 həftə',     min: 14,  max: 30 },
+  { key: 'l3', label: '1–2 ay',        min: 30,  max: 60 },
+  { key: 'l4', label: '2–4 ay',        min: 60,  max: 120 },
+  { key: 'l5', label: '4 aydan çox',   min: 120, max: Infinity },
+];
+
+/** Days from sending the offer to the trip start; null if the trip date is unknown or before the offer. */
+export function leadDays(o: AOffer): number | null {
+  const start = tripStart(o.date_range);
+  if (!start) return null;
+  const sent = new Date(o.created_at);
+  const sentDay = Date.UTC(sent.getUTCFullYear(), sent.getUTCMonth(), sent.getUTCDate());
+  const days = Math.round((start.getTime() - sentDay) / 86_400_000);
+  return days >= 0 ? days : null;
+}
+
+/** Offers grouped by how far ahead the trip was; every band is listed, in order. */
+export function byLeadTime(rows: AOffer[]): GroupRow[] {
+  const res = group(rows, o => {
+    const d = leadDays(o);
+    if (d == null) return null;
+    const b = LEAD_BANDS.find(b => d >= b.min && d < b.max)!;
+    return { key: b.key, label: b.label };
+  });
+  return LEAD_BANDS.map(b => res.find(r => r.key === b.key) ?? { key: b.key, label: b.label, sent: 0, viewed: 0, sold: 0, conversion: 0, avgPrice: null, priceHigh: 0 });
+}
+
+/** Median days between the offer and the trip, over offers with a known trip date. */
+export function medianLeadDays(rows: AOffer[]): number | null {
+  const ds = rows.map(leadDays).filter((d): d is number => d != null).sort((a, b) => a - b);
+  if (!ds.length) return null;
+  const mid = Math.floor(ds.length / 2);
+  return ds.length % 2 ? ds[mid] : Math.round((ds[mid - 1] + ds[mid]) / 2);
+}
+
+const MONTHS_AZ = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun', 'İyul', 'Avqust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr'];
+
+export interface MonthRow { key: string; label: string; sent: number; sold: number }
+
+/** Demand by departure month (trip start), in calendar order. */
+export function byDepartureMonth(rows: AOffer[]): MonthRow[] {
+  const m = new Map<string, MonthRow>();
+  for (const o of rows) {
+    const d = tripStart(o.date_range);
+    if (!d) continue;
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const r = m.get(key) ?? { key, label: `${MONTHS_AZ[d.getUTCMonth()]} ${d.getUTCFullYear()}`, sent: 0, sold: 0 };
+    r.sent++; if (isSold(o)) r.sold++;
+    m.set(key, r);
+  }
+  return [...m.values()].sort((a, b) => a.key.localeCompare(b.key));
 }

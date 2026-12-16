@@ -8,7 +8,7 @@ import { agencyHasFeature } from '@/lib/plan-server';
 import TodayReminders from './TodayReminders';
 import LiveRefresh from './LiveRefresh';
 import OffersBoard, { type BoardOffer } from './OffersBoard';
-import { OFFER_STATUS, type OfferStatusKey } from './offer-status';
+import { OFFER_STATUS, OFFER_PERIODS, OFFER_LIST_LIMIT, parseOfferPeriod, dayGroup, type OfferStatusKey } from './offer-status';
 import Onboarding, { type OnboardingStep } from './Onboarding';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
@@ -98,6 +98,7 @@ function toBoard(o: OfferRow, sender: string | null): BoardOffer {
     hotelsCount: o.hotels?.length ?? 0,
     hotelLabel: o.hotels?.length ? (o.hotels.length === 1 ? o.hotels[0].name : `${o.hotels.length} otel variantı`) : null,
     created: formatDate(o.created_at),
+    group: dayGroup(o.created_at),
     seen: expired ? 'Müddəti bitib' : o.last_viewed_at ? `Son baxış ${timeAgo(o.last_viewed_at)}` : 'Hələ açılmayıb',
     seenMuted: expired,
     expiresSoon: !expired && daysLeft !== null && daysLeft <= 7 ? `${daysLeft} gün qalıb` : null,
@@ -135,6 +136,12 @@ export default async function DashboardPage({
     : <ManagerDashboard me={me} sp={sp} siteUrl={siteUrl} />;
 }
 
+/** Limits an offers query to the chosen period (by the day the offer was sent). */
+function offersSince<Q extends { gte: (col: string, v: string) => Q }>(q: Q, period: string): Q {
+  const days = OFFER_PERIODS.find(p => p.key === period)?.days;
+  return days ? q.gte('created_at', new Date(Date.now() - days * 86_400_000).toISOString()) : q;
+}
+
 const OFFER_COLUMNS = 'id, client_name, destination, date_range, nights, hotels, created_at, views_count, selected_hotel, status, customer_response, expires_at, last_viewed_at, parent_offer_id, customer_note, created_by, agency_id, client_phone';
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -142,12 +149,13 @@ const OFFER_COLUMNS = 'id, client_name, destination, date_range, nights, hotels,
 // ═════════════════════════════════════════════════════════════════════════════
 async function ManagerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Record<string, string>; siteUrl: string }) {
   const status = (OFFER_STATUS.some(s => s.key === sp.s) ? sp.s : '') as OfferStatusKey;
+  const period = parseOfferPeriod(sp.p);
   const { supabase } = await getAuth();
 
   const [{ data: profile }, { data: offersData }, { data: remindersData }, { data: newLeadsData }, canAltOffer] = await Promise.all([
     supabase.from('agency_profiles').select('whatsapp').eq('id', me.userId).maybeSingle<{ whatsapp: string | null }>(),
-    supabase.from('offers').select(OFFER_COLUMNS).eq('agency_id', me.userId)
-      .order('created_at', { ascending: false }).limit(100),
+    offersSince(supabase.from('offers').select(OFFER_COLUMNS).eq('agency_id', me.userId), period)
+      .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(OFFER_LIST_LIMIT),
     supabase.from('reminders').select('id, text, kind, due_at, client_id, clients(full_name, phone)')
       .eq('manager_id', me.userId).lte('due_at', new Date().toISOString()).is('done_at', null)
       .order('due_at', { ascending: true }).limit(10),
@@ -191,6 +199,8 @@ async function ManagerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: 
       <OffersBoard
         title="Son təkliflərim"
         offers={offers.map(o => toBoard(o, null))}
+        period={period}
+        limitHit={offers.length >= OFFER_LIST_LIMIT}
         siteUrl={siteUrl}
         waNumber={(profile?.whatsapp ?? '').replace(/\D/g, '')}
         canAltOffer={canAltOffer}
@@ -213,15 +223,16 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
 
   const mgr    = sp.m && allIds.includes(sp.m) ? sp.m : '';
   const status = (OFFER_STATUS.some(s => s.key === sp.s) ? sp.s : '') as OfferStatusKey;
+  const period = parseOfferPeriod(sp.p);
 
   const [
     { data: profile }, { data: offersData }, { data: remindersData },
-    { data: clientLoad }, { count: memberCount }, canAltOffer,
+    { data: clientLoad }, { count: memberCount }, canAltOffer, { count: everOffers },
   ] = await Promise.all([
     supabase.from('agency_profiles').select('whatsapp, agency_logo, agency_name, telegram_chat_id').eq('id', me.userId)
       .maybeSingle<{ whatsapp: string | null; agency_logo: string | null; agency_name: string | null; telegram_chat_id: number | null }>(),
-    supabase.from('offers').select(OFFER_COLUMNS).in('agency_id', mgr ? [mgr] : allIds)
-      .order('created_at', { ascending: false }).limit(100),
+    offersSince(supabase.from('offers').select(OFFER_COLUMNS).in('agency_id', mgr ? [mgr] : allIds), period)
+      .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(OFFER_LIST_LIMIT),
     supabase.from('reminders').select('id, text, kind, due_at, client_id, clients(full_name, phone)')
       .eq('manager_id', me.userId).lte('due_at', new Date().toISOString()).is('done_at', null)
       .order('due_at', { ascending: true }).limit(10),
@@ -231,6 +242,8 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
       : Promise.resolve({ data: [] }),
     supabase.from('agency_members').select('id', { count: 'exact', head: true }).eq('owner_id', me.userId),
     agencyHasFeature(me.userId, 'alternativeOffer'),
+    // Onboarding: has the agency ever sent an offer (independent of the period filter)
+    supabase.from('offers').select('id', { count: 'exact', head: true }).in('agency_id', allIds),
   ]);
 
   const allOffers = (offersData ?? []) as OfferRow[];
@@ -249,7 +262,7 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
   const onboarding: OnboardingStep[] = [
     { key: 'profile',  icon: 'building', title: 'Agentlik profilini doldurun', desc: 'Ad və WhatsApp nömrəsi müştərinin gördüyü təklif səhifəsində göstərilir.', href: '/dashboard/settings', cta: 'Profil',     done: !!(prof?.agency_name && prof?.whatsapp) },
     { key: 'logo',     icon: 'image',    title: 'Loqonu yükləyin',             desc: 'Hər təklif agentliyinizin brendi ilə açılsın.',                                 href: '/dashboard/settings', cta: 'Yüklə',      done: !!prof?.agency_logo },
-    { key: 'offer',    icon: 'file',     title: 'İlk təklifi göndərin',         desc: 'Kataloqdan otel seçin, linki müştəriyə WhatsApp-la göndərin.',                  href: '/create',             cta: 'Yarat',      done: allOffers.length > 0 },
+    { key: 'offer',    icon: 'file',     title: 'İlk təklifi göndərin',         desc: 'Kataloqdan otel seçin, linki müştəriyə WhatsApp-la göndərin.',                  href: '/create',             cta: 'Yarat',      done: (everOffers ?? 0) > 0 },
     { key: 'team',     icon: 'users',    title: 'Menecerləri dəvət edin',       desc: 'Müştəriləri menecerlərə təyin edin, hamısının nəticəsi bir paneldə görünsün.',  href: '/dashboard/team',     cta: 'Dəvət et',   done: (memberCount ?? 0) > 0 },
     { key: 'telegram', icon: 'send',     title: 'Telegram bildirişlərini qoşun', desc: 'Müştəri təklifi açanda telefonunuza dərhal mesaj gəlsin.',                    href: '/dashboard/settings', cta: 'Qoş',        done: !!prof?.telegram_chat_id },
   ];
@@ -284,6 +297,8 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
 
       <OffersBoard
         title="Son təkliflər"
+        period={period}
+        limitHit={allOffers.length >= OFFER_LIST_LIMIT}
         offers={allOffers.map(o => toBoard(o, hasTeam && !mgr ? nameOf[o.created_by ?? o.agency_id] ?? null : null))}
         siteUrl={siteUrl}
         waNumber={(profile?.whatsapp ?? '').replace(/\D/g, '')}

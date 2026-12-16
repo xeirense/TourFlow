@@ -49,3 +49,20 @@ test('the same name in another case or spacing is the same template', () => {
   assert.ok(sameTemplateName('Antalya 7 gecə', '  antalya   7 GECƏ '));
   assert.ok(!sameTemplateName('Antalya 7 gecə', 'Antalya 10 gecə'));
 });
+
+import { matchesTemplate, foldSearch } from '../lib/templates';
+
+test('template search matches country, city, hotel and ignores case and Azerbaijani letters', () => {
+  const t = {
+    name: 'Antalya 7 gecə (5 ulduz)', destination: 'Antalya, Türkiyə',
+    hotels: [{ name: 'Rixos Premium Belek', city: 'Belek', country: 'Türkiyə' }] as never,
+  };
+  assert.equal(foldSearch('  ŞƏKİ  Gəncə '), 'seki gence');
+  assert.equal(matchesTemplate(t, ''), true);
+  assert.equal(matchesTemplate(t, 'antalya'), true);
+  assert.equal(matchesTemplate(t, 'turkiye'), true);
+  assert.equal(matchesTemplate(t, 'TÜRKİYƏ'), true);
+  assert.equal(matchesTemplate(t, 'belek rixos'), true);
+  assert.equal(matchesTemplate(t, 'dubay'), false);
+  assert.equal(matchesTemplate(t, 'antalya dubay'), false);
+});

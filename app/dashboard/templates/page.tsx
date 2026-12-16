@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
-import { INCLUDE_LABELS, type OfferTemplateRow } from '@/lib/templates';
+import { INCLUDE_LABELS, matchesTemplate, type OfferTemplateRow } from '@/lib/templates';
 
 /**
  * The agency's offer templates, shared by the owner and every manager. Each is
@@ -16,6 +16,8 @@ export default function TemplatesPage() {
   const [enabled,  setEnabled]  = useState<boolean | null>(null);
   const [isOwner,  setIsOwner]  = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [query,    setQuery]    = useState('');
+  const found = own.filter(t => matchesTemplate(t, query));
 
   useEffect(() => {
     fetch('/api/plan-status').then(r => r.json())
@@ -78,17 +80,36 @@ export default function TemplatesPage() {
           </p>
         </div>
       ) : (
-        <section className="card">
+        <section className="card-lg">
             <div className="card-head">
               <h2 className="card-title">Agentliyin şablonları</h2>
-              <span className="text-xs text-slate-500 tabular-nums">{own.length}</span>
+              <span className="text-xs text-slate-500 tabular-nums">{query ? `${found.length} / ${own.length}` : own.length}</span>
             </div>
+            {own.length > 0 && (
+              <div className="px-4 sm:px-5 pt-4">
+                <label className="relative block">
+                  <span className="sr-only">Şablon axtar</span>
+                  <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={e => setQuery(e.target.value)}
+                    placeholder="Ölkə, şəhər, otel və ya şablonun adı"
+                    className="input pl-9"
+                  />
+                </label>
+              </div>
+            )}
             {own.length === 0 ? (
               <p className="px-4 sm:px-5 py-5 text-sm text-slate-500">
                 Hələ şablon yoxdur. Tez-tez satdığınız turu “Yeni təklif” formunda otelləri və qiymətləri ilə doldurun, sonra yuxarıdakı “Şablon kimi yadda saxla” düyməsini basın. Növbəti dəfə şablonu seçib yalnız müştərini və tarixləri yazacaqsınız.
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100">{own.map(t => row(t))}</ul>
+              found.length === 0 ? (
+                <p className="px-4 sm:px-5 py-6 text-sm text-slate-500">“{query.trim()}” üzrə şablon tapılmadı.</p>
+              ) : (
+                <ul className="divide-y divide-slate-100 mt-2">{found.map(t => row(t))}</ul>
+              )
             )}
         </section>
       )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { Fragment, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Icon from '@/app/components/Icon';
@@ -8,7 +8,7 @@ import CopyButton from './CopyButton';
 import WhatsAppMsgButton from './WhatsAppMsgButton';
 import OfferMenu from './OfferMenu';
 
-import { OFFER_STATUS, type OfferStatusKey } from './offer-status';
+import { OFFER_STATUS, OFFER_PERIODS, OFFER_LIST_LIMIT, DEFAULT_OFFER_PERIOD, type OfferStatusKey, type OfferPeriodKey } from './offer-status';
 
 /** One offer as the list shows it; dates are formatted on the server. */
 export interface BoardOffer {
@@ -20,6 +20,7 @@ export interface BoardOffer {
   hotelsCount: number;
   hotelLabel: string | null;
   created: string;
+  group: string;         // day heading: "Bu gün", "Dünən", "Son 7 gün", month
   seen: string;          // "Son baxış 2 saat əvvəl" / "Hələ açılmayıb" / "Müddəti bitib"
   seenMuted: boolean;
   expiresSoon: string | null;
@@ -36,7 +37,7 @@ export interface BoardOffer {
 interface Team { id: string; name: string }
 
 export default function OffersBoard({
-  title, offers, siteUrl, waNumber, canAltOffer, initialStatus, team, manager,
+  title, offers, siteUrl, waNumber, canAltOffer, initialStatus, team, manager, period, limitHit,
 }: {
   title: string;
   offers: BoardOffer[];
@@ -46,6 +47,8 @@ export default function OffersBoard({
   initialStatus: OfferStatusKey;
   team?: Team[];          // owner with a team: manager select
   manager?: string;
+  period: OfferPeriodKey;
+  limitHit: boolean;      // the newest OFFER_LIST_LIMIT offers were loaded, older ones were not
 }) {
   const [status, setStatus] = useState<OfferStatusKey>(initialStatus);
   const [pending, startTransition] = useTransition();
@@ -69,14 +72,17 @@ export default function OffersBoard({
     window.history.replaceState(null, '', q ? `${pathname}?${q}` : pathname);
   }
 
-  // A different manager needs other rows from the server; keep the scroll position.
-  function pickManager(id: string) {
+  // A different manager or period needs other rows from the server; keep the scroll position.
+  function reload(key: 'm' | 'p', value: string, isDefault: boolean) {
     const p = new URLSearchParams(params.toString());
-    if (id) p.set('m', id); else p.delete('m');
+    if (!isDefault) p.set(key, value); else p.delete(key);
     if (status) p.set('s', status); else p.delete('s');
     const q = p.toString();
     startTransition(() => router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false }));
   }
+  const pickManager = (id: string) => reload('m', id, !id);
+  const pickPeriod  = (key: string) => reload('p', key, key === DEFAULT_OFFER_PERIOD);
+  const periodLabel = OFFER_PERIODS.find(p => p.key === period)?.label ?? '';
 
   return (
     <>
@@ -95,6 +101,14 @@ export default function OffersBoard({
             </button>
           ))}
         </div>
+        <select
+          value={period}
+          onChange={e => pickPeriod(e.target.value)}
+          aria-label="Dövr"
+          className="input h-9 text-sm sm:w-40 flex-shrink-0"
+        >
+          {OFFER_PERIODS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+        </select>
         {team && team.length > 1 && (
           <select
             value={manager ?? ''}
@@ -111,14 +125,21 @@ export default function OffersBoard({
       <section className={`card-lg overflow-hidden transition-opacity ${pending ? 'opacity-60' : ''}`}>
         <div className="card-head">
           <h2 className="card-title">{title}</h2>
-          <span className="text-xs text-slate-500 tabular-nums">{shown.length}</span>
+          <span className="text-xs text-slate-500 tabular-nums">{periodLabel.toLowerCase()} · {shown.length} təklif · yenidən köhnəyə</span>
         </div>
 
         {shown.length === 0 ? (
-          offers.length > 0 || manager ? (
-            <p className="px-5 py-10 text-center text-sm text-slate-500">
-              {status === 'contact' ? 'Hazırda əlaqə gözləyən müştəri yoxdur' : 'Bu filtrə uyğun təklif yoxdur'}
-            </p>
+          offers.length > 0 || manager || period !== 'all' ? (
+            <div className="px-5 py-10 text-center text-sm text-slate-500">
+              <p>
+                {status === 'contact' ? 'Hazırda əlaqə gözləyən müştəri yoxdur'
+                  : offers.length === 0 ? `${periodLabel} ərzində təklif yoxdur`
+                  : 'Bu filtrə uyğun təklif yoxdur'}
+              </p>
+              {offers.length === 0 && period !== 'all' && (
+                <button type="button" onClick={() => pickPeriod('all')} className="mt-2 text-brand-600 hover:underline">Bütün təklifləri göstər</button>
+              )}
+            </div>
           ) : (
             <div className="px-5 py-16 text-center">
               <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
@@ -134,8 +155,20 @@ export default function OffersBoard({
           )
         ) : (
           <ul className="divide-y divide-slate-100">
-            {shown.map(o => <OfferRow key={o.id} o={o} siteUrl={siteUrl} waNumber={waNumber} canAltOffer={canAltOffer} />)}
+            {shown.map((o, i) => (
+              <Fragment key={o.id}>
+                {(i === 0 || shown[i - 1].group !== o.group) && (
+                  <li className="px-4 sm:px-5 py-1.5 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{o.group}</li>
+                )}
+                <OfferRow o={o} siteUrl={siteUrl} waNumber={waNumber} canAltOffer={canAltOffer} />
+              </Fragment>
+            ))}
           </ul>
+        )}
+        {limitHit && (
+          <p className="px-5 py-3 border-t border-slate-100 text-xs text-slate-500">
+            Ən son {OFFER_LIST_LIMIT} təklif göstərilir. Daha köhnələri üçün dövrü qısaldın və ya müştəri kartından baxın.
+          </p>
         )}
       </section>
     </>
@@ -178,7 +211,7 @@ function OfferRow({ o, siteUrl, waNumber, canAltOffer }: { o: BoardOffer; siteUr
                 <span className="truncate max-w-[220px] sm:max-w-[260px]">{o.hotelLabel}</span>
               </span>
             )}
-            <span>{o.created}</span>
+            <span>Göndərilib {o.created}</span>
             {o.sender && (
               <span className="inline-flex items-center gap-1 min-w-0">
                 <Icon name="user" className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />

@@ -14,6 +14,7 @@ import { PageTitle } from '@/app/components/AppHeader';
 import {
   type AOffer, kpis as calcKpis, losses as calcLosses, byDestination, bySource, byPriceBand,
   topHotels, viewTiming, repeatClients, insights as calcInsights, delta,
+  byLeadTime, medianLeadDays, byDepartureMonth, tripStart,
 } from '@/lib/analytics';
 import { countChangeSignificant, rateChangeSignificant } from '@/lib/stats';
 
@@ -57,6 +58,7 @@ export default async function AnalyticsPage({
     { key: 'summary',  label: 'Ümumi' },
     { key: 'channels', label: 'Kanal və istiqamət' },
     { key: 'hotels',   label: 'Otel və vaxt' },
+    { key: 'season',   label: 'Mövsüm və rezerv vaxtı' },
   ] as const;
   const view = (VIEWS.find(v => v.key === rawView)?.key ?? 'summary') as typeof VIEWS[number]['key'];
   const period: PeriodKey = (PERIODS.find(p => p.key === rawPeriod)?.key ?? '30') as PeriodKey;
@@ -82,7 +84,7 @@ export default async function AnalyticsPage({
   const prevStart = days ? now - 2 * days * DAY : null;
   let query = supabase
     .from('offers')
-    .select('id, agency_id, client_id, client_name, destination, views_count, status, customer_response, created_at, last_viewed_at, hotels, selected_hotel, expires_at, parent_offer_id')
+    .select('id, agency_id, client_id, client_name, destination, views_count, status, customer_response, created_at, last_viewed_at, hotels, selected_hotel, expires_at, parent_offer_id, date_range')
     .in('agency_id', ids)
     .order('created_at', { ascending: false })
     .limit(5000);
@@ -114,6 +116,11 @@ export default async function AnalyticsPage({
   const repeat    = repeatClients(rows);
   const tips      = calcInsights({ sources, dests, bands, timing, losses: lossList, k });
   const timingMax = Math.max(1, ...timing.parts.map(p => p.count));
+  const leadRows  = byLeadTime(rows);
+  const leadMed   = medianLeadDays(rows);
+  const months    = byDepartureMonth(rows);
+  const monthMax  = Math.max(1, ...months.map(m => m.sent));
+  const undated   = rows.filter(o => !tripStart(o.date_range)).length;
   const dayMax    = Math.max(1, ...timing.days.map(d => d.count));
 
   // pipeline: value of sold offers by currency
@@ -430,6 +437,47 @@ export default async function AnalyticsPage({
         </>
       )}
 
+      {hasFullAnalytics && view === 'season' && (
+        <>
+          <Card
+            title="Müştərilər səfərdən nə qədər əvvəl müraciət edir?"
+            subtitle={leadMed != null
+              ? `Təklif göndərildiyi gündən səfərin başlanmasına qədər · orta hesabla ${leadMed} gün`
+              : 'Təklif göndərildiyi gündən səfərin başlanmasına qədər'}
+            flush
+          >
+            {leadRows.every(r => r.sent === 0) ? <div className="p-5"><Empty text="Bu dövrdə səfər tarixi yazılmış təklif yoxdur." /></div> : (
+              <GroupTable rows={leadRows} firstCol="Səfərə qədər" showPrice />
+            )}
+          </Card>
+
+          <Card title="Hansı aylara səfər istəyirlər?" subtitle="Səfərin başladığı ay üzrə təkliflər və satışlar — kampaniya və otel blokunu vaxtında planlayın">
+            {months.length === 0 ? <Empty text="Bu dövrdə səfər tarixi yazılmış təklif yoxdur." /> : (
+              <ul className="space-y-3">
+                {months.map(m => (
+                  <li key={m.key}>
+                    <div className="flex items-center justify-between mb-1 text-sm">
+                      <span className="text-slate-700">{m.label}</span>
+                      <span className="tnum text-slate-500"><span className="font-medium text-ink">{m.sent}</span> təklif · <span className="font-medium text-success">{m.sold}</span> satış</span>
+                    </div>
+                    <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden relative">
+                      <div className="absolute inset-y-0 left-0 bg-slate-300 rounded-full" style={{ width: `${Math.max(2, (m.sent / monthMax) * 100)}%` }} />
+                      <div className="absolute inset-y-0 left-0 bg-success rounded-full" style={{ width: `${m.sold ? Math.max(2, (m.sold / monthMax) * 100) : 0}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          {undated > 0 && (
+            <p className="text-xs text-slate-500">
+              {undated} təklifdə səfər tarixi yazılmayıb, ona görə bu hesabatlara düşməyib.
+            </p>
+          )}
+        </>
+      )}
+
       {/* ── Destinations (basic, every plan) ────────────────────────────── */}
       {!hasFullAnalytics && (
         <Card title="Populyar istiqamətlər" subtitle="Göndərilən təklif sayına görə">
@@ -455,6 +503,7 @@ export default async function AnalyticsPage({
             { icon: 'tag',     title: 'Qiymət və istiqamət analizi',     desc: 'Hansı qiymət aralığı və istiqamət asan satılır' },
             { icon: 'clock',   title: 'Müştəri nə vaxt baxır',          desc: 'Mesajı göndərmək üçün ən doğru saat və gün' },
             { icon: 'bed',     title: 'Ən çox seçilən otellər',         desc: 'Hansı otel təklif edildikdə satılır' },
+            { icon: 'calendar', title: 'Mövsüm və rezerv vaxtı',        desc: 'Müştərilər səfərdən nə qədər əvvəl yazır, hansı aylar satılır' },
             { icon: 'zap',     title: 'Avtomatik nəticələr',            desc: 'Rəqəmlərdən çıxan qısa, aydın tövsiyələr' },
           ]}
         />
