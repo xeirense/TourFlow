@@ -289,3 +289,15 @@ test('byDepartureMonth groups by trip start month in calendar order', () => {
   assert.deepEqual(m.map(r => r.label), ['İyun 2027', 'İyul 2027']);
   assert.deepEqual(m.map(r => [r.sent, r.sold]), [[1, 0], [2, 1]]);
 });
+
+test('tripStart reads hand-typed Azerbaijani dates', () => {
+  const iso = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
+  assert.equal(iso(tripStart('14–21 iyun', '2026-11-20T10:00:00Z')), '2027-06-14');
+  assert.equal(iso(tripStart('20–23 dekabr', '2026-11-20T10:00:00Z')), '2026-12-20');
+  assert.equal(iso(tripStart('20–23 Dekabr', '2026-12-21T10:00:00Z')), '2027-12-20');
+  assert.equal(iso(tripStart('28 dekabr – 4 yanvar 2027')), '2026-12-28');
+  assert.equal(iso(tripStart('5–12 avqust 2027')), '2027-08-05');
+  assert.equal(tripStart('iyunda bir həftə'), null);
+  assert.equal(tripStart('5–12 xyz'), null);
+  assert.equal(leadDays(tripOffer('2026-11-20T10:00:00Z', '14–21 iyun')), 206);
+});

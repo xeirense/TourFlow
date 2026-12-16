@@ -120,7 +120,7 @@ export default async function AnalyticsPage({
   const leadMed   = medianLeadDays(rows);
   const months    = byDepartureMonth(rows);
   const monthMax  = Math.max(1, ...months.map(m => m.sent));
-  const undated   = rows.filter(o => !tripStart(o.date_range)).length;
+  const undated   = rows.filter(o => !tripStart(o.date_range, o.created_at)).length;
   const dayMax    = Math.max(1, ...timing.days.map(d => d.count));
 
   // pipeline: value of sold offers by currency

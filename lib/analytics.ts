@@ -288,13 +288,43 @@ export function delta(cur: number, prev: number): number | null {
 
 // ─── Booking window and season (from the trip dates written in the offer) ─────
 
-/** First date of a date_range like "12.06.2027 – 19.06.2027 (7 gecə)", as UTC midnight; null if absent or invalid. */
-export function tripStart(dateRange: string | null | undefined): Date | null {
-  const m = (dateRange ?? '').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
-  if (!m) return null;
-  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const date = new Date(Date.UTC(y, mo - 1, d));
-  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d ? date : null;
+const MONTH_WORDS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
+
+function utcDate(y: number, mo: number, d: number): Date | null {
+  const date = new Date(Date.UTC(y, mo, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo && date.getUTCDate() === d ? date : null;
+}
+
+/**
+ * First date of a trip, as UTC midnight; null if absent or invalid. Reads
+ * "12.06.2027 – 19.06.2027 (7 gecə)" (the offer form) and "14–21 iyun",
+ * "28 dekabr – 4 yanvar 2027" (typed by hand). Without a year, the first such
+ * day on or after the day the offer was sent (`sentIso`) is taken.
+ */
+export function tripStart(dateRange: string | null | undefined, sentIso?: string): Date | null {
+  const text = (dateRange ?? '').toLocaleLowerCase('az');
+  const num = text.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  if (num) return utcDate(Number(num[3]), Number(num[2]) - 1, Number(num[1]));
+
+  const word = text.match(/(\d{1,2})(?:\s*[–—-]\s*\d{1,2})?\s+([a-zəöüğışç]+)/);
+  if (!word) return null;
+  const mo = MONTH_WORDS.indexOf(word[2]);
+  if (mo < 0) return null;
+  const day = Number(word[1]);
+  const year = text.match(/\b(20\d{2})\b/);
+  if (year) {
+    // "28 dekabr – 4 yanvar 2027": the year belongs to the end; a December start is the year before
+    const y = Number(year[1]);
+    const endMonth = [...text.matchAll(/\d{1,2}\s+([a-zəöüğışç]+)/g)].map(m => MONTH_WORDS.indexOf(m[1])).filter(m => m >= 0).pop() ?? mo;
+    return utcDate(endMonth < mo ? y - 1 : y, mo, day);
+  }
+  const sent = sentIso ? new Date(sentIso) : new Date();
+  const sentDay = Date.UTC(sent.getUTCFullYear(), sent.getUTCMonth(), sent.getUTCDate());
+  for (const y of [sent.getUTCFullYear(), sent.getUTCFullYear() + 1]) {
+    const d = utcDate(y, mo, day);
+    if (d && d.getTime() >= sentDay) return d;
+  }
+  return null;
 }
 
 /** How long before departure the offer was sent. */
@@ -308,7 +338,7 @@ export const LEAD_BANDS = [
 
 /** Days from sending the offer to the trip start; null if the trip date is unknown or before the offer. */
 export function leadDays(o: AOffer): number | null {
-  const start = tripStart(o.date_range);
+  const start = tripStart(o.date_range, o.created_at);
   if (!start) return null;
   const sent = new Date(o.created_at);
   const sentDay = Date.UTC(sent.getUTCFullYear(), sent.getUTCMonth(), sent.getUTCDate());
@@ -343,7 +373,7 @@ export interface MonthRow { key: string; label: string; sent: number; sold: numb
 export function byDepartureMonth(rows: AOffer[]): MonthRow[] {
   const m = new Map<string, MonthRow>();
   for (const o of rows) {
-    const d = tripStart(o.date_range);
+    const d = tripStart(o.date_range, o.created_at);
     if (!d) continue;
     const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
     const r = m.get(key) ?? { key, label: `${MONTHS_AZ[d.getUTCMonth()]} ${d.getUTCFullYear()}`, sent: 0, sold: 0 };
