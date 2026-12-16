@@ -366,3 +366,30 @@ test('clientStats tells new, returning and repeat buyers apart', () => {
   // all time: nobody is "returning"
   assert.equal(clientStats(rows, history, null).returning, 0);
 });
+
+import { salesDriver } from '../lib/analytics';
+
+test('salesDriver names the factor that moved volume the most', () => {
+  // fewer offers, same conversion and average → offers
+  assert.equal(salesDriver({ sent: 40, sold: 10, total: 30000 }, { sent: 80, sold: 20, total: 60000 })?.key, 'sent');
+  // same offers, lower conversion
+  assert.equal(salesDriver({ sent: 50, sold: 5, total: 15000 }, { sent: 50, sold: 15, total: 45000 })?.key, 'conversion');
+  // more volume through a bigger average deal
+  const d = salesDriver({ sent: 50, sold: 10, total: 60000 }, { sent: 52, sold: 10, total: 30000 });
+  assert.deepEqual([d?.key, d?.from, d?.to], ['avg', 3000, 6000]);
+  // nothing to compare
+  assert.equal(salesDriver({ sent: 5, sold: 1, total: 100 }, { sent: 0, sold: 0, total: 0 }), null);
+});
+
+test('clientStats keeps the last sale, its destination and the repeat share', () => {
+  const h = [{ name: 'H', price: 1000, currency: 'AZN', priceType: 'total' as const }];
+  const rows = [
+    valOffer({ client_id: 'c1', client_name: 'Leyla', hotels: h, status: 'selected', selected_hotel: 'H', destination: 'Antalya, Türkiyə', created_at: '2027-01-05T10:00:00Z' }),
+    valOffer({ client_id: 'c1', client_name: 'Leyla', hotels: h, status: 'selected', selected_hotel: 'H', destination: 'Dubay, BƏƏ', created_at: '2027-01-12T10:00:00Z' }),
+    valOffer({ client_id: 'c2', client_name: 'Kamran', hotels: h, status: 'selected', selected_hotel: 'H' }),
+  ];
+  const s = clientStats(rows, [], Date.UTC(2027, 0, 1));
+  assert.equal(s.top[0].destination, 'Dubay');
+  assert.equal(s.top[0].lastSale, '2027-01-12T10:00:00Z');
+  assert.deepEqual([s.soldOffers, s.repeatSales, s.repeatBuyers], [3, 2, 1]);
+});

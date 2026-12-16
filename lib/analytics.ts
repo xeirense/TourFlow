@@ -412,6 +412,8 @@ export interface ValueRow {
   openCount: number; openTotal: number;        // still valid, no answer against
   priceHighCount: number; priceHighTotal: number;
   lostCount: number; lostTotal: number;        // "maraqlanmır" or expired without a sale
+  expiringCount: number;                       // open offers that expire within 3 days
+  notInterestedCount: number; expiredCount: number;
 }
 
 /** Sales, open and lost value per currency (AZN first). Every offer lands in exactly one bucket. */
@@ -420,16 +422,18 @@ export function salesValue(rows: AOffer[], now = Date.now()): ValueRow[] {
   for (const o of rows) {
     const v = offerValue(o);
     if (!v) continue;
-    const r = m.get(v.currency) ?? { currency: v.currency, soldCount: 0, soldTotal: 0, avgDeal: null, maxDeal: null, openCount: 0, openTotal: 0, priceHighCount: 0, priceHighTotal: 0, lostCount: 0, lostTotal: 0 };
+    const r = m.get(v.currency) ?? { currency: v.currency, soldCount: 0, soldTotal: 0, avgDeal: null, maxDeal: null, openCount: 0, openTotal: 0, priceHighCount: 0, priceHighTotal: 0, lostCount: 0, lostTotal: 0, expiringCount: 0, notInterestedCount: 0, expiredCount: 0 };
     const expired = !!o.expires_at && new Date(o.expires_at).getTime() < now;
     if (isSold(o)) {
       r.soldCount++; r.soldTotal += v.value; r.maxDeal = Math.max(r.maxDeal ?? 0, v.value);
     } else if (o.customer_response === 'not_interested' || expired) {
       r.lostCount++; r.lostTotal += v.value;
+      if (o.customer_response === 'not_interested') r.notInterestedCount++; else r.expiredCount++;
     } else if (o.customer_response === 'price_high') {
       r.priceHighCount++; r.priceHighTotal += v.value;
     } else {
       r.openCount++; r.openTotal += v.value;
+      if (o.expires_at && new Date(o.expires_at).getTime() - now < 3 * 86_400_000) r.expiringCount++;
     }
     m.set(v.currency, r);
   }
@@ -445,7 +449,9 @@ export interface ClientStats {
   newClients: number; newSold: number;             // first offer ever in this period
   returning: number; returningSold: number;        // had an offer before this period
   repeatBuyers: number;                            // bought 2+ times, all time
-  top: { key: string; name: string; deals: number; totals: { currency: string; value: number }[] }[];
+  soldOffers: number;                              // sales in this period
+  repeatSales: number;                             // of them, by clients who bought 2+ times
+  top: { key: string; name: string; deals: number; totals: { currency: string; value: number }[]; lastSale: string; destination: string }[];
 }
 
 /**
@@ -455,13 +461,14 @@ export interface ClientStats {
  */
 export function clientStats(rows: AOffer[], history: HistoryOffer[], periodStart: number | null, topN = 5): ClientStats {
   const keyOf = (o: AOffer) => o.client_id ?? (o.client_name ? `name:${o.client_name.trim().toLowerCase()}` : null);
-  const per = new Map<string, { name: string; sold: number; deals: number; totals: Map<string, number> }>();
+  const per = new Map<string, { name: string; sold: number; deals: number; totals: Map<string, number>; lastSale: string; destination: string }>();
   for (const o of rows) {
     const k = keyOf(o);
     if (!k) continue;
-    const c = per.get(k) ?? { name: o.client_name?.trim() || 'Adsız müştəri', sold: 0, deals: 0, totals: new Map() };
+    const c = per.get(k) ?? { name: o.client_name?.trim() || 'Adsız müştəri', sold: 0, deals: 0, totals: new Map(), lastSale: '', destination: '' };
     if (isSold(o)) {
       c.sold++; c.deals++;
+      if (o.created_at > c.lastSale) { c.lastSale = o.created_at; c.destination = (o.destination || '').split(',')[0].trim(); }
       const v = offerValue(o);
       if (v) c.totals.set(v.currency, (c.totals.get(v.currency) ?? 0) + v.value);
     }
@@ -476,20 +483,42 @@ export function clientStats(rows: AOffer[], history: HistoryOffer[], periodStart
     if (h.status === 'selected') soldEver.set(h.client_id, (soldEver.get(h.client_id) ?? 0) + 1);
   }
 
-  let newClients = 0, newSold = 0, returning = 0, returningSold = 0, repeatBuyers = 0;
+  let newClients = 0, newSold = 0, returning = 0, returningSold = 0, repeatBuyers = 0, soldOffers = 0, repeatSales = 0;
   for (const [k, c] of per) {
     const isReturning = periodStart != null && earlier.has(k);
     if (isReturning) { returning++; if (c.sold) returningSold++; }
     else { newClients++; if (c.sold) newSold++; }
     const bought = k.startsWith('name:') ? c.sold : Math.max(soldEver.get(k) ?? 0, c.sold);
-    if (bought >= 2) repeatBuyers++;
+    soldOffers += c.sold;
+    if (bought >= 2) { repeatBuyers++; repeatSales += c.sold; }
   }
 
   const top = [...per.entries()]
     .filter(([, c]) => c.deals > 0)
-    .map(([key, c]) => ({ key, name: c.name, deals: c.deals, totals: [...c.totals].map(([currency, value]) => ({ currency, value })).sort((a, b) => (a.currency === 'AZN' ? -1 : b.currency === 'AZN' ? 1 : b.value - a.value)) }))
+    .map(([key, c]) => ({ key, name: c.name, deals: c.deals, lastSale: c.lastSale, destination: c.destination, totals: [...c.totals].map(([currency, value]) => ({ currency, value })).sort((a, b) => (a.currency === 'AZN' ? -1 : b.currency === 'AZN' ? 1 : b.value - a.value)) }))
     .sort((a, b) => b.deals - a.deals || (b.totals[0]?.value ?? 0) - (a.totals[0]?.value ?? 0))
     .slice(0, topN);
 
-  return { clients: per.size, newClients, newSold, returning, returningSold, repeatBuyers, top };
+  return { clients: per.size, newClients, newSold, returning, returningSold, repeatBuyers, soldOffers, repeatSales, top };
+}
+
+/**
+ * Why sales volume changed between two periods. Volume = offers × conversion × average deal,
+ * so the factor whose change is largest (in the direction of the volume change) is named.
+ */
+export function salesDriver(
+  cur: { sent: number; sold: number; total: number },
+  prev: { sent: number; sold: number; total: number },
+): { key: 'sent' | 'conversion' | 'avg'; label: string; from: number; to: number } | null {
+  if (!prev.sent || !prev.sold || !cur.sent || !cur.sold || cur.total === prev.total) return null;
+  const f = [
+    { key: 'sent' as const,       label: 'Təklif sayı', from: prev.sent,                                   to: cur.sent },
+    { key: 'conversion' as const, label: 'Dönüşüm',     from: Math.round((prev.sold / prev.sent) * 100),  to: Math.round((cur.sold / cur.sent) * 100) },
+    { key: 'avg' as const,        label: 'Orta satış',  from: Math.round(prev.total / prev.sold),          to: Math.round(cur.total / cur.sold) },
+  ];
+  const up = cur.total > prev.total;
+  const ratio = (x: typeof f[number]) => Math.log(Math.max(x.to, 0.5) / Math.max(x.from, 0.5));
+  const same = f.filter(x => (up ? ratio(x) > 0 : ratio(x) < 0));
+  if (!same.length) return null;
+  return same.reduce((a, b) => (Math.abs(ratio(b)) > Math.abs(ratio(a)) ? b : a));
 }

@@ -14,7 +14,7 @@ import { PageTitle } from '@/app/components/AppHeader';
 import {
   type AOffer, kpis as calcKpis, losses as calcLosses, byDestination, bySource, byPriceBand,
   topHotels, viewTiming, insights as calcInsights, delta,
-  byLeadTime, medianLeadDays, byDepartureMonth, tripStart, salesValue, clientStats, type HistoryOffer,
+  byLeadTime, medianLeadDays, byDepartureMonth, tripStart, salesValue, clientStats, salesDriver, type HistoryOffer,
 } from '@/lib/analytics';
 import { countChangeSignificant, rateChangeSignificant } from '@/lib/stats';
 
@@ -124,6 +124,18 @@ export default async function AnalyticsPage({
   const values    = salesValue(rows);
   const valuesPrev = salesValue(prev);
   const cstats    = clientStats(rows, history, curStart);
+  const fmtDay    = (iso: string) => new Date(iso).toLocaleDateString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+  // One next step for the owner, most urgent first
+  const sumOf = (f: (v: typeof values[number]) => number) => values.reduce((a, v) => a + f(v), 0);
+  const nExpiring = sumOf(v => v.expiringCount), nPriceHigh = sumOf(v => v.priceHighCount);
+  const nOpen = sumOf(v => v.openCount), nExpired = sumOf(v => v.expiredCount);
+  const nextStep =
+    nExpiring  > 0 ? `Müddəti 3 gün ərzində bitən ${nExpiring} təklif üzrə müştərilərlə bu gün əlaqə saxlayın.`
+  : nPriceHigh > 0 ? `“Qiymət yüksəkdir” deyən ${nPriceHigh} müştəriyə daha ucuz alternativ göndərin.`
+  : nOpen      > 0 ? `Cavab gözləyən ${nOpen} təklif üzrə müştərilərə yazın və ya zəng edin.`
+  : nExpired   > 0 ? `Müddəti bitən ${nExpired} təklifi yeni tarix və qiymətlə yenidən göndərin.`
+  : null;
   const tips      = calcInsights({ sources, dests, bands, timing, losses: lossList, k });
   const timingMax = Math.max(1, ...timing.parts.map(p => p.count));
   const leadRows  = byLeadTime(rows);
@@ -418,12 +430,14 @@ export default async function AnalyticsPage({
           </div>
 
           {/* ── Sales value ──────────────────────────────────────────── */}
-          <Card title="Satışın dəyəri" subtitle="Seçilən otelin tam qiyməti: nəfər başına qiymət böyüklərin sayına vurulur">
+          <Card title="Satışın dəyəri" subtitle="Seçilən otelin qiyməti: nəfər başına qiymət böyüklərin sayına vurulur, paket qiyməti olduğu kimi götürülür">
             {values.length === 0 ? <Empty text="Bu dövrdə qiyməti yazılmış təklif yoxdur." /> : (
               <div className="space-y-6">
                 {values.map(v => {
                   const p = valuesPrev.find(x => x.currency === v.currency);
                   const d = showDelta && p && p.soldTotal > 0 ? delta(v.soldTotal, p.soldTotal) : null;
+                  const why = d ? salesDriver({ sent: k.sent, sold: v.soldCount, total: v.soldTotal }, { sent: kPrev.sent, sold: p!.soldCount, total: p!.soldTotal }) : null;
+                  const whyText = why ? `${why.label}: ${why.key === 'conversion' ? `${why.from}% → ${why.to}%` : why.key === 'avg' ? `${why.from.toLocaleString('az-AZ')} → ${why.to.toLocaleString('az-AZ')} ${SYM[v.currency] ?? v.currency}` : `${why.from} → ${why.to}`}` : undefined;
                   const sym = SYM[v.currency] ?? v.currency;
                   const fmt = (n: number | null) => (n == null ? '—' : `${n.toLocaleString('az-AZ')} ${sym}`);
                   return (
@@ -431,24 +445,33 @@ export default async function AnalyticsPage({
                       {values.length > 1 && <p className="section-title mb-2">{v.currency}</p>}
                       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                         <ValueTile label="Satış həcmi" value={fmt(v.soldTotal)} sub={`${v.soldCount} satış`} tone="success"
-                          extra={d != null ? `${d > 0 ? '+' : ''}${d}% əvvəlki dövrə görə` : undefined} />
+                          extra={d != null ? `${d > 0 ? '+' : ''}${d}% əvvəlki dövrə görə` : undefined}
+                          extraTone={d != null ? (d >= 0 ? 'success' : 'danger') : undefined} hint={whyText} />
                         <ValueTile label="Orta satış" value={fmt(v.avgDeal)} sub="bir sifariş" />
                         <ValueTile label="Ən böyük satış" value={fmt(v.maxDeal)} sub="bu dövrdə" />
-                        <ValueTile label="Açıq təkliflər" value={fmt(v.openTotal)} sub={`${v.openCount} təklif cavab gözləyir`} tone="info" />
+                        <ValueTile label="Açıq təkliflər" value={fmt(v.openTotal)} sub={`${v.openCount} təklif cavab gözləyir`} tone="info"
+                          hint={v.expiringCount > 0 ? `${v.expiringCount} təklifin müddəti 3 gün ərzində bitir` : undefined}
+                          href={v.openCount > 0 ? '/dashboard?s=contact&p=all' : undefined} hrefLabel="Əlaqə gözləyənlər" />
                       </div>
                       {(v.priceHighCount > 0 || v.lostCount > 0) && (
                         <div className="mt-3 grid sm:grid-cols-2 gap-3">
                           <div className="rounded-lg border border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
                             <div>
                               <p className="text-sm text-ink">“Qiymət yüksəkdir” deyənlər</p>
-                              <p className="text-xs text-slate-500">{v.priceHighCount} təklif · ucuz variant göndərilə bilər</p>
+                              <p className="text-xs text-slate-500">{v.priceHighCount} təklif · ucuz alternativ göndərilə bilər</p>
+                              {v.priceHighCount > 0 && (
+                                <Link href="/dashboard?s=responded&p=all" className="text-xs font-medium text-brand-600 hover:underline">Cavab verənlərə keç →</Link>
+                              )}
                             </div>
                             <p className="text-base font-semibold text-warning tnum whitespace-nowrap">{fmt(v.priceHighTotal)}</p>
                           </div>
                           <div className="rounded-lg border border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
                             <div>
                               <p className="text-sm text-ink">İtirilən</p>
-                              <p className="text-xs text-slate-500">{v.lostCount} təklif · maraqlanmır və ya müddəti bitib</p>
+                              <p className="text-xs text-slate-500">{v.notInterestedCount} maraqlanmır · {v.expiredCount} müddəti bitib</p>
+                              {v.expiredCount > 0 && (
+                                <p className="text-xs text-slate-500">Müddəti bitənlərə yeni tarixlə təklif göndərmək olar.</p>
+                              )}
                             </div>
                             <p className="text-base font-semibold text-slate-500 tnum whitespace-nowrap">{fmt(v.lostTotal)}</p>
                           </div>
@@ -457,6 +480,12 @@ export default async function AnalyticsPage({
                     </div>
                   );
                 })}
+                {nextStep && (
+                  <p className="flex items-start gap-2 rounded-lg bg-brand-50 px-4 py-3 text-sm text-ink">
+                    <Icon name="zap" className="w-4 h-4 text-brand-600 mt-0.5 flex-shrink-0" />
+                    <span><span className="font-medium">Növbəti addım:</span> {nextStep}</span>
+                  </p>
+                )}
               </div>
             )}
           </Card>
@@ -468,21 +497,26 @@ export default async function AnalyticsPage({
                 <div className="space-y-3">
                   <div className="grid grid-cols-3 gap-3">
                     <ValueTile label="Müştəri" value={String(cstats.clients)} sub="təklif alıb" />
-                    <ValueTile label="Alıb" value={String(cstats.newSold + cstats.returningSold)} sub={`${pctOf(cstats.newSold + cstats.returningSold, cstats.clients)}% müştəri`} tone="success" />
-                    <ValueTile label="Təkrar alan" value={String(cstats.repeatBuyers)} sub="2+ dəfə alıb" />
+                    <ValueTile label="Alıb" value={String(cstats.newSold + cstats.returningSold)} sub={`${cstats.clients} müştərinin ${pctOf(cstats.newSold + cstats.returningSold, cstats.clients)}%-i`} tone="success" />
+                    <ValueTile label="Təkrar alan" value={String(cstats.repeatBuyers)} sub="ən azı 2 dəfə alıb" />
                   </div>
                   {days && (
                     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                       <li className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
                         <span className="text-slate-700">Yeni müştərilər</span>
-                        <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.newClients}</span> · {cstats.newSold} alıb ({pctOf(cstats.newSold, cstats.newClients)}%)</span>
+                        <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.newClients}</span> müştəri · {cstats.newSold} alıb · dönüşüm <span className="font-semibold text-ink">{pctOf(cstats.newSold, cstats.newClients)}%</span></span>
                       </li>
                       <li className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
                         <span className="text-slate-700">Qayıdan müştərilər</span>
-                        <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.returning}</span> · {cstats.returningSold} alıb ({pctOf(cstats.returningSold, cstats.returning)}%)</span>
+                        <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.returning}</span> müştəri · {cstats.returningSold} alıb · dönüşüm <span className="font-semibold text-ink">{cstats.returning ? `${pctOf(cstats.returningSold, cstats.returning)}%` : '—'}</span></span>
                       </li>
                     </ul>
                   )}
+                  <p className="text-xs text-slate-600 pt-1">
+                    {cstats.repeatBuyers > 0
+                      ? `Təkrar alan ${cstats.repeatBuyers} müştəri bu dövrün satışlarının ${pctOf(cstats.repeatSales, cstats.soldOffers)}%-ni verib — yeni mövsüm təkliflərini əvvəlcə onlara göndərin.`
+                      : 'Hələ təkrar alan müştəri yoxdur — satışdan sonra müştəriyə növbəti mövsüm üçün təklif göndərin.'}
+                  </p>
                 </div>
               )}
             </Card>
@@ -498,7 +532,9 @@ export default async function AnalyticsPage({
                         ) : (
                           <Link href={`/dashboard/clients/${c.key}`} className="text-sm text-ink hover:text-brand-600 truncate block">{c.name}</Link>
                         )}
-                        <p className="text-xs text-slate-500">{c.deals} satış</p>
+                        <p className="text-xs text-slate-500 truncate">
+                          {c.deals} satış · son: {fmtDay(c.lastSale)}{c.destination ? ` · ${c.destination}` : ''}
+                        </p>
                       </div>
                       <p className="text-sm font-semibold text-ink tnum text-right">
                         {c.totals.map(t => `${t.value.toLocaleString('az-AZ')} ${SYM[t.currency] ?? t.currency}`).join(' · ') || '—'}
@@ -589,14 +625,19 @@ export default async function AnalyticsPage({
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function ValueTile({ label, value, sub, extra, tone }: { label: string; value: string; sub: string; extra?: string; tone?: 'success' | 'info' }) {
+function ValueTile({ label, value, sub, extra, extraTone, hint, href, hrefLabel, tone }: {
+  label: string; value: string; sub: string; extra?: string; extraTone?: 'success' | 'danger';
+  hint?: string; href?: string; hrefLabel?: string; tone?: 'success' | 'info';
+}) {
   const color = tone === 'success' ? 'text-success' : tone === 'info' ? 'text-info' : 'text-ink';
   return (
     <div className="rounded-lg border border-slate-200 px-4 py-3 min-w-0">
       <p className="text-xs text-slate-500">{label}</p>
       <p className={`text-lg sm:text-xl font-semibold tracking-tight tnum mt-1 truncate ${color}`}>{value}</p>
       <p className="text-xs text-slate-500 mt-0.5">{sub}</p>
-      {extra && <p className="text-xs text-slate-600 mt-1">{extra}</p>}
+      {extra && <p className={`text-xs font-medium mt-1 ${extraTone === 'danger' ? 'text-red-600' : extraTone === 'success' ? 'text-success' : 'text-slate-600'}`}>{extra}</p>}
+      {hint && <p className="text-xs text-slate-500 mt-0.5">{hint}</p>}
+      {href && <Link href={href} className="inline-block text-xs font-medium text-brand-600 hover:underline mt-1">{hrefLabel ?? 'Bax'} →</Link>}
     </div>
   );
 }
