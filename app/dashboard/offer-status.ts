@@ -1,5 +1,5 @@
 // Shared by the server page and the client list (a 'use client' module can't export plain values to the server)
-export type OfferStatusKey = '' | 'contact' | 'waiting' | 'viewed' | 'responded' | 'selected';
+export type OfferStatusKey = '' | 'contact' | 'waiting' | 'viewed' | 'responded' | 'selected' | 'open' | 'price_high';
 
 export const OFFER_STATUS: { key: OfferStatusKey; label: string }[] = [
   { key: '',          label: 'Hamısı' },
@@ -9,6 +9,19 @@ export const OFFER_STATUS: { key: OfferStatusKey; label: string }[] = [
   { key: 'responded', label: 'Cavab verib' },
   { key: 'selected',  label: 'Otel seçib' },
 ];
+
+/**
+ * Filters opened from analytics links, not shown as chips. Same rules as the
+ * analytics value buckets: not sold, still valid, and no "not interested" answer.
+ */
+export const EXTRA_FILTERS: { key: OfferStatusKey; label: string }[] = [
+  { key: 'open',       label: 'Açıq təkliflər' },
+  { key: 'price_high', label: '“Qiymət yüksəkdir” deyənlər' },
+];
+
+export function parseOfferStatus(raw: string | undefined): OfferStatusKey {
+  return [...OFFER_STATUS, ...EXTRA_FILTERS].find(s => s.key && s.key === raw)?.key ?? '';
+}
 
 // How far back the offers list goes. Shared by the server query and the list's select.
 export type OfferPeriodKey = '7' | '30' | '90' | '365' | 'all';

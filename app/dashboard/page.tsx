@@ -8,7 +8,7 @@ import { agencyHasFeature } from '@/lib/plan-server';
 import TodayReminders from './TodayReminders';
 import LiveRefresh from './LiveRefresh';
 import OffersBoard, { type BoardOffer } from './OffersBoard';
-import { OFFER_STATUS, OFFER_PERIODS, OFFER_LIST_LIMIT, parseOfferPeriod, dayGroup, type OfferStatusKey } from './offer-status';
+import { parseOfferStatus, OFFER_PERIODS, OFFER_LIST_LIMIT, parseOfferPeriod, dayGroup } from './offer-status';
 import Onboarding, { type OnboardingStep } from './Onboarding';
 import Icon from '@/app/components/Icon';
 import { PageTitle } from '@/app/components/AppHeader';
@@ -110,6 +110,9 @@ function toBoard(o: OfferRow, sender: string | null): BoardOffer {
     contact: needsContact(o),
     pill: pillOf(o),
     priceHigh: o.customer_response === 'price_high',
+    // Same buckets as analytics "Satışın dəyəri": open / price-high (not sold, still valid)
+    bucket: o.status === 'selected' || expired || o.customer_response === 'not_interested' ? null
+          : o.customer_response === 'price_high' ? 'price_high' : 'open',
   };
 }
 
@@ -148,7 +151,7 @@ const OFFER_COLUMNS = 'id, client_name, destination, date_range, nights, hotels,
 //  MANAGER — personal workspace: new leads first, today's work, own offers
 // ═════════════════════════════════════════════════════════════════════════════
 async function ManagerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Record<string, string>; siteUrl: string }) {
-  const status = (OFFER_STATUS.some(s => s.key === sp.s) ? sp.s : '') as OfferStatusKey;
+  const status = parseOfferStatus(sp.s);
   const period = parseOfferPeriod(sp.p);
   const { supabase } = await getAuth();
 
@@ -222,7 +225,7 @@ async function OwnerDashboard({ me, sp, siteUrl }: { me: CurrentUserRole; sp: Re
   const nameOf: Record<string, string> = Object.fromEntries(team.map(t => [t.id, personLabel(t.name, t.id === me.userId)]));
 
   const mgr    = sp.m && allIds.includes(sp.m) ? sp.m : '';
-  const status = (OFFER_STATUS.some(s => s.key === sp.s) ? sp.s : '') as OfferStatusKey;
+  const status = parseOfferStatus(sp.s);
   const period = parseOfferPeriod(sp.p);
 
   const [

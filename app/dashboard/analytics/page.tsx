@@ -451,7 +451,7 @@ export default async function AnalyticsPage({
                         <ValueTile label="Ən böyük satış" value={fmt(v.maxDeal)} sub="bu dövrdə" />
                         <ValueTile label="Açıq təkliflər" value={fmt(v.openTotal)} sub={`${v.openCount} təklif cavab gözləyir`} tone="info"
                           hint={v.expiringCount > 0 ? `${v.expiringCount} təklifin müddəti 3 gün ərzində bitir` : undefined}
-                          href={v.openCount > 0 ? '/dashboard?s=contact&p=all' : undefined} hrefLabel="Əlaqə gözləyənlər" />
+                          href={v.openCount > 0 ? `/dashboard?s=open&p=${period}` : undefined} hrefLabel="Siyahıya bax" />
                       </div>
                       {(v.priceHighCount > 0 || v.lostCount > 0) && (
                         <div className="mt-3 grid sm:grid-cols-2 gap-3">
@@ -460,7 +460,7 @@ export default async function AnalyticsPage({
                               <p className="text-sm text-ink">“Qiymət yüksəkdir” deyənlər</p>
                               <p className="text-xs text-slate-500">{v.priceHighCount} təklif · ucuz alternativ göndərilə bilər</p>
                               {v.priceHighCount > 0 && (
-                                <Link href="/dashboard?s=responded&p=all" className="text-xs font-medium text-brand-600 hover:underline">Cavab verənlərə keç →</Link>
+                                <Link href={`/dashboard?s=price_high&p=${period}`} className="text-xs font-medium text-brand-600 hover:underline">Siyahıya bax →</Link>
                               )}
                             </div>
                             <p className="text-base font-semibold text-warning tnum whitespace-nowrap">{fmt(v.priceHighTotal)}</p>

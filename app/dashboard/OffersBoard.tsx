@@ -8,7 +8,7 @@ import CopyButton from './CopyButton';
 import WhatsAppMsgButton from './WhatsAppMsgButton';
 import OfferMenu from './OfferMenu';
 
-import { OFFER_STATUS, OFFER_PERIODS, OFFER_LIST_LIMIT, DEFAULT_OFFER_PERIOD, type OfferStatusKey, type OfferPeriodKey } from './offer-status';
+import { OFFER_STATUS, EXTRA_FILTERS, OFFER_PERIODS, OFFER_LIST_LIMIT, DEFAULT_OFFER_PERIOD, type OfferStatusKey, type OfferPeriodKey } from './offer-status';
 
 /** One offer as the list shows it; dates are formatted on the server. */
 export interface BoardOffer {
@@ -28,10 +28,11 @@ export interface BoardOffer {
   customerNote: string | null;
   sender: string | null;
   clientPhone: string | null;
-  status: Exclude<OfferStatusKey, '' | 'contact'>;
+  status: Exclude<OfferStatusKey, '' | 'contact' | 'open' | 'price_high'>;
   contact: boolean;
   pill: { label: string; tone: 'strong' | 'brand' | 'viewed' | 'warning' | 'neutral' | 'muted' };
   priceHigh: boolean;
+  bucket: 'open' | 'price_high' | null;
 }
 
 interface Team { id: string; name: string }
@@ -58,8 +59,10 @@ export default function OffersBoard({
 
   const counts: Record<string, number> = { '': offers.length, contact: 0, waiting: 0, viewed: 0, responded: 0, selected: 0 };
   for (const o of offers) { counts[o.status]++; if (o.contact) counts.contact++; }
+  const extra = EXTRA_FILTERS.find(f => f.key === status);
   const shown = status === '' ? offers
               : status === 'contact' ? offers.filter(o => o.contact)
+              : extra ? offers.filter(o => o.bucket === status)
               : offers.filter(o => o.status === status);
 
   // Status is filtered here, on the loaded list: no reload, no jump to the top.
@@ -101,6 +104,12 @@ export default function OffersBoard({
             </button>
           ))}
         </div>
+        {extra && (
+          <button type="button" onClick={() => pickStatus('')} className="chip chip-active flex-shrink-0" aria-label={`${extra.label} filtrini sil`}>
+            {extra.label}
+            <Icon name="x" className="w-3.5 h-3.5" />
+          </button>
+        )}
         <select
           value={period}
           onChange={e => pickPeriod(e.target.value)}
