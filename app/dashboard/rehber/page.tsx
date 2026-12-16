@@ -272,7 +272,7 @@ export default async function OwnerPanelPage({
                 <th className="font-medium px-3 py-2.5 text-right">Təklif</th>
                 <th className="font-medium px-3 py-2.5 text-right">Baxılıb</th>
                 <th className="font-medium px-3 py-2.5 text-right">Otel seçib</th>
-                <th className="font-medium px-3 py-2.5 text-right">Dönüşüm</th>
+                <th className="font-medium px-3 py-2.5 text-right" title="Göndərilən təkliflərin neçə faizi satılıb">Satış faizi</th>
                 <th className="font-medium px-4 sm:px-5 py-2.5 text-right">Gecikən iş</th>
               </tr>
             </thead>

@@ -28,7 +28,7 @@ export interface AOffer {
 }
 
 export const SOURCE_NAMES: Record<string, string> = {
-  whatsapp: 'WhatsApp', instagram: 'Instagram', call: 'Zəng', referral: 'Tövsiyə', 'walk-in': 'Ofisə gəlib', other: 'Digər', unknown: 'Bilinmir',
+  whatsapp: 'WhatsApp', instagram: 'Instagram', call: 'Zəng', referral: 'Tövsiyə', 'walk-in': 'Ofis', other: 'Digər', unknown: 'Bilinmir',
 };
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
@@ -226,13 +226,13 @@ export function insights(input: {
     const rSold = rest.reduce((t, s) => t + s.sold, 0), rSent = rest.reduce((t, s) => t + s.sent, 0);
     const cmp = compareRates(best.sold, best.sent, rSold, rSent, chEligible.length);
     const restPct = pct(rSold, rSent);
-    const fact = `${best.label}: ${best.sold}/${best.sent} satış (${best.conversion}%), digər kanallar: ${rSold}/${rSent} (${restPct}%).`;
+    const fact = `${best.label}: ${best.sent} təklif, ${best.sold} satış (${best.conversion}%). Digər kanallarda: ${rSent} təklif, ${rSold} satış (${restPct}%).`;
     if (cmp.confidence === 'reliable' && best.conversion > restPct) {
-      out.push(`Ən yüksək dönüşüm — ${fact} Fərq etibarlıdır.`);
+      out.push(`Ən çox satan kanal — ${fact} Fərq etibarlıdır.`);
     } else if (cmp.confidence === 'trend' && best.conversion > restPct) {
       out.push(`${fact}${NOT_SURE}`);
     } else if (rSent + best.sent >= 30) {
-      out.push(`Kanallar arasında dönüşüm fərqi etibarlı deyil: ${chEligible.slice(0, 3).map(c => `${c.label} ${c.conversion}%`).join(', ')}.`);
+      out.push(`Kanalların satış faizi bir-birinə yaxındır, fərq etibarlı deyil: ${chEligible.slice(0, 3).map(c => `${c.label} ${c.conversion}%`).join(', ')}.`);
     }
   }
 
@@ -244,15 +244,15 @@ export function insights(input: {
     const sorted = [...dEligible].sort((a, b) => b.conversion - a.conversion);
     const best = sorted[0], worst = sorted[sorted.length - 1];
     const bc = vsRest(best), wc = vsRest(worst);
-    const f = (d: GroupRow) => `${d.label} ${d.sold}/${d.sent} (${d.conversion}%)`;
+    const f = (d: GroupRow) => `${d.label} (${d.sent} təklif, ${d.sold} satış, ${d.conversion}%)`;
     const parts: string[] = [];
-    if (bc.confidence === 'reliable') parts.push(`ən yüksək dönüşüm ${f(best)}`);
-    if (wc.confidence === 'reliable') parts.push(`ən aşağı ${f(worst)}`);
+    if (bc.confidence === 'reliable') parts.push(`ən çox satan ${f(best)}`);
+    if (wc.confidence === 'reliable') parts.push(`ən az satan ${f(worst)}`);
     if (parts.length) {
       const t = `İstiqamətlər: ${parts.join(', ')}.`;
       out.push(`${t} Fərq etibarlıdır.`);
     } else if ((bc.confidence === 'trend' || wc.confidence === 'trend') && best.conversion > worst.conversion) {
-      out.push(`İstiqamətlər: ən yüksək dönüşüm ${f(best)}, ən aşağı ${f(worst)}.${NOT_SURE}`);
+      out.push(`İstiqamətlər: ən çox satan ${f(best)}, ən az satan ${f(worst)}.${NOT_SURE}`);
     }
   }
 
@@ -263,7 +263,7 @@ export function insights(input: {
     const rest = input.bands.filter(b => b !== top);
     const rPH = rest.reduce((t, b) => t + b.priceHigh, 0), rSent = rest.reduce((t, b) => t + b.sent, 0);
     const cmp = compareRates(top.priceHigh, top.sent, rPH, rSent, bEligible.length);
-    const fact = `“Qiymət yüksəkdir” cavabı ən çox ${top.label} aralığındadır: ${top.priceHigh}/${top.sent} (${pct(top.priceHigh, top.sent)}%), digər aralıqlarda ${rPH}/${rSent} (${pct(rPH, rSent)}%).`;
+    const fact = `“Qiymət yüksəkdir” cavabı ən çox ${top.label} aralığındadır: ${top.sent} təklifdə ${top.priceHigh} dəfə (${pct(top.priceHigh, top.sent)}%). Digər aralıqlarda: ${rSent} təklifdə ${rPH} dəfə (${pct(rPH, rSent)}%).`;
     if (top.priceHigh > 0 && cmp.confidence === 'reliable') out.push(`${fact} Fərq etibarlıdır.`);
     else if (top.priceHigh > 0 && cmp.confidence === 'trend') out.push(`${fact}${NOT_SURE}`);
   }
@@ -275,7 +275,7 @@ export function insights(input: {
     const tops = input.timing.parts.filter(p => p.count === max);
     const pv = binomUpper(max * tops.length, tTotal, tops.length / 4);
     const when = tops.map(p => `${p.label.toLowerCase()} (${p.range})`).join(' və ');
-    const fact = `Təkliflər ən çox ${when} saatlarında açılıb: ${max * tops.length}/${tTotal}.`;
+    const fact = `Təkliflər ən çox ${when} saatlarında açılıb: ${tTotal} baxışdan ${max * tops.length}.`;
     if (tops.length < 4 && pv < RULES.alpha / 4) out.push(`${fact} Fərq etibarlıdır.`);
     else if (tops.length < 4 && pv < RULES.trendAlpha) out.push(`${fact}${NOT_SURE}`);
   }
@@ -521,7 +521,7 @@ export function salesDriver(
   if (!prev.sent || !prev.sold || !cur.sent || !cur.sold || cur.total === prev.total) return null;
   const f = [
     { key: 'sent' as const,       label: 'Təklif sayı', from: prev.sent,                                   to: cur.sent },
-    { key: 'conversion' as const, label: 'Dönüşüm',     from: Math.round((prev.sold / prev.sent) * 100),  to: Math.round((cur.sold / cur.sent) * 100) },
+    { key: 'conversion' as const, label: 'Satış faizi', from: Math.round((prev.sold / prev.sent) * 100),  to: Math.round((cur.sold / cur.sent) * 100) },
     { key: 'avg' as const,        label: 'Orta satış',  from: Math.round(prev.total / prev.sold),          to: Math.round(cur.total / cur.sold) },
   ];
   const up = cur.total > prev.total;

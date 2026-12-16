@@ -146,6 +146,8 @@ export default async function AnalyticsPage({
   const leadMed   = medianLeadDays(rows);
   const months    = byDepartureMonth(rows);
   const monthMax  = Math.max(1, ...months.map(m => m.sent));
+  const dmy = (t: number) => new Date(t).toLocaleDateString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const prevRange = prevStart && curStart ? `${dmy(prevStart)} – ${dmy(curStart - DAY)}` : '';
   const datedCount = rows.filter(o => leadDays(o) != null).length;
   const noAznPrice = rows.filter(o => offerPriceAzn(o) == null).length;
   const hoursLeft  = (o: AOffer) => Math.max(1, Math.round(((o.expires_at ? new Date(o.expires_at).getTime() : 0) - Date.now()) / 3_600_000));
@@ -210,14 +212,14 @@ export default async function AnalyticsPage({
           d={showDelta ? delta(k.sent, kPrev.sent) : undefined} sig={countChangeSignificant(k.sent, kPrev.sent)} />
         <KpiCard label="Baxılıb" value={`${k.viewedPct}%`} sub={`${k.viewed} təklif açılıb`}
           d={showDelta ? delta(k.viewedPct, kPrev.viewedPct) : undefined} sig={rateChangeSignificant(k.viewed, k.sent, kPrev.viewed, kPrev.sent)} />
-        <KpiCard label="Satış (otel seçilib)" value={k.sold} sub={`dönüşüm ${k.conversion}%`}
+        <KpiCard label="Satış (otel seçilib)" value={k.sold} sub={`təkliflərin ${k.conversion}%-i satılıb`}
           d={showDelta ? delta(k.sold, kPrev.sold) : undefined} sig={countChangeSignificant(k.sold, kPrev.sold)} accent />
         <KpiCard label="Orta satış dəyəri" value={money(k.avgDeal)} sub="nəfər başına, AZN"
           d={showDelta && k.avgDeal != null && kPrev.avgDeal != null ? delta(k.avgDeal, kPrev.avgDeal) : undefined} sig={false} />
       </div>
       {showDelta && (
         <p className="-mt-3 text-xs text-slate-500">
-          Müqayisə əvvəlki {days} günlə.
+          Kartlardakı dəyişmə əvvəlki {days} günə görədir: {prevRange}.
         </p>
       )}
 
@@ -524,11 +526,11 @@ export default async function AnalyticsPage({
                     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                       <li className="px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-sm">
                         <span className="text-slate-700">Yeni müştərilər</span>
-                        <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.newClients}</span> müştəri · {cstats.newSold} alıb · dönüşüm <span className="font-semibold text-ink">{pctOf(cstats.newSold, cstats.newClients)}%</span></span>
+                        <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.newClients}</span> müştəri · {cstats.newSold} alıb · <span className="font-semibold text-ink">{pctOf(cstats.newSold, cstats.newClients)}%</span></span>
                       </li>
                       <li className="px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-sm">
                         <span className="text-slate-700">Qayıdan müştərilər</span>
-                        <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.returning}</span> müştəri · {cstats.returningSold} alıb · dönüşüm <span className="font-semibold text-ink">{cstats.returning ? `${pctOf(cstats.returningSold, cstats.returning)}%` : '—'}</span></span>
+                        <span className="tnum text-slate-500"><span className="font-semibold text-ink">{cstats.returning}</span> müştəri · {cstats.returningSold} alıb · <span className="font-semibold text-ink">{cstats.returning ? `${pctOf(cstats.returningSold, cstats.returning)}%` : '—'}</span></span>
                       </li>
                     </ul>
                   )}
@@ -632,7 +634,7 @@ export default async function AnalyticsPage({
           canUpgrade={!membership}
           items={[
             { icon: 'chart',   title: 'Satış hunisi və itki səbəbləri', desc: 'Təklif harada itir: açılmayıb, cavabsız, “bahadır”' },
-            { icon: 'users',   title: 'Kanallar üzrə dönüşüm',          desc: 'Instagram, WhatsApp, tövsiyə — hansı daha çox satır' },
+            { icon: 'users',   title: 'Kanallar üzrə satış faizi',          desc: 'Instagram, WhatsApp, tövsiyə — hansı daha çox satır' },
             { icon: 'tag',     title: 'Qiymət və istiqamət analizi',     desc: 'Hansı qiymət aralığı və istiqamət asan satılır' },
             { icon: 'clock',   title: 'Müştəri nə vaxt baxır',          desc: 'Mesajı göndərmək üçün ən doğru saat və gün' },
             { icon: 'bed',     title: 'Ən çox seçilən otellər',         desc: 'Hansı otel təklif edildikdə satılır' },
@@ -740,7 +742,7 @@ function GroupTable({ rows, firstCol, showPrice }: { rows: import('@/lib/analyti
             <th className="text-right font-medium px-3 py-2.5">Təklif</th>
             <th className="text-right font-medium px-3 py-2.5">Baxılıb</th>
             <th className="text-right font-medium px-3 py-2.5">Satış</th>
-            <th className="text-right font-medium px-3 py-2.5">Dönüşüm</th>
+            <th className="text-right font-medium px-3 py-2.5 whitespace-nowrap" title="Göndərilən təkliflərin neçə faizi satılıb">Satış faizi</th>
             {showPrice && <th className="text-right font-medium px-5 py-2.5 whitespace-nowrap">Orta qiymət, nəfər</th>}
           </tr>
         </thead>
@@ -759,9 +761,10 @@ function GroupTable({ rows, firstCol, showPrice }: { rows: import('@/lib/analyti
           ))}
         </tbody>
       </table>
-      {rows.some(r => r.sent > 0 && r.sent < 5) && (
-        <p className="px-5 py-2.5 border-t border-slate-100 text-xs text-slate-500">5-dən az təklifi olan sətirlərdə dönüşüm boz göstərilir: say azdır.</p>
-      )}
+      <p className="px-5 py-2.5 border-t border-slate-100 text-xs text-slate-500">
+        Satış faizi: göndərilən təkliflərin neçə faizi satılıb. Məsələn, 10 təklifdən 3-ü satılıbsa — 30%.
+        {rows.some(r => r.sent > 0 && r.sent < 5) && ' 5-dən az təklifi olan sətirlərdə faiz boz göstərilir, çünki say azdır.'}
+      </p>
     </div>
   );
 }

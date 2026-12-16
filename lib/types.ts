@@ -111,7 +111,7 @@ export const SOURCE_LABELS: Record<ClientSource, string> = {
   instagram: 'Instagram',
   call:      'Zəng edib',
   referral:  'Tövsiyə ilə',
-  'walk-in': 'Ofisə gəlib',
+  'walk-in': 'Ofis',
   other:     'Digər kanal',
 };
 
