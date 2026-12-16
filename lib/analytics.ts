@@ -66,27 +66,28 @@ export function kpis(rows: AOffer[]): Kpis {
   };
 }
 
-export interface LossBreakdown { key: string; label: string; hint: string; count: number }
+export interface LossBreakdown { key: string; label: string; count: number; active: number; expired: number }
 
-/** Why offers did not turn into a sale (each unsold offer counted once, most specific reason first). */
+/** Why offers did not turn into a sale. Each unsold offer is counted once, so the counts add up to all unsold offers. */
 export function losses(rows: AOffer[], now = Date.now()): LossBreakdown[] {
-  const unsold = rows.filter(o => !isSold(o));
-  const bucket = { never: 0, silent: 0, warm: 0, price: 0, no: 0 };
-  for (const o of unsold) {
-    if (o.customer_response === 'price_high') bucket.price++;
-    else if (o.customer_response === 'not_interested') bucket.no++;
-    else if (o.customer_response === 'interested') bucket.warm++;
-    else if ((o.views_count ?? 0) === 0) bucket.never++;
-    else bucket.silent++;
+  const list = [
+    { key: 'never',  label: 'Heç açılmayıb' },
+    { key: 'silent', label: 'Baxıb, cavab verməyib' },
+    { key: 'warm',   label: '“Maraqlanıram” deyib, otel seçməyib' },
+    { key: 'price',  label: '“Qiymət yüksəkdir”' },
+    { key: 'no',     label: '“Maraqlanmıram”' },
+  ].map(x => ({ ...x, count: 0, active: 0, expired: 0 }));
+  const by = Object.fromEntries(list.map(x => [x.key, x]));
+  for (const o of rows) {
+    if (isSold(o)) continue;
+    const b = o.customer_response === 'price_high' ? by.price
+            : o.customer_response === 'not_interested' ? by.no
+            : o.customer_response === 'interested' ? by.warm
+            : (o.views_count ?? 0) === 0 ? by.never : by.silent;
+    b.count++;
+    if (o.expires_at && new Date(o.expires_at).getTime() < now) b.expired++; else b.active++;
   }
-  void now;
-  return [
-    { key: 'never',  label: 'Heç açılmayıb',              hint: 'Link çatmayıb və ya müştəri soyuyub — xatırlatma mesajı göndərin', count: bucket.never },
-    { key: 'silent', label: 'Baxıb, cavab verməyib',       hint: 'Maraq var — zəng etmək üçün ən yaxşı an',                          count: bucket.silent },
-    { key: 'warm',   label: 'Maraqlanır, hələ seçməyib',  hint: 'Seçimi tamamlamaq üçün zəng edin',              count: bucket.warm },
-    { key: 'price',  label: '“Qiymət yüksəkdir”',          hint: 'Ucuz alternativ təklif göndərin',                                   count: bucket.price },
-    { key: 'no',     label: '“Maraqlanmıram”',             hint: 'Səbəbi soruşun — istiqamət və ya tarix uyğun olmaya bilər',        count: bucket.no },
-  ];
+  return list;
 }
 
 export interface GroupRow { key: string; label: string; sent: number; viewed: number; sold: number; conversion: number; avgPrice: number | null; priceHigh: number }
@@ -204,15 +205,16 @@ export function insights(input: {
   sources: GroupRow[]; dests: GroupRow[]; bands: GroupRow[]; timing: ReturnType<typeof viewTiming>; losses: LossBreakdown[]; k: Kpis;
 }): string[] {
   const out: string[] = [];
+  const NOT_SURE = ' Fərq hələ etibarlı deyil.';
 
-  // facts first — most actionable
+  // plain counts first — they need no test
   const silent = input.losses.find(l => l.key === 'silent');
-  if (silent && silent.count >= 2) {
-    out.push(`${silent.count} müştəri təklifə baxıb, amma cavab verməyib — bu gün zəng etsəniz satış şansı ən yüksəkdir.`);
+  if (silent && silent.count > 0) {
+    out.push(`${silent.count} təklifə baxılıb, cavab verilməyib${silent.active < silent.count ? ` (${silent.active}-nin müddəti bitməyib)` : ''}.`);
   }
   const warm = input.losses.find(l => l.key === 'warm');
-  if (warm && warm.count >= 2) {
-    out.push(`${warm.count} müştəri “maraqlanıram” deyib, amma oteli seçməyib — seçimi tamamlamaq üçün zəng edin.`);
+  if (warm && warm.count > 0) {
+    out.push(`${warm.count} müştəri “maraqlanıram” deyib, otel seçməyib.`);
   }
 
   // channels: best vs all other known channels
@@ -223,17 +225,18 @@ export function insights(input: {
     const rest = known.filter(s => s !== best);
     const rSold = rest.reduce((t, s) => t + s.sold, 0), rSent = rest.reduce((t, s) => t + s.sent, 0);
     const cmp = compareRates(best.sold, best.sent, rSold, rSent, chEligible.length);
-    const restPct = rSent ? Math.round((rSold / rSent) * 100) : 0;
+    const restPct = pct(rSold, rSent);
+    const fact = `${best.label}: ${best.sold}/${best.sent} satış (${best.conversion}%), digər kanallar: ${rSold}/${rSent} (${restPct}%).`;
     if (cmp.confidence === 'reliable' && best.conversion > restPct) {
-      out.push(`Ən yaxşı satan kanal: ${best.label} — ${best.conversion}% (digər kanallar: ${restPct}%). Reklam büdcəsini buna görə bölün.`);
+      out.push(`Ən yüksək dönüşüm — ${fact} Fərq etibarlıdır.`);
     } else if (cmp.confidence === 'trend' && best.conversion > restPct) {
-      out.push(`${best.label} kanalı öndədir (${best.conversion}%, digərləri ${restPct}%) — hələ ilkin nəticədir.`);
+      out.push(`${fact}${NOT_SURE}`);
     } else if (rSent + best.sent >= 30) {
-      out.push('Kanallar hazırda təxminən eyni satır — biri digərindən açıq şəkildə yaxşı deyil.');
+      out.push(`Kanallar arasında dönüşüm fərqi etibarlı deyil: ${chEligible.slice(0, 3).map(c => `${c.label} ${c.conversion}%`).join(', ')}.`);
     }
   }
 
-  // destinations: easiest and hardest vs the rest
+  // destinations: highest and lowest vs the rest
   const dEligible = input.dests.filter(d => d.sent >= RULES.minPerGroupTrend);
   if (dEligible.length >= 2) {
     const total = input.dests.reduce((t, d) => ({ sold: t.sold + d.sold, sent: t.sent + d.sent }), { sold: 0, sent: 0 });
@@ -241,13 +244,15 @@ export function insights(input: {
     const sorted = [...dEligible].sort((a, b) => b.conversion - a.conversion);
     const best = sorted[0], worst = sorted[sorted.length - 1];
     const bc = vsRest(best), wc = vsRest(worst);
+    const f = (d: GroupRow) => `${d.label} ${d.sold}/${d.sent} (${d.conversion}%)`;
     const parts: string[] = [];
-    if (bc.confidence === 'reliable') parts.push(`ən asan satılan istiqamət ${best.label} (${best.conversion}%)`);
-    if (wc.confidence === 'reliable') parts.push(`ən çətini ${worst.label} (${worst.conversion}%)`);
+    if (bc.confidence === 'reliable') parts.push(`ən yüksək dönüşüm ${f(best)}`);
+    if (wc.confidence === 'reliable') parts.push(`ən aşağı ${f(worst)}`);
     if (parts.length) {
-      out.push(`${parts.join(', ')[0].toUpperCase()}${parts.join(', ').slice(1)}.`);
-    } else if (bc.confidence === 'trend' || wc.confidence === 'trend') {
-      out.push(`${best.label} daha asan, ${worst.label} daha çətin satılır — hələ ilkin nəticədir.`);
+      const t = `İstiqamətlər: ${parts.join(', ')}.`;
+      out.push(`${t} Fərq etibarlıdır.`);
+    } else if ((bc.confidence === 'trend' || wc.confidence === 'trend') && best.conversion > worst.conversion) {
+      out.push(`İstiqamətlər: ən yüksək dönüşüm ${f(best)}, ən aşağı ${f(worst)}.${NOT_SURE}`);
     }
   }
 
@@ -258,11 +263,9 @@ export function insights(input: {
     const rest = input.bands.filter(b => b !== top);
     const rPH = rest.reduce((t, b) => t + b.priceHigh, 0), rSent = rest.reduce((t, b) => t + b.sent, 0);
     const cmp = compareRates(top.priceHigh, top.sent, rPH, rSent, bEligible.length);
-    if (top.priceHigh > 0 && cmp.confidence === 'reliable') {
-      out.push(`“Qiymət yüksəkdir” cavabı ${top.label} aralığında digərlərindən çoxdur (${pct(top.priceHigh, top.sent)}%) — bu aralıqda daha ucuz alternativ hazır saxlayın.`);
-    } else if (top.priceHigh > 0 && cmp.confidence === 'trend') {
-      out.push(`“Qiymət yüksəkdir” cavabı ${top.label} aralığında daha çox görünür (${pct(top.priceHigh, top.sent)}%) — hələ ilkin nəticədir.`);
-    }
+    const fact = `“Qiymət yüksəkdir” cavabı ən çox ${top.label} aralığındadır: ${top.priceHigh}/${top.sent} (${pct(top.priceHigh, top.sent)}%), digər aralıqlarda ${rPH}/${rSent} (${pct(rPH, rSent)}%).`;
+    if (top.priceHigh > 0 && cmp.confidence === 'reliable') out.push(`${fact} Fərq etibarlıdır.`);
+    else if (top.priceHigh > 0 && cmp.confidence === 'trend') out.push(`${fact}${NOT_SURE}`);
   }
 
   // timing: is one part of the day really busier than an even spread (¼ each)?
@@ -272,11 +275,9 @@ export function insights(input: {
     const tops = input.timing.parts.filter(p => p.count === max);
     const pv = binomUpper(max * tops.length, tTotal, tops.length / 4);
     const when = tops.map(p => `${p.label.toLowerCase()} (${p.range})`).join(' və ');
-    if (tops.length < 4 && pv < RULES.alpha / 4) {
-      out.push(`Müştərilər təklifləri ən çox ${when} saatlarında açır — mesajı bundan bir az əvvəl göndərin.`);
-    } else if (tops.length < 4 && pv < RULES.trendAlpha) {
-      out.push(`Təkliflər daha çox ${when} saatlarında açılır — hələ ilkin nəticədir.`);
-    }
+    const fact = `Təkliflər ən çox ${when} saatlarında açılıb: ${max * tops.length}/${tTotal}.`;
+    if (tops.length < 4 && pv < RULES.alpha / 4) out.push(`${fact} Fərq etibarlıdır.`);
+    else if (tops.length < 4 && pv < RULES.trendAlpha) out.push(`${fact}${NOT_SURE}`);
   }
 
   return out.slice(0, 5);

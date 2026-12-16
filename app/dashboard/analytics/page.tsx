@@ -14,7 +14,7 @@ import { PageTitle } from '@/app/components/AppHeader';
 import {
   type AOffer, kpis as calcKpis, losses as calcLosses, byDestination, bySource, byPriceBand,
   topHotels, viewTiming, insights as calcInsights, delta,
-  byLeadTime, medianLeadDays, byDepartureMonth, tripStart, salesValue, clientStats, salesDriver, type HistoryOffer,
+  byLeadTime, medianLeadDays, byDepartureMonth, tripStart, leadDays, offerPriceAzn, salesValue, clientStats, salesDriver, type HistoryOffer,
 } from '@/lib/analytics';
 import { countChangeSignificant, rateChangeSignificant } from '@/lib/stats';
 
@@ -146,6 +146,9 @@ export default async function AnalyticsPage({
   const leadMed   = medianLeadDays(rows);
   const months    = byDepartureMonth(rows);
   const monthMax  = Math.max(1, ...months.map(m => m.sent));
+  const datedCount = rows.filter(o => leadDays(o) != null).length;
+  const noAznPrice = rows.filter(o => offerPriceAzn(o) == null).length;
+  const hoursLeft  = (o: AOffer) => Math.max(1, Math.round(((o.expires_at ? new Date(o.expires_at).getTime() : 0) - Date.now()) / 3_600_000));
   const undated   = rows.filter(o => !tripStart(o.date_range, o.created_at)).length;
   const dayMax    = Math.max(1, ...timing.days.map(d => d.count));
 
@@ -180,7 +183,7 @@ export default async function AnalyticsPage({
 
   // ─────────────────────────────────────────────────────────────────────────
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-16 space-y-6">
       <PageTitle
         title="Analitika"
         subtitle={membership ? 'Sizin təklifləriniz üzrə satış nəticələri' : `Agentlik üzrə satış nəticələri${ids.length > 1 ? ` · ${ids.length} nəfərlik komanda` : ''}`}
@@ -237,7 +240,7 @@ export default async function AnalyticsPage({
         <section className="card px-5 py-4 flex items-start gap-3">
           <Icon name="info" className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" />
           <p className="text-sm text-slate-600">
-            Bu dövr üçün nəticə çıxarmağa hələ təklif azdır. Təklif sayı artdıqca burada tövsiyələr görünəcək.
+            Bu dövrdə {k.sent} təklif və {k.sold} satış var. Kanal, istiqamət və qiymət qruplarını müqayisə etmək üçün hər qrupda ən azı 3 təklif olmalıdır.
           </p>
         </section>
       )}
@@ -259,10 +262,17 @@ export default async function AnalyticsPage({
       )}
 
       {/* ── Attention Required ────────────────────────────────────────── */}
+      {attentionCount === 0 && view === 'summary' && k.sent > 0 && (
+        <section className="card-lg px-5 py-4 flex items-center gap-3 text-sm text-slate-600">
+          <Icon name="checkCircle" className="w-4 h-4 text-success flex-shrink-0" />
+          Bu dövr üçün təcili diqqət tələb edən təklif yoxdur.
+        </section>
+      )}
+
       {attentionCount > 0 && view === 'summary' && (
         <Card
           title="Diqqət tələb edir"
-          subtitle="İndi addım atsanız, satışı xilas edə bilərsiniz"
+          subtitle="Satılmamış, müddəti bitməmiş təkliflər: çox baxılan, “qiymət yüksəkdir” deyilən və 24 saat ərzində bitənlər"
           badge={attentionCount}
           flush
         >
@@ -270,23 +280,23 @@ export default async function AnalyticsPage({
             {hotLeads.map(o => (
               <AttentionItem key={`hot-${o.id}`} id={o.id} icon="flame"
                 label={`${o.destination}${o.client_name ? ` — ${o.client_name}` : ''}`}
-                note={`${o.views_count} dəfə baxılıb, cavab yoxdur — əlaqə saxlayın`} />
+                note={`${o.views_count} dəfə baxılıb · cavab yoxdur`} />
             ))}
             {priceHighOffers.map(o => (
               <AttentionItem key={`ph-${o.id}`} id={o.id} icon="tag"
                 label={`${o.destination}${o.client_name ? ` — ${o.client_name}` : ''}`}
-                note="Qiyməti yüksək tapıb — ucuz alternativ göndərin"
+                note="“Qiymət yüksəkdir” deyib · alternativ göndərilməyib"
                 actionHref={`/create?from=${o.id}&alt=1`} actionLabel="Alternativ" />
             ))}
             {expiringOffers.map(o => (
               <AttentionItem key={`exp-${o.id}`} id={o.id} icon="clock" danger
                 label={`${o.destination}${o.client_name ? ` — ${o.client_name}` : ''}`}
-                note="24 saat ərzində bitir — baxılıb, qərar yoxdur" />
+                note={`Baxılıb, cavab yoxdur · ${hoursLeft(o)} saata bitir`} />
             ))}
             {neverViewedExpiring.map(o => (
               <AttentionItem key={`nv-${o.id}`} id={o.id} icon="inbox"
                 label={`${o.destination}${o.client_name ? ` — ${o.client_name}` : ''}`}
-                note="Heç açılmayıb və bitmək üzrədir — linki yenidən göndərin" />
+                note={`Açılmayıb · ${hoursLeft(o)} saata bitir`} />
             ))}
           </ul>
         </Card>
@@ -296,16 +306,16 @@ export default async function AnalyticsPage({
         <>
           <div className="grid lg:grid-cols-2 gap-6">
             {/* ── Funnel ───────────────────────────────────────────────── */}
-            <Card title="Satış hunisi" subtitle="Təklifdən satışa — hər mərhələdə neçə müştəri qaldı">
+            <Card title="Satış hunisi" subtitle="Göndərilən təkliflərdən neçəsi hər mərhələyə çatıb">
               {k.sent === 0 ? <Empty /> : (
                 <div className="space-y-4">
                   <FunnelStep step={1} label="Göndərilib"            count={k.sent}      total={k.sent} />
                   <FunnelStep step={2} label="Baxılıb"               count={k.viewed}    total={k.sent} />
-                  <FunnelStep step={3} label="Cavab verib"           count={k.responded} total={k.sent} />
-                  <FunnelStep step={4} label="Otel seçib (satış)"    count={k.sold}      total={k.sent} strong />
+                  <FunnelStep step={3} label="Cavab verib və ya otel seçib" count={k.responded} total={k.sent} />
+                  <FunnelStep step={4} label="Satış (otel seçilib)"  count={k.sold}      total={k.sent} strong />
                   {k.medianHoursToView != null && (
                     <p className="text-xs text-slate-500 pt-1">
-                      Müştəri təklifə orta hesabla <span className="font-medium text-ink">{k.medianHoursToView < 1 ? '1 saatdan tez' : `${k.medianHoursToView} saata`}</span> baxır.
+                      Göndərilmə ilə son baxış arasındakı orta (median) vaxt: <span className="font-medium text-ink">{k.medianHoursToView < 1 ? '1 saatdan az' : `${k.medianHoursToView} saat`}</span> · {k.viewed} açılmış təklif üzrə.
                     </p>
                   )}
                 </div>
@@ -313,19 +323,23 @@ export default async function AnalyticsPage({
             </Card>
 
             {/* ── Where sales are lost ─────────────────────────────────── */}
-            <Card title="Satış harada itir?" subtitle={`Satılmayan ${unsold} təklifin səbəbi`}>
+            <Card title="Satış harada itir?" subtitle={`Satılmayan ${unsold} təklif (${k.sent} göndərilən − ${k.sold} satış), hər biri bir dəfə sayılır`}>
               {unsold === 0 ? <Empty text="Bu dövrdə itirilmiş təklif yoxdur." /> : (
                 <div className="space-y-4">
                   {lossList.map(l => (
                     <div key={l.key}>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm text-slate-700">{l.label}</span>
-                        <span className="text-sm font-medium text-ink">{l.count} <span className="text-xs text-slate-400 font-normal">· {pctOf(l.count, unsold)}%</span></span>
+                        <span className="text-sm text-slate-700 min-w-0">{l.label}</span>
+                        <span className="text-sm font-medium text-ink tnum whitespace-nowrap">{l.count} <span className="text-xs text-slate-400 font-normal">· {pctOf(l.count, unsold)}%</span></span>
                       </div>
                       <Bar pct={pctOf(l.count, unsold)} color={l.key === 'silent' ? 'bg-brand-600' : 'bg-slate-400'} />
-                      {l.count > 0 && <p className="text-xs text-slate-500 mt-1">{l.hint}</p>}
+                      {l.count > 0 && <p className="text-xs text-slate-500 mt-1 tnum">{l.active} aktiv · {l.expired} müddəti bitib</p>}
                     </div>
                   ))}
+                  <p className="pt-3 border-t border-slate-100 flex justify-between text-sm">
+                    <span className="text-slate-500">Cəmi</span>
+                    <span className="font-medium text-ink tnum">{lossList.reduce((t, l) => t + l.count, 0)}</span>
+                  </p>
                 </div>
               )}
             </Card>
@@ -355,21 +369,24 @@ export default async function AnalyticsPage({
 
           <div>
             {/* ── Price bands ──────────────────────────────────────────── */}
-            <Card title="Qiymət aralıqları" subtitle="Nəfər başına qiymətə görə satış və “bahadır” cavabı (AZN)">
+            <Card title="Qiymət aralıqları" subtitle="Nəfər başına qiymət (AZN): satılanlarda seçilən otel, digərlərində ən ucuz otel">
               {bands.every(b => b.sent === 0) ? <Empty /> : (
                 <div className="space-y-4">
                   {bands.map(b => (
                     <div key={b.key}>
-                      <div className="flex items-center justify-between mb-1 gap-3">
+                      <div className="flex flex-wrap items-center justify-between mb-1 gap-x-3 gap-y-0.5">
                         <span className="text-sm text-slate-700">{b.label}</span>
-                        <span className="text-xs text-slate-500 whitespace-nowrap">
-                          {b.sent} təklif · <span className="font-medium text-ink">{b.conversion}% satış</span>
-                          {b.priceHigh > 0 && <> · {pctOf(b.priceHigh, b.sent)}% “bahadır”</>}
+                        <span className="text-xs text-slate-500 tnum">
+                          {b.sent} təklif · <span className="font-medium text-ink">{b.sold} satış ({b.conversion}%)</span>
+                          {b.priceHigh > 0 && <> · {b.priceHigh} “qiymət yüksəkdir” ({pctOf(b.priceHigh, b.sent)}%)</>}
                         </span>
                       </div>
                       <Bar pct={b.conversion} color="bg-brand-600" />
                     </div>
                   ))}
+                  {noAznPrice > 0 && (
+                    <p className="text-xs text-slate-500">{noAznPrice} təklifdə AZN qiyməti yoxdur, bu bölgüyə daxil deyil.</p>
+                  )}
                 </div>
               )}
             </Card>
@@ -558,7 +575,7 @@ export default async function AnalyticsPage({
           <Card
             title="Müştərilər səfərdən nə qədər əvvəl müraciət edir?"
             subtitle={leadMed != null
-              ? `Təklif göndərildiyi gündən səfərin başlanmasına qədər · orta hesabla ${leadMed} gün`
+              ? `Göndərilmə günündən səfərin başlanmasına qədər · orta (median): ${leadMed} gün, səfər tarixi yazılmış ${datedCount} təklif üzrə`
               : 'Təklif göndərildiyi gündən səfərin başlanmasına qədər'}
             flush
           >
@@ -572,9 +589,9 @@ export default async function AnalyticsPage({
               <ul className="space-y-3">
                 {months.map(m => (
                   <li key={m.key}>
-                    <div className="flex items-center justify-between mb-1 text-sm">
+                    <div className="flex flex-wrap items-center justify-between mb-1 gap-x-3 text-sm">
                       <span className="text-slate-700">{m.label}</span>
-                      <span className="tnum text-slate-500"><span className="font-medium text-ink">{m.sent}</span> təklif · <span className="font-medium text-success">{m.sold}</span> satış</span>
+                      <span className="tnum text-slate-500 whitespace-nowrap"><span className="font-medium text-ink">{m.sent}</span> təklif · <span className="font-medium text-success">{m.sold}</span> satış{m.sent ? ` (${pctOf(m.sold, m.sent)}%)` : ''}</span>
                     </div>
                     <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden relative">
                       <div className="absolute inset-y-0 left-0 bg-slate-300 rounded-full" style={{ width: `${Math.max(2, (m.sent / monthMax) * 100)}%` }} />
@@ -724,7 +741,7 @@ function GroupTable({ rows, firstCol, showPrice }: { rows: import('@/lib/analyti
             <th className="text-right font-medium px-3 py-2.5">Baxılıb</th>
             <th className="text-right font-medium px-3 py-2.5">Satış</th>
             <th className="text-right font-medium px-3 py-2.5">Dönüşüm</th>
-            {showPrice && <th className="text-right font-medium px-5 py-2.5">Orta qiymət</th>}
+            {showPrice && <th className="text-right font-medium px-5 py-2.5 whitespace-nowrap">Orta qiymət, nəfər</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -734,7 +751,7 @@ function GroupTable({ rows, firstCol, showPrice }: { rows: import('@/lib/analyti
               <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{r.sent}</td>
               <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{r.sent ? Math.round((r.viewed / r.sent) * 100) : 0}%</td>
               <td className="px-3 py-2.5 text-right tabular-nums font-medium text-ink">{r.sold}</td>
-              <td className={`px-3 py-2.5 text-right tabular-nums font-semibold ${r.conversion === best && best > 0 ? 'text-brand-700' : 'text-ink'}`}>
+              <td className={`px-3 py-2.5 text-right tabular-nums font-semibold ${r.sent < 5 ? 'text-slate-400 font-normal' : r.conversion === best && best > 0 ? 'text-brand-700' : 'text-ink'}`}>
                 {r.conversion}%
               </td>
               {showPrice && <td className="px-5 py-2.5 text-right tabular-nums text-slate-600">{r.avgPrice != null ? `${r.avgPrice.toLocaleString('az-AZ')} ₼` : '—'}</td>}
@@ -742,6 +759,9 @@ function GroupTable({ rows, firstCol, showPrice }: { rows: import('@/lib/analyti
           ))}
         </tbody>
       </table>
+      {rows.some(r => r.sent > 0 && r.sent < 5) && (
+        <p className="px-5 py-2.5 border-t border-slate-100 text-xs text-slate-500">5-dən az təklifi olan sətirlərdə dönüşüm boz göstərilir: say azdır.</p>
+      )}
     </div>
   );
 }
