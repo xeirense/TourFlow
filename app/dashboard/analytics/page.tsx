@@ -56,8 +56,8 @@ export default async function AnalyticsPage({
   // One screen, one job: the detailed reports are split into three views
   const VIEWS = [
     { key: 'summary',  label: 'Ümumi' },
-    { key: 'channels', label: 'Kanal və istiqamət' },
-    { key: 'hotels',   label: 'Otel və vaxt' },
+    { key: 'channels', label: 'Kanallar və istiqamətlər' },
+    { key: 'hotels',   label: 'Otellər, gəlir və müştərilər' },
     { key: 'season',   label: 'Mövsüm və rezerv vaxtı' },
   ] as const;
   const view = (VIEWS.find(v => v.key === rawView)?.key ?? 'summary') as typeof VIEWS[number]['key'];
@@ -214,7 +214,7 @@ export default async function AnalyticsPage({
           d={showDelta ? delta(k.viewedPct, kPrev.viewedPct) : undefined} sig={rateChangeSignificant(k.viewed, k.sent, kPrev.viewed, kPrev.sent)} />
         <KpiCard label="Satış (otel seçilib)" value={k.sold} sub={`təkliflərin ${k.conversion}%-i satılıb`}
           d={showDelta ? delta(k.sold, kPrev.sold) : undefined} sig={countChangeSignificant(k.sold, kPrev.sold)} accent />
-        <KpiCard label="Orta satış dəyəri" value={money(k.avgDeal)} sub="nəfər başına, AZN"
+        <KpiCard label="Orta qiymət, nəfər" value={money(k.avgDeal)} sub="satılan turlarda, AZN"
           d={showDelta && k.avgDeal != null && kPrev.avgDeal != null ? delta(k.avgDeal, kPrev.avgDeal) : undefined} sig={false} />
       </div>
       {showDelta && (
@@ -274,7 +274,7 @@ export default async function AnalyticsPage({
       {attentionCount > 0 && view === 'summary' && (
         <Card
           title="Diqqət tələb edir"
-          subtitle="Satılmamış, müddəti bitməmiş təkliflər: çox baxılan, “qiymət yüksəkdir” deyilən və 24 saat ərzində bitənlər"
+          subtitle="Satılmamış və müddəti bitməmiş təkliflər"
           badge={attentionCount}
           flush
         >
@@ -308,7 +308,7 @@ export default async function AnalyticsPage({
         <>
           <div className="grid lg:grid-cols-2 gap-6">
             {/* ── Funnel ───────────────────────────────────────────────── */}
-            <Card title="Satış hunisi" subtitle="Göndərilən təkliflərdən neçəsi hər mərhələyə çatıb">
+            <Card title="Təklifdən satışa" subtitle="Hər mərhələyə çatan təklif sayı">
               {k.sent === 0 ? <Empty /> : (
                 <div className="space-y-4">
                   <FunnelStep step={1} label="Göndərilib"            count={k.sent}      total={k.sent} />
@@ -317,7 +317,7 @@ export default async function AnalyticsPage({
                   <FunnelStep step={4} label="Satış (otel seçilib)"  count={k.sold}      total={k.sent} strong />
                   {k.medianHoursToView != null && (
                     <p className="text-xs text-slate-500 pt-1">
-                      Göndərilmə ilə son baxış arasındakı orta (median) vaxt: <span className="font-medium text-ink">{k.medianHoursToView < 1 ? '1 saatdan az' : `${k.medianHoursToView} saat`}</span> · {k.viewed} açılmış təklif üzrə.
+                      Göndərildikdən son baxışa qədər orta vaxt (median): <span className="font-medium text-ink">{k.medianHoursToView < 1 ? '1 saatdan az' : `${k.medianHoursToView} saat`}</span> · {k.viewed} açılmış təklif üzrə.
                     </p>
                   )}
                 </div>
@@ -325,7 +325,7 @@ export default async function AnalyticsPage({
             </Card>
 
             {/* ── Where sales are lost ─────────────────────────────────── */}
-            <Card title="Satış harada itir?" subtitle={`Satılmayan ${unsold} təklif (${k.sent} göndərilən − ${k.sold} satış), hər biri bir dəfə sayılır`}>
+            <Card title="Satış harada itir?" subtitle={`Satılmayan ${unsold} təklifin səbəbi (${k.sent} təklif − ${k.sold} satış)`}>
               {unsold === 0 ? <Empty text="Bu dövrdə itirilmiş təklif yoxdur." /> : (
                 <div className="space-y-4">
                   {lossList.map(l => (
@@ -353,7 +353,7 @@ export default async function AnalyticsPage({
       {hasFullAnalytics && view === 'channels' && (
         <>
           {/* ── Channels ─────────────────────────────────────────────────── */}
-          <Card title="Müraciət kanalları" subtitle="Hansı kanaldan gələn müştəri daha çox alır — reklam büdcəsi üçün" flush>
+          <Card title="Müraciət kanalları" subtitle="Müştərinin gəldiyi kanal üzrə təklif və satışlar" flush>
             {sources.length === 0 ? <div className="p-5"><Empty /></div> : (
               <GroupTable rows={sources} firstCol="Kanal" />
             )}
@@ -365,13 +365,13 @@ export default async function AnalyticsPage({
           </Card>
 
           {/* ── Destinations ─────────────────────────────────────────────── */}
-          <Card title="İstiqamətlər" subtitle="Hansı istiqamət asan satılır, hansında müştəri itir" flush>
+          <Card title="İstiqamətlər" subtitle="İstiqamət üzrə təklif və satışlar" flush>
             {dests.length === 0 ? <div className="p-5"><Empty /></div> : <GroupTable rows={dests.slice(0, 10)} firstCol="İstiqamət" showPrice />}
           </Card>
 
           <div>
             {/* ── Price bands ──────────────────────────────────────────── */}
-            <Card title="Qiymət aralıqları" subtitle="Nəfər başına qiymət (AZN): satılanlarda seçilən otel, digərlərində ən ucuz otel">
+            <Card title="Qiymət aralıqları" subtitle="Nəfər başına qiymət, AZN. Satılan təkliflərdə seçilən otel, digərlərində ən ucuz otel götürülür">
               {bands.every(b => b.sent === 0) ? <Empty /> : (
                 <div className="space-y-4">
                   {bands.map(b => (
@@ -401,7 +401,7 @@ export default async function AnalyticsPage({
         <>
           <div>
             {/* ── When clients look ────────────────────────────────────── */}
-            <Card title="Müştərilər nə vaxt baxır?" subtitle="Təklifin açıldığı vaxt (Bakı vaxtı) — mesajı doğru saatda göndərin">
+            <Card title="Müştərilər nə vaxt baxır?" subtitle="Təkliflərin son açıldığı saat və həftə günü (Bakı vaxtı)">
               {timing.parts.every(p => p.count === 0) ? <Empty /> : (
                 <div className="space-y-5">
                   <div className="grid grid-cols-4 gap-2">
@@ -420,6 +420,7 @@ export default async function AnalyticsPage({
                       <div key={d.label} className="flex-1 text-center">
                         <div className="h-10 flex items-end"><div className={`w-full rounded-sm ${d.count === dayMax ? 'bg-brand-600' : 'bg-slate-200'}`} style={{ height: `${Math.max(8, (d.count / dayMax) * 100)}%` }} /></div>
                         <p className="text-[11px] text-slate-500 mt-1">{d.label}</p>
+                        <p className="text-[11px] text-ink tnum">{d.count}</p>
                       </div>
                     ))}
                   </div>
@@ -430,7 +431,7 @@ export default async function AnalyticsPage({
 
           <div>
             {/* ── Hotels ───────────────────────────────────────────────── */}
-            <Card title="Otellər" subtitle="Ən çox seçilən otellər və seçilmə faizi" flush>
+            <Card title="Otellər" subtitle="Neçə dəfə təklif olunub və neçə dəfə seçilib" flush>
               {hotels.length === 0 ? <div className="p-5"><Empty /></div> : (
                 <ul className="divide-y divide-slate-100">
                   {hotels.map(h => (
@@ -577,7 +578,7 @@ export default async function AnalyticsPage({
           <Card
             title="Müştərilər səfərdən nə qədər əvvəl müraciət edir?"
             subtitle={leadMed != null
-              ? `Göndərilmə günündən səfərin başlanmasına qədər · orta (median): ${leadMed} gün, səfər tarixi yazılmış ${datedCount} təklif üzrə`
+              ? `Təklif göndərilən gündən səfərin başlanmasına qədər. Orta vaxt (median): ${leadMed} gün, səfər tarixi yazılmış ${datedCount} təklif üzrə`
               : 'Təklif göndərildiyi gündən səfərin başlanmasına qədər'}
             flush
           >
@@ -633,12 +634,12 @@ export default async function AnalyticsPage({
         <UpgradeSection
           canUpgrade={!membership}
           items={[
-            { icon: 'chart',   title: 'Satış hunisi və itki səbəbləri', desc: 'Təklif harada itir: açılmayıb, cavabsız, “bahadır”' },
+            { icon: 'chart',   title: 'Təklifdən satışa mərhələlər',     desc: 'Satılmayan təkliflərin səbəbi: açılmayıb, cavab yoxdur, “qiymət yüksəkdir”' },
             { icon: 'users',   title: 'Kanallar üzrə satış faizi',          desc: 'Instagram, WhatsApp, tövsiyə — hansı daha çox satır' },
             { icon: 'tag',     title: 'Qiymət və istiqamət analizi',     desc: 'Hansı qiymət aralığı və istiqamət asan satılır' },
             { icon: 'clock',   title: 'Müştəri nə vaxt baxır',          desc: 'Mesajı göndərmək üçün ən doğru saat və gün' },
             { icon: 'bed',     title: 'Ən çox seçilən otellər',         desc: 'Hansı otel təklif edildikdə satılır' },
-            { icon: 'calendar', title: 'Mövsüm və rezerv vaxtı',        desc: 'Müştərilər səfərdən nə qədər əvvəl yazır, hansı aylar satılır' },
+            { icon: 'calendar', title: 'Mövsüm və rezerv vaxtı',        desc: 'Müştərilər səfərdən nə qədər əvvəl müraciət edir, hansı aylar satılır' },
             { icon: 'zap',     title: 'Avtomatik nəticələr',            desc: 'Rəqəmlərdən çıxan qısa, aydın tövsiyələr' },
           ]}
         />
