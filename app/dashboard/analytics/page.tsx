@@ -584,14 +584,14 @@ export default async function AnalyticsPage({
             )}
           </Card>
 
-          <Card title="Hansı aylara səfər istəyirlər?" subtitle="Səfərin başladığı ay üzrə təkliflər və satışlar — kampaniya və otel blokunu vaxtında planlayın">
+          <Card title="Hansı aylara səfər istəyirlər?" subtitle="Səfərin başladığı ay üzrə təkliflər və satışlar">
             {months.length === 0 ? <Empty text="Bu dövrdə səfər tarixi yazılmış təklif yoxdur." /> : (
               <ul className="space-y-3">
                 {months.map(m => (
                   <li key={m.key}>
                     <div className="flex flex-wrap items-center justify-between mb-1 gap-x-3 text-sm">
                       <span className="text-slate-700">{m.label}</span>
-                      <span className="tnum text-slate-500 whitespace-nowrap"><span className="font-medium text-ink">{m.sent}</span> təklif · <span className="font-medium text-success">{m.sold}</span> satış{m.sent ? ` (${pctOf(m.sold, m.sent)}%)` : ''}</span>
+                      <span className="tnum text-slate-500 whitespace-nowrap"><span className="font-medium text-ink">{m.sent}</span> təklif · <span className="font-medium text-success">{m.sold}</span> satış{m.sent >= 5 ? ` (${pctOf(m.sold, m.sent)}%)` : ''}</span>
                     </div>
                     <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden relative">
                       <div className="absolute inset-y-0 left-0 bg-slate-300 rounded-full" style={{ width: `${Math.max(2, (m.sent / monthMax) * 100)}%` }} />
@@ -749,10 +749,10 @@ function GroupTable({ rows, firstCol, showPrice }: { rows: import('@/lib/analyti
             <tr key={r.key}>
               <td className="px-5 py-2.5 text-ink">{r.label}</td>
               <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{r.sent}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{r.sent ? Math.round((r.viewed / r.sent) * 100) : 0}%</td>
+              <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{r.sent ? `${Math.round((r.viewed / r.sent) * 100)}%` : '—'}</td>
               <td className="px-3 py-2.5 text-right tabular-nums font-medium text-ink">{r.sold}</td>
               <td className={`px-3 py-2.5 text-right tabular-nums font-semibold ${r.sent < 5 ? 'text-slate-400 font-normal' : r.conversion === best && best > 0 ? 'text-brand-700' : 'text-ink'}`}>
-                {r.conversion}%
+                {r.sent ? `${r.conversion}%` : '—'}
               </td>
               {showPrice && <td className="px-5 py-2.5 text-right tabular-nums text-slate-600">{r.avgPrice != null ? `${r.avgPrice.toLocaleString('az-AZ')} ₼` : '—'}</td>}
             </tr>
