@@ -74,7 +74,7 @@ export default async function LandingPage() {
           </div>
           <div className="flex items-center gap-2">
             {signedIn ? (
-              <Link href="/dashboard" className="btn btn-md btn-primary">Panelə keç</Link>
+              <Link href="/dashboard" className="btn btn-md btn-primary">Daxil ol</Link>
             ) : (
               <>
                 <Link href="/login" className="btn btn-md text-slate-200 hover:text-white hover:bg-white/10">Daxil ol</Link>
