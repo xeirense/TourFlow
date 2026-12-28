@@ -427,3 +427,18 @@ test('fetchAll reads past the 1,000-row page and stops on an error', async () =>
   await assert.rejects(fetchAll(async () => ({ data: null, error: { message: 'x' } })));
   assert.deepEqual(chunks([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
 });
+
+test('group total: adults and priced children; offers without a child price stay as they were', async () => {
+  const { groupTotal, childrenOf } = await import('../lib/price');
+  assert.equal(childrenOf('2 böyük, 1 uşaq (2–12)'), 1);
+  assert.equal(childrenOf('2 böyük'), 0);
+  assert.equal(groupTotal({ price: 1000, priceType: 'per_person', childPrice: 600 }, 2, 2), 3200);
+  assert.equal(groupTotal({ price: 1000, childPrice: 0 }, 2, 1), 2000);              // free child
+  assert.equal(groupTotal({ price: 1000 }, 2, 1), 2000);                              // older offer
+  assert.equal(groupTotal({ price: 3000, priceType: 'total', childPrice: 600 }, 2, 1), 3000);
+  assert.equal(groupTotal({ price: 1000, childPrice: 600 }, 2, 0), 2000);             // no children
+  assert.equal(groupTotal({ price: 0.1, childPrice: 0.2 }, 1, 1), 0.3);
+  const o = valOffer({ status: 'selected', selected_hotel: 'H', passengers: '2 böyük, 1 uşaq (2–12)', hotels: [{ name: 'H', price: 1000, currency: 'AZN', priceType: 'per_person', childPrice: 600 }] });
+  assert.equal(offerValue(o)?.value, 2600);
+  assert.equal(offerPriceAzn(o), 1000); // the per-adult price does not change
+});

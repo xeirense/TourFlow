@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { db } from '@/lib/db';
 import type { Hotel, Offer } from '@/lib/types';
 import { INCLUDES_META, MEAL_LABELS, CURRENCY_SYMBOLS } from '@/lib/types';
+import { adultsOf, childrenOf, groupTotal, hasChildPrice } from '@/lib/price';
 import { agencyHasFeature } from '@/lib/plan-server';
 import WhatsAppButton from './WhatsAppButton';
 import OfferViewTracker from './OfferViewTracker';
@@ -23,7 +24,7 @@ export async function generateMetadata({
 
   const agency = offer.agencyName?.trim() || 'Səyahət Agentliyi';
   const price  = offer.hotels[0]
-    ? `${offer.hotels[0].price.toLocaleString()} ${offer.hotels[0].currency}`
+    ? `${offer.hotels[0].price.toLocaleString('az-AZ')} ${offer.hotels[0].currency}`
     : '';
 
   return {
@@ -35,12 +36,6 @@ export async function generateMetadata({
       type:        'website',
     },
   };
-}
-
-// Parse adult count from passengers string for total price calculation
-function parseAdults(passengers: string): number {
-  const m = passengers.match(/(\d+)\s*böyük/);
-  return m ? parseInt(m[1]) : 1;
 }
 
 export default async function OfferPage({
@@ -284,14 +279,17 @@ function HotelCard({
   const symbol     = CURRENCY_SYMBOLS[hotel.currency] ?? hotel.currency;
   const mealText   = MEAL_LABELS[hotel.mealType] ?? hotel.mealType;
   const isPerPerson = hotel.priceType !== 'total';
-  const adults     = parseAdults(offer.passengers ?? '');
-  const totalPrice = isPerPerson ? hotel.price * adults : hotel.price;
-  const priceLabel = isPerPerson ? 'Nəfər başına' : 'Ümumi paket';
+  const adults     = adultsOf(offer.passengers);
+  const children   = childrenOf(offer.passengers);
+  const childPriced = hasChildPrice(hotel, children);
+  const totalPrice = groupTotal(hotel, adults, children);
+  const priceLabel = !isPerPerson ? 'Ümumi paket' : childPriced ? 'Böyük üçün' : 'Nəfər başına';
+  const showTotal  = isPerPerson && (adults > 1 || childPriced);
 
-  const totalStr = isPerPerson && adults > 1
+  const totalStr = showTotal
     ? `, cəmi ${totalPrice.toLocaleString('az-AZ')} ${symbol}`
     : '';
-  const waMessage = `Salam! Göndərdiyiniz təklifə baxdım. ${offer.destination} üzrə ${offer.dateRange || 'göstərilən'} tarixləri üçün *${hotel.name}* (${hotel.price.toLocaleString()} ${symbol} ${priceLabel.toLowerCase()}${totalStr}) variantı ilə maraqlanıram.`;
+  const waMessage = `Salam! Göndərdiyiniz təklifə baxdım. ${offer.destination} üzrə ${offer.dateRange || 'göstərilən'} tarixləri üçün *${hotel.name}* (${hotel.price.toLocaleString('az-AZ')} ${symbol} ${priceLabel.toLowerCase()}${totalStr}) variantı ilə maraqlanıram.`;
   const waNumber  = offer.managerWhatsapp.replace(/\D/g, '');
   const waUrl     = `https://wa.me/${waNumber}?text=${encodeURIComponent(waMessage)}`;
 
@@ -363,13 +361,21 @@ function HotelCard({
             <span className="text-xl font-semibold text-ink">{symbol}</span>
             <span className="text-xs text-slate-500 ml-2 self-end pb-1">{priceLabel.toLowerCase()}</span>
           </div>
-          {isPerPerson && adults > 1 && (
+          {childPriced && (
+            <p className="text-sm text-slate-500">
+              Uşaq üçün:{' '}
+              <span className="font-medium text-ink">
+                {hotel.childPrice === 0 ? 'pulsuz' : `${hotel.childPrice!.toLocaleString('az-AZ')} ${symbol}`}
+              </span>
+            </p>
+          )}
+          {showTotal && (
             <p className="text-sm text-slate-500">
               Cəmi:{' '}
               <span className="font-semibold text-ink">
                 {totalPrice.toLocaleString('az-AZ')} {symbol}
               </span>
-              <span className="text-xs text-slate-400"> ({adults} nəfər)</span>
+              <span className="text-xs text-slate-400"> ({childPriced ? `${adults} böyük, ${children} uşaq` : `${adults} nəfər`})</span>
             </p>
           )}
         </div>

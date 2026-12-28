@@ -27,6 +27,7 @@ export interface TemplateHotel {
   price: string;
   currency: string;
   priceType: 'per_person' | 'total';
+  childPrice: string;
   note: string;
   city: string;
   country: string;
@@ -80,6 +81,7 @@ export function cleanTemplateHotels(input: unknown): TemplateHotel[] {
       price,
       currency:       CURRENCIES.includes(String(o.currency)) ? String(o.currency) : 'AZN',
       priceType:      o.priceType === 'total' ? 'total' : 'per_person',
+      childPrice:     cleanPrice(o.childPrice),
       note:           str(o.note, 1000),
       city:           str(o.city, 120),
       country:        str(o.country, 120),

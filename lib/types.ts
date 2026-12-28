@@ -30,6 +30,7 @@ export interface Hotel {
   price: number;
   currency: Currency;
   priceType?: PriceType;
+  childPrice?: number;   // one child, per-person prices only; 0 = free, absent = not given
   note?: string;
   // Catalog enrichment (V7)
   city?: string;

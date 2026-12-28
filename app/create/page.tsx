@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import type { Currency, MealType, Stars } from '@/lib/types';
+import type { Currency, Hotel, MealType, Stars } from '@/lib/types';
+import { groupTotal } from '@/lib/price';
 import { sameTemplateName, type OfferTemplateRow } from '@/lib/templates';
 import { INCLUDES_META, MEAL_LABELS, CURRENCY_SYMBOLS, SOURCE_LABELS, type ClientSource } from '@/lib/types';
 import ClientCombobox, { type ClientHit } from '@/app/dashboard/clients/ClientCombobox';
@@ -34,6 +35,7 @@ interface HotelDraft {
   price: string;
   currency: Currency;
   priceType: 'per_person' | 'total';
+  childPrice: string; // one child, per-person prices only; '0' = free
   note: string;
   // Catalog enrichment (V7)
   city: string;
@@ -42,7 +44,7 @@ interface HotelDraft {
 }
 
 function blankHotel(): HotelDraft {
-  return { name: '', stars: 5, mealType: 'AI', imageUrl: '', price: '', currency: 'AZN', priceType: 'per_person', note: '', city: '', country: '', catalogHotelId: null };
+  return { name: '', stars: 5, mealType: 'AI', imageUrl: '', price: '', currency: 'AZN', priceType: 'per_person', childPrice: '', note: '', city: '', country: '', catalogHotelId: null };
 }
 
 function formatDisplayDate(iso: string): string {
@@ -321,7 +323,8 @@ function CreatePageContent() {
         if (childrenMatch) setChildren(parseInt(childrenMatch[1]));
         setIncludes(offer.includes ?? ['flight', 'hotel']);
         if (offer.hotels?.length) {
-          setHotels(offer.hotels.map((h: HotelDraft & { price: number }) => ({
+          setHotels(offer.hotels.map((h: Hotel) => ({
+            ...blankHotel(),
             name:      h.name,
             stars:     h.stars,
             mealType:  h.mealType,
@@ -329,6 +332,7 @@ function CreatePageContent() {
             price:     String(h.price),
             currency:  h.currency,
             priceType: h.priceType ?? 'per_person',
+            childPrice: h.childPrice != null ? String(h.childPrice) : '',
             note:      h.note ?? '',
           })));
         }
@@ -383,6 +387,9 @@ function CreatePageContent() {
       for (const h of hotels) {
         if (!h.name.trim()) { setSubmitErr('Otelin adı tələb olunur'); setLoading(false); return; }
         if (!h.price || parseFloat(h.price) <= 0) { setSubmitErr(`"${h.name || 'Otel'}" üçün qiymət sıfırdan böyük olmalıdır`); setLoading(false); return; }
+        if (children > 0 && h.priceType === 'per_person' && !(parseFloat(h.childPrice) >= 0)) {
+          setSubmitErr(`"${h.name}" üçün uşaq qiymətini yazın (pulsuzdursa, 0)`); setLoading(false); return;
+        }
       }
 
       const dateRange =
@@ -437,6 +444,7 @@ function CreatePageContent() {
               price:          parseFloat(h.price) || 0,
               currency:       h.currency,
               priceType:      h.priceType,
+              childPrice:     children > 0 && h.priceType === 'per_person' ? parseFloat(h.childPrice) : undefined,
               note:           h.note.trim() || undefined,
               city:           h.city.trim() || undefined,
               country:        h.country.trim() || undefined,
@@ -1014,6 +1022,8 @@ function CreatePageContent() {
               key={i}
               index={i}
               hotel={hotel}
+              adults={adults}
+              childCount={children}
               onChange={patch => updateHotel(i, patch)}
               onRemove={hotels.length > 1 ? () => removeHotel(i) : undefined}
             />
@@ -1125,6 +1135,8 @@ const inputCls = 'input';
 interface HotelBlockProps {
   index:    number;
   hotel:    HotelDraft;
+  adults:     number;
+  childCount: number;
   onChange: (patch: Partial<HotelDraft>) => void;
   onRemove?: () => void;
 }
@@ -1133,11 +1145,12 @@ interface LastPrice {
   price: number;
   currency: string;
   priceType: string;
+  childPrice?: number | null;
   mealType: string | null;
   offeredAt: string;
 }
 
-function HotelBlock({ index, hotel, onChange, onRemove }: HotelBlockProps) {
+function HotelBlock({ index, hotel, adults, childCount, onChange, onRemove }: HotelBlockProps) {
   const [uploading,  setUploading]  = useState(false);
   const [uploadErr,  setUploadErr]  = useState('');
   const [lastPrice,  setLastPrice]  = useState<LastPrice | null>(null);
@@ -1315,6 +1328,36 @@ function HotelBlock({ index, hotel, onChange, onRemove }: HotelBlockProps) {
         </Field>
       </div>
 
+      {/* Children are priced apart from adults; the customer sees one total for everybody.
+          de-DE writes 4.000 like the customer page; some browsers lack az-AZ and write 4,000 */}
+      {hotel.priceType === 'per_person' && childCount > 0 && (
+        <div className="grid grid-cols-3 gap-3 items-end">
+          <Field label="Uşaq qiyməti" required>
+            <input
+              type="number"
+              required
+              min={0}
+              step="0.01"
+              value={hotel.childPrice}
+              onChange={e => onChange({ childPrice: e.target.value })}
+              placeholder="800"
+              className={inputCls}
+            />
+          </Field>
+          <p className="col-span-2 text-xs text-slate-500 pb-1">
+            {parseFloat(hotel.price) > 0 && parseFloat(hotel.childPrice) >= 0 ? (
+              <>
+                Müştəri görəcək: cəmi{' '}
+                <strong className="font-semibold text-ink tnum">
+                  {groupTotal({ price: parseFloat(hotel.price), priceType: 'per_person', childPrice: parseFloat(hotel.childPrice) }, Math.max(1, adults), childCount).toLocaleString('de-DE')} {CURRENCY_SYMBOLS[hotel.currency]}
+                </strong>{' '}
+                ({Math.max(1, adults)} böyük, {childCount} uşaq)
+              </>
+            ) : 'Bir uşaq üçün qiymət. Pulsuzdursa, 0 yazın.'}
+          </p>
+        </div>
+      )}
+
       {/* Last-price hint */}
       {lastPrice && !hotel.price && (() => {
         const daysAgo = Math.floor((Date.now() - new Date(lastPrice.offeredAt).getTime()) / 86_400_000);
@@ -1326,6 +1369,7 @@ function HotelBlock({ index, hotel, onChange, onRemove }: HotelBlockProps) {
               price:     String(lastPrice.price),
               currency:  lastPrice.currency as Currency,
               priceType: lastPrice.priceType as 'per_person' | 'total',
+              ...(lastPrice.childPrice != null ? { childPrice: String(lastPrice.childPrice) } : {}),
               ...(lastPrice.mealType ? { mealType: lastPrice.mealType } : {}),
             })}
             className={`w-full text-left px-3 py-2 rounded-lg border text-xs transition-colors flex items-center gap-2 ${

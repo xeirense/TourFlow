@@ -1,4 +1,7 @@
 import { RULES, binomUpper, compareRates } from './stats';
+import { adultsOf, childrenOf, groupTotal } from './price';
+
+export { adultsOf };
 
 /**
  * Sales analytics for a travel agency, computed from its offers.
@@ -24,7 +27,7 @@ export interface AOffer {
   parent_offer_id: string | null;
   date_range?: string | null;     // "dd.mm.yyyy – dd.mm.yyyy (N gecə)", may be empty
   passengers?: string | null;     // "2 böyük, 1 uşaq (3–12)"
-  hotels: { name: string; stars?: number; mealType?: string; price?: number; currency?: string; priceType?: 'per_person' | 'total' }[] | null;
+  hotels: { name: string; stars?: number; mealType?: string; price?: number; currency?: string; priceType?: 'per_person' | 'total'; childPrice?: number | null }[] | null;
 }
 
 export const SOURCE_NAMES: Record<string, string> = {
@@ -405,21 +408,14 @@ export function byDepartureMonth(rows: AOffer[]): MonthRow[] {
 
 // ─── Sales value and clients ───────────────────────────────────────────────────
 
-/** Adults in "2 böyük, 1 uşaq"; 1 if not written (the customer page counts the same way). */
-export function adultsOf(passengers: string | null | undefined): number {
-  const m = (passengers ?? '').match(/(\d+)\s*böyük/);
-  const n = m ? parseInt(m[1], 10) : 1;
-  return n > 0 ? n : 1;
-}
-
 /**
  * What a deal is worth: the chosen hotel for a sale, else the cheapest hotel.
- * Per-person prices are multiplied by the adults, as on the customer page.
+ * The group total is counted as on the customer page (adults, and children when priced).
  */
 export function offerValue(o: AOffer): { value: number; currency: string } | null {
   const hs = (o.hotels ?? []).filter(h => typeof h.price === 'number' && h.price > 0);
   if (!hs.length) return null;
-  const total = (h: typeof hs[number]) => (h.priceType === 'total' ? h.price! : h.price! * adultsOf(o.passengers));
+  const total = (h: typeof hs[number]) => groupTotal(h, adultsOf(o.passengers), childrenOf(o.passengers));
   const chosen = isSold(o) && o.selected_hotel ? hs.find(h => h.name === o.selected_hotel) : undefined;
   const h = chosen ?? hs.reduce((a, b) => (total(b) < total(a) ? b : a));
   return { value: Math.round(total(h)), currency: h.currency ?? 'AZN' };

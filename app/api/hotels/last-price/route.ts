@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
         price?: number;
         currency?: string;
         priceType?: string;
+        childPrice?: number;
         mealType?: string;
       }>;
       if (!Array.isArray(hotels)) continue;
@@ -61,6 +62,7 @@ export async function GET(request: NextRequest) {
             price:     h.price,
             currency:  h.currency  ?? 'AZN',
             priceType: h.priceType ?? 'per_person',
+            childPrice: h.childPrice ?? null,
             mealType:  h.mealType  ?? null,
             offeredAt: offer.created_at,
           });

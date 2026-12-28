@@ -56,6 +56,10 @@ export async function POST(request: NextRequest) {
     if (body.hotels.length > 5) {
       return NextResponse.json({ error: 'Maksimum 5 otel əlavə edilə bilər' }, { status: 400 });
     }
+    // A child price goes into the customer's total: only a real amount is accepted
+    if (body.hotels.some(h => h.childPrice != null && !(typeof h.childPrice === 'number' && Number.isFinite(h.childPrice) && h.childPrice >= 0))) {
+      return NextResponse.json({ error: 'Uşaq qiyməti düzgün deyil' }, { status: 400 });
+    }
 
     // ── Monthly limit: reserve one offer atomically (no race between managers)
     if (monthlyLimit !== null) {

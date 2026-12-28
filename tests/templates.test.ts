@@ -66,3 +66,9 @@ test('template search matches country, city, hotel and ignores case and Azerbaij
   assert.equal(matchesTemplate(t, 'dubay'), false);
   assert.equal(matchesTemplate(t, 'antalya dubay'), false);
 });
+
+test('a template keeps the child price', () => {
+  const [a, b] = cleanTemplateHotels([{ name: 'A', price: '1000', childPrice: '650' }, { name: 'B', price: '1000' }]);
+  assert.equal(a.childPrice, '650');
+  assert.equal(b.childPrice, '');
+});
