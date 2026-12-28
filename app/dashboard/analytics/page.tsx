@@ -17,6 +17,7 @@ import {
   topHotels, viewTiming, insights as calcInsights, delta,
   byLeadTime, medianLeadDays, byDepartureMonth, tripStart, leadDays, offerPriceAzn, salesValue, clientStats, salesDriver, type HistoryOffer,
 } from '@/lib/analytics';
+import { chunks, fetchAll } from '@/lib/fetch-all';
 import { countChangeSignificant, rateChangeSignificant } from '@/lib/stats';
 
 // ─── Period helpers ───────────────────────────────────────────────────────────
@@ -83,15 +84,14 @@ export default async function AnalyticsPage({
   const now = Date.now();
   const curStart  = days ? now - days * DAY : null;
   const prevStart = days ? now - 2 * days * DAY : null;
-  let query = supabase
-    .from('offers')
-    .select('id, agency_id, client_id, client_name, destination, views_count, status, customer_response, created_at, last_viewed_at, hotels, selected_hotel, expires_at, parent_offer_id, date_range, passengers')
-    .in('agency_id', ids)
-    .order('created_at', { ascending: false })
-    .limit(5000);
-  if (prevStart) query = query.gte('created_at', new Date(prevStart).toISOString());
-  const { data: offersData } = await query;
-  const all  = (offersData ?? []) as AOffer[];
+  const all = await fetchAll<AOffer>((from, to) => {
+    let query = supabase
+      .from('offers')
+      .select('id, agency_id, client_id, client_name, destination, views_count, status, customer_response, created_at, last_viewed_at, hotels, selected_hotel, expires_at, parent_offer_id, date_range, passengers')
+      .in('agency_id', ids);
+    if (prevStart) query = query.gte('created_at', new Date(prevStart).toISOString());
+    return query.order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to);
+  });
   const rows = curStart ? all.filter(o => new Date(o.created_at).getTime() >= curStart) : all;
   const prev = curStart && prevStart ? all.filter(o => { const t = new Date(o.created_at).getTime(); return t >= prevStart && t < curStart; }) : [];
 
@@ -99,16 +99,17 @@ export default async function AnalyticsPage({
   const clientIds = [...new Set(rows.map(o => o.client_id).filter(Boolean) as string[])];
   const sourceMap = new Map<string, string>();
   if (hasFullAnalytics && clientIds.length) {
-    const { data: cl } = await supabase.from('clients').select('id, source').in('id', clientIds.slice(0, 1000));
-    for (const c of cl ?? []) sourceMap.set(c.id as string, (c.source as string) ?? 'unknown');
+    const cl = (await Promise.all(chunks(clientIds).map(async part =>
+      (await supabase.from('clients').select('id, source').in('id', part)).data ?? []))).flat();
+    for (const c of cl) sourceMap.set(c.id as string, (c.source as string) ?? 'unknown');
   }
 
   // Every offer of this period's clients (any date): new vs returning, repeat buyers
   let history: HistoryOffer[] = [];
   if (hasFullAnalytics && view === 'hotels' && clientIds.length) {
-    const { data: h } = await supabase.from('offers').select('client_id, status, created_at')
-      .in('agency_id', ids).in('client_id', clientIds.slice(0, 1000)).limit(10000);
-    history = (h ?? []) as HistoryOffer[];
+    history = (await Promise.all(chunks(clientIds).map(part => fetchAll<HistoryOffer>((from, to) =>
+      supabase.from('offers').select('client_id, status, created_at')
+        .in('agency_id', ids).in('client_id', part).order('id').range(from, to))))).flat();
   }
 
   // ── Numbers ────────────────────────────────────────────────────────────────
@@ -126,7 +127,7 @@ export default async function AnalyticsPage({
   const values    = salesValue(rows);
   const valuesPrev = salesValue(prev);
   const cstats    = clientStats(rows, history, curStart);
-  const fmtDay    = (iso: string) => new Date(iso).toLocaleDateString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const fmtDay    = (iso: string) => new Date(iso).toLocaleDateString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Baku' });
 
   // The most urgent group of unsold offers, as counted above (count, amount, link to the list)
   const money2 = (pick: (v: typeof values[number]) => number) =>
@@ -147,7 +148,7 @@ export default async function AnalyticsPage({
   const leadMed   = medianLeadDays(rows);
   const months    = byDepartureMonth(rows);
   const monthMax  = Math.max(1, ...months.map(m => m.sent));
-  const dmy = (t: number) => new Date(t).toLocaleDateString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const dmy = (t: number) => new Date(t).toLocaleDateString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Baku' });
   const prevRange = prevStart && curStart ? `${dmy(prevStart)} – ${dmy(curStart - DAY)}` : '';
   const datedCount = rows.filter(o => leadDays(o) != null).length;
   const noAznPrice = rows.filter(o => offerPriceAzn(o) == null).length;

@@ -59,7 +59,7 @@ export async function GET() {
       c.preferred_stars ?? '',
       c.preferred_meal ?? '',
       c.notes ?? '',
-      new Date(c.created_at).toLocaleDateString('az-AZ'),
+      new Date(c.created_at).toLocaleDateString('az-AZ', { timeZone: 'Asia/Baku' }),
     ]);
 
     const csv = [

@@ -9,6 +9,7 @@ import { PageTitle } from '@/app/components/AppHeader';
 import { getPinRow, isUnlocked } from '@/lib/owner-pin';
 import PinGate from './PinGate';
 import LockButton from './LockButton';
+import { fetchAll } from '@/lib/fetch-all';
 import { personLabel } from '@/lib/people';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -61,7 +62,7 @@ function statsOf(rows: OfferRow[]): Stats {
   return {
     sent:      rows.length,
     viewed:    rows.filter(o => (o.views_count ?? 0) > 0).length,
-    responded: rows.filter(o => o.customer_response).length,
+    responded: rows.filter(o => o.customer_response || o.status === 'selected').length,
     selected:  rows.filter(o => o.status === 'selected').length,
   };
 }
@@ -128,14 +129,14 @@ export default async function OwnerPanelPage({
   // ── Data: current + previous period, and 8 weeks for the trend ───────────
   const now        = Date.now();
   const since      = new Date(now - Math.max(days * 2, 56) * DAY).toISOString();
-  const [{ data: offersData }, { data: remindersData }] = await Promise.all([
-    supabase
+  const [all, { data: remindersData }] = await Promise.all([
+    fetchAll<OfferRow>((from, to) => supabase
       .from('offers')
       .select('id, agency_id, created_by, client_name, destination, created_at, views_count, status, customer_response, expires_at, last_viewed_at, parent_offer_id')
       .in('agency_id', ids)
       .gte('created_at', since)
-      .order('created_at', { ascending: false })
-      .limit(2000),
+      .order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(from, to)),
     supabase
       .from('reminders')
       .select('manager_id, due_at, done_at')
@@ -144,7 +145,6 @@ export default async function OwnerPanelPage({
       .lte('due_at', new Date().toISOString()),
   ]);
 
-  const all      = (offersData ?? []) as OfferRow[];
   const ownerOf  = (o: OfferRow) => o.created_by ?? o.agency_id;
   const curStart = now - days * DAY;
   const prvStart = now - 2 * days * DAY;
@@ -189,9 +189,9 @@ export default async function OwnerPanelPage({
     const end   = now - (7 - i) * 7 * DAY;
     const start = end - 7 * DAY;
     const w     = all.filter(o => { const t = new Date(o.created_at).getTime(); return t >= start && t < end; });
-    const d     = new Date(start);
+    const d     = new Date(start + 4 * 3_600_000); // Baku day
     return {
-      label:    `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`,
+      label:    `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}`,
       sent:     w.length,
       selected: w.filter(o => o.status === 'selected').length,
     };

@@ -34,12 +34,32 @@ export const SOURCE_NAMES: Record<string, string> = {
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 const isSold = (o: AOffer) => o.status === 'selected';
 
-/** The price that represents an offer: the chosen hotel, else the cheapest one (AZN only). */
+/**
+ * The price per adult that represents an offer: the chosen hotel, else the
+ * cheapest one (AZN only). A price for the whole group is divided by the adults.
+ * A hotel chosen in another currency has no AZN price.
+ */
 export function offerPriceAzn(o: AOffer): number | null {
-  const hs = (o.hotels ?? []).filter(h => (h.currency ?? 'AZN') === 'AZN' && typeof h.price === 'number' && h.price > 0);
-  if (!hs.length) return null;
-  const chosen = o.selected_hotel ? hs.find(h => h.name === o.selected_hotel) : undefined;
-  return chosen?.price ?? Math.min(...hs.map(h => h.price as number));
+  const priced = (o.hotels ?? []).filter(h => typeof h.price === 'number' && h.price > 0);
+  const isAzn = (h: typeof priced[number]) => (h.currency ?? 'AZN') === 'AZN';
+  const perAdult = (h: typeof priced[number]) => (h.priceType === 'total' ? h.price! / adultsOf(o.passengers) : h.price!);
+  const chosen = o.selected_hotel ? priced.find(h => h.name === o.selected_hotel) : undefined;
+  if (chosen) return isAzn(chosen) ? perAdult(chosen) : null;
+  const azn = priced.filter(isAzn);
+  return azn.length ? Math.min(...azn.map(perAdult)) : null;
+}
+
+/** Middle value of a sorted list; the mean of the two middle ones when the count is even. */
+function median(sorted: number[]): number | null {
+  if (!sorted.length) return null;
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** Midnight UTC of the Baku calendar day (UTC+4) an offer was sent on. */
+function bakuDay(iso: string | Date): number {
+  const d = new Date(new Date(iso).getTime() + 4 * 3_600_000);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 }
 
 export interface Kpis {
@@ -59,7 +79,8 @@ export function kpis(rows: AOffer[]): Kpis {
     .map(o => (new Date(o.last_viewed_at!).getTime() - new Date(o.created_at).getTime()) / 3_600_000)
     .filter(h => h >= 0)
     .sort((a, b) => a - b);
-  const medianHoursToView = hours.length ? Math.round(hours[Math.floor(hours.length / 2)] * 10) / 10 : null;
+  const medHours = median(hours);
+  const medianHoursToView = medHours != null ? Math.round(medHours * 10) / 10 : null;
   return {
     sent, viewed, viewedPct: pct(viewed, sent), responded, respondedPct: pct(responded, sent),
     sold, conversion: pct(sold, sent), avgDeal, medianHoursToView,
@@ -320,9 +341,9 @@ export function tripStart(dateRange: string | null | undefined, sentIso?: string
     const endMonth = [...text.matchAll(/\d{1,2}\s+([a-zəöüğışç]+)/g)].map(m => MONTH_WORDS.indexOf(m[1])).filter(m => m >= 0).pop() ?? mo;
     return utcDate(endMonth < mo ? y - 1 : y, mo, day);
   }
-  const sent = sentIso ? new Date(sentIso) : new Date();
-  const sentDay = Date.UTC(sent.getUTCFullYear(), sent.getUTCMonth(), sent.getUTCDate());
-  for (const y of [sent.getUTCFullYear(), sent.getUTCFullYear() + 1]) {
+  const sentDay = bakuDay(sentIso ?? new Date());
+  const sentYear = new Date(sentDay).getUTCFullYear();
+  for (const y of [sentYear, sentYear + 1]) {
     const d = utcDate(y, mo, day);
     if (d && d.getTime() >= sentDay) return d;
   }
@@ -342,9 +363,7 @@ export const LEAD_BANDS = [
 export function leadDays(o: AOffer): number | null {
   const start = tripStart(o.date_range, o.created_at);
   if (!start) return null;
-  const sent = new Date(o.created_at);
-  const sentDay = Date.UTC(sent.getUTCFullYear(), sent.getUTCMonth(), sent.getUTCDate());
-  const days = Math.round((start.getTime() - sentDay) / 86_400_000);
+  const days = Math.round((start.getTime() - bakuDay(o.created_at)) / 86_400_000);
   return days >= 0 ? days : null;
 }
 
@@ -362,9 +381,8 @@ export function byLeadTime(rows: AOffer[]): GroupRow[] {
 /** Median days between the offer and the trip, over offers with a known trip date. */
 export function medianLeadDays(rows: AOffer[]): number | null {
   const ds = rows.map(leadDays).filter((d): d is number => d != null).sort((a, b) => a - b);
-  if (!ds.length) return null;
-  const mid = Math.floor(ds.length / 2);
-  return ds.length % 2 ? ds[mid] : Math.round((ds[mid - 1] + ds[mid]) / 2);
+  const m = median(ds);
+  return m == null ? null : Math.round(m);
 }
 
 const MONTHS_AZ = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun', 'İyul', 'Avqust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr'];

@@ -258,7 +258,7 @@ test('tripStart reads the first date and rejects bad ones', () => {
 });
 
 test('leadDays counts calendar days from sending to departure', () => {
-  assert.equal(leadDays(tripOffer('2027-06-01T22:00:00Z', '12.06.2027 – 19.06.2027')), 11);
+  assert.equal(leadDays(tripOffer('2027-06-01T22:00:00Z', '12.06.2027 – 19.06.2027')), 10); // 02:00 on 2 June in Baku
   assert.equal(leadDays(tripOffer('2027-06-20T10:00:00Z', '12.06.2027 – 19.06.2027')), null); // trip already started
   assert.equal(leadDays(tripOffer('2027-06-01T10:00:00Z', '')), null);
 });
@@ -393,4 +393,37 @@ test('clientStats keeps the last sale, its destination and the repeat share', ()
   assert.equal(s.top[0].lastSale, '2027-01-12T10:00:00Z');
   assert.deepEqual([s.soldOffers, s.repeatSales, s.repeatBuyers], [3, 2, 1]);
   assert.deepEqual([s.soldValue.AZN, s.repeatValue.AZN], [3000, 2000]);
+});
+
+test('per-person price: group prices are divided by the adults, other currencies are left out', () => {
+  const total = [{ name: 'H', price: 3000, currency: 'AZN', priceType: 'total' as const }];
+  const pp    = [{ name: 'H', price: 1500, currency: 'AZN', priceType: 'per_person' as const }];
+  const sold  = { status: 'selected', selected_hotel: 'H', passengers: '2 böyük, 1 uşaq (2–12)' };
+  assert.equal(offerPriceAzn(valOffer({ ...sold, hotels: total })), 1500);
+  assert.equal(kpis([valOffer({ ...sold, hotels: total }), valOffer({ ...sold, hotels: pp })]).avgDeal, 1500);
+  // chosen in USD: the AZN alternative is not its price
+  assert.equal(offerPriceAzn(valOffer({ ...sold, hotels: [{ name: 'H', price: 1000, currency: 'USD' }, { name: 'B', price: 900, currency: 'AZN' }] })), null);
+});
+
+test('median time to view averages the two middle values', () => {
+  const at = (h: number) => valOffer({ views_count: 1, created_at: '2026-12-10T08:00:00Z', last_viewed_at: new Date(Date.UTC(2026, 11, 10, 8 + h)).toISOString() });
+  assert.equal(kpis([at(1), at(9)]).medianHoursToView, 5);
+  assert.equal(kpis([at(1), at(2), at(9)]).medianHoursToView, 2);
+});
+
+test('days before the trip are counted from the Baku day', () => {
+  // 01:00 on 15 December in Baku is still 14 December in UTC
+  assert.equal(leadDays(valOffer({ created_at: '2026-12-14T21:00:00Z', date_range: '20.12.2026 – 27.12.2026 (7 gecə)' })), 5);
+  assert.equal(leadDays(valOffer({ created_at: '2026-12-14T21:00:00Z', date_range: '15 dekabr' })), 0);
+});
+
+test('fetchAll reads past the 1,000-row page and stops on an error', async () => {
+  const { fetchAll, chunks } = await import('../lib/fetch-all');
+  const rows = Array.from({ length: 2500 }, (_, i) => i);
+  const page = async (from: number, to: number) => ({ data: rows.slice(from, Math.min(to + 1, from + 1000)), error: null });
+  assert.deepEqual(await fetchAll<number>(page), rows);
+  assert.equal((await fetchAll<number>(page, 1500)).length, 1500);
+  assert.deepEqual(await fetchAll<number>(async () => ({ data: [], error: null })), []);
+  await assert.rejects(fetchAll(async () => ({ data: null, error: { message: 'x' } })));
+  assert.deepEqual(chunks([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
 });

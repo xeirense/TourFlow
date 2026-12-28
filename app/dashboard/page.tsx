@@ -41,7 +41,7 @@ interface OfferRow {
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('az-AZ', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
+    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Baku',
   });
 }
 

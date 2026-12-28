@@ -158,8 +158,9 @@ export async function GET(request: NextRequest) {
     // ── 4. Rule: price_high response — suggest alt offer next day ────────────
     const { data: priceHigh, error: e4 } = await db
       .from('offers')
-      .select('id, client_id, client_name, agency_id, created_by, destination')
+      .select('id, client_id, client_name, agency_id, created_by, destination, expires_at')
       .eq('customer_response', 'price_high')
+      .is('selected_hotel', null) // the client chose a hotel after all
       .is('parent_offer_id', null)
       .not('client_id', 'is', null)
       .not('agency_id', 'is', null);
@@ -167,6 +168,8 @@ export async function GET(request: NextRequest) {
 
     for (const offer of (priceHigh ?? [])) {
       if (!agencyAutoReminders.has(offer.agency_id)) continue;
+      // Skip expired offers
+      if (offer.expires_at && new Date(offer.expires_at) < now) continue;
       const managerId = offer.created_by ?? offer.agency_id;
       const dueAt = new Date(now.getTime() + 86_400_000); // tomorrow
       await maybeCreateReminder(
